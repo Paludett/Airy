@@ -84,7 +84,8 @@ fn feito(t: Instant, n: usize) {
 
 fn main() -> std::io::Result<()> {
     let plat = platform::atual();
-    plat.preparar_terminal();
+    #[cfg(windows)]
+    let _ = colored::control::set_virtual_terminal(true);
 
     let args = ler_args();
     if !plat.suportada() {

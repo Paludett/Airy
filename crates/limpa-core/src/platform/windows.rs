@@ -725,11 +725,6 @@ impl Plataforma for Windows {
         "windows"
     }
 
-    fn preparar_terminal(&self) {
-        #[cfg(windows)]
-        let _ = colored::control::set_virtual_terminal(true);
-    }
-
     /// `net session` só funciona com privilégio elevado.
     fn is_admin(&self) -> bool {
         if !cfg!(windows) {

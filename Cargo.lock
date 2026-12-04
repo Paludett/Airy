@@ -42,7 +42,6 @@ dependencies = [
 name = "limpa-core"
 version = "0.1.0"
 dependencies = [
- "colored",
  "serde",
  "serde_json",
  "walkdir",

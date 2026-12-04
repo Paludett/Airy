@@ -12,8 +12,6 @@ pub trait Plataforma {
     fn suportada(&self) -> bool {
         true
     }
-    /// Ajustes do terminal para cores (no-op fora do Windows).
-    fn preparar_terminal(&self) {}
     fn is_admin(&self) -> bool;
     fn nome_maquina(&self) -> String;
     fn data_hora(&self) -> String;
