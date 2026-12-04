@@ -1,0 +1,121 @@
+//! Helpers de medição e a varredura de Downloads. Os caches e limpezas de
+//! sistema (específicos de cada SO) vêm de `Plataforma`.
+
+use crate::listas::EXT_DOWNLOAD;
+use crate::model::{Item, Risco, Secao};
+use crate::platform::Plataforma;
+use crate::util::*;
+use std::path::PathBuf;
+use std::time::Duration;
+use walkdir::WalkDir;
+
+const MIN_BYTES: u64 = 1024 * 1024; // ignora o que tiver menos de 1 MB
+
+/// Adiciona um item somando o tamanho de vários caminhos.
+/// `comandos = None` → gera "limpar conteúdo" para cada caminho.
+#[allow(clippy::too_many_arguments)]
+pub fn add(
+    plat: &dyn Plataforma,
+    itens: &mut Vec<Item>,
+    secao: Secao,
+    nome: &str,
+    caminhos: Vec<Option<PathBuf>>,
+    risco: Risco,
+    nota: &str,
+    comandos: Option<Vec<String>>,
+) {
+    let caminhos: Vec<PathBuf> = caminhos
+        .into_iter()
+        .flatten()
+        .filter(|p| p.exists())
+        .collect();
+    if caminhos.is_empty() {
+        return;
+    }
+    let total: u64 = caminhos.iter().map(|p| tamanho(p)).sum();
+    if total < MIN_BYTES {
+        return;
+    }
+    let detalhe = match caminhos.len() {
+        1 => caminhos[0].display().to_string(),
+        n => format!("{} (+{} pastas)", caminhos[0].display(), n - 1),
+    };
+    let comandos = comandos.unwrap_or_else(|| {
+        caminhos
+            .iter()
+            .map(|p| plat.cmd_limpar_conteudo(p))
+            .collect()
+    });
+    itens.push(Item {
+        secao,
+        nome: nome.to_string(),
+        detalhe,
+        tamanho: Some(total),
+        risco,
+        nota: nota.to_string(),
+        comandos,
+    });
+}
+
+/// Instaladores/compactados antigos e qualquer coisa muito pesada na pasta Downloads.
+pub fn varrer_downloads(
+    plat: &dyn Plataforma,
+    min_pesado: u64,
+    dias_antigo: u64,
+) -> (Vec<Item>, Option<PathBuf>) {
+    let Some(dir) = plat
+        .pasta_usuario()
+        .map(|p| p.join("Downloads"))
+        .filter(|p| p.is_dir())
+    else {
+        return (Vec::new(), None);
+    };
+    let antigo = Duration::from_secs(dias_antigo * 24 * 3600);
+    let mut it = Vec::new();
+
+    for e in WalkDir::new(&dir)
+        .max_depth(2)
+        .into_iter()
+        .filter_map(Result::ok)
+    {
+        if !e.file_type().is_file() {
+            continue;
+        }
+        let Ok(meta) = e.metadata() else { continue };
+        let tam = meta.len();
+        let ext = e
+            .path()
+            .extension()
+            .and_then(|x| x.to_str())
+            .unwrap_or("")
+            .to_lowercase();
+        let idade = meta
+            .modified()
+            .ok()
+            .and_then(|m| m.elapsed().ok())
+            .unwrap_or_default();
+
+        let instalador_velho =
+            EXT_DOWNLOAD.contains(&ext.as_str()) && idade >= antigo && tam >= 20 * 1024 * 1024;
+        let pesado = tam >= min_pesado;
+        if !(instalador_velho || pesado) {
+            continue;
+        }
+        let dias = idade.as_secs() / 86_400;
+        let nota = if instalador_velho {
+            format!("Instalador/compactado de {} dias atrás.", dias)
+        } else {
+            format!("Arquivo pesado, modificado há {} dias.", dias)
+        };
+        it.push(Item {
+            secao: Secao::Downloads,
+            nome: e.file_name().to_string_lossy().into_owned(),
+            detalhe: e.path().display().to_string(),
+            tamanho: Some(tam),
+            risco: Risco::Revisar,
+            nota,
+            comandos: vec![plat.cmd_remover(e.path())],
+        });
+    }
+    (it, Some(dir))
+}

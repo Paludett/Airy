@@ -1,8 +1,8 @@
 //! Saídas: terminal colorido, relatório HTML e script PowerShell (tudo comentado).
 
-use crate::model::{Item, Risco, Secao};
-use crate::util::{escapar_html, humano, humano_opt, truncar};
 use colored::{ColoredString, Colorize};
+use limpa_core::model::{Item, Risco, Secao};
+use limpa_core::util::{escapar_html, humano, humano_opt, truncar};
 use std::collections::BTreeMap;
 use std::fs;
 use std::io;
@@ -14,7 +14,7 @@ fn por_secao(itens: &[Item]) -> BTreeMap<Secao, Vec<&Item>> {
         mapa.entry(i.secao).or_default().push(i);
     }
     for lista in mapa.values_mut() {
-        lista.sort_by(|a, b| b.tamanho.cmp(&a.tamanho));
+        lista.sort_by_key(|a| std::cmp::Reverse(a.tamanho));
     }
     mapa
 }
@@ -46,17 +46,35 @@ pub fn terminal(itens: &[Item], admin: bool) {
     for (secao, lista) in por_secao(itens) {
         let total: u64 = lista.iter().filter_map(|i| i.tamanho).sum();
         println!();
-        let total_txt = if total > 0 { humano(total) } else { String::new() };
-        println!("{} {}  {}", "▌".cyan(), secao.titulo().bold(), total_txt.dimmed());
+        let total_txt = if total > 0 {
+            humano(total)
+        } else {
+            String::new()
+        };
+        println!(
+            "{} {}  {}",
+            "▌".cyan(),
+            secao.titulo().bold(),
+            total_txt.dimmed()
+        );
         let limite = secao.limite_terminal();
         for i in lista.iter().take(limite) {
-            println!("  {} {:>10}  {}", selo(i.risco), humano_opt(i.tamanho), truncar(&i.nome, 70));
+            println!(
+                "  {} {:>10}  {}",
+                selo(i.risco),
+                humano_opt(i.tamanho),
+                truncar(&i.nome, 70)
+            );
             if !i.nota.is_empty() {
                 println!("  {:20}{}", "", truncar(&i.nota, 90).dimmed());
             }
         }
         if lista.len() > limite {
-            println!("  {:20}{}", "", format!("… e mais {} itens no relatório HTML", lista.len() - limite).italic());
+            println!(
+                "  {:20}{}",
+                "",
+                format!("… e mais {} itens no relatório HTML", lista.len() - limite).italic()
+            );
         }
     }
 
@@ -68,14 +86,14 @@ pub fn terminal(itens: &[Item], admin: bool) {
     }
     println!(
         "  {}",
-        "(Programas e apps contam pelo tamanho informado no registro; pode não ser exato.)".dimmed()
+        "(Programas e apps contam pelo tamanho informado no registro; pode não ser exato.)"
+            .dimmed()
     );
     if !admin {
         println!();
         println!(
-            "{} {}",
-            "Aviso:".yellow().bold(),
-            "rodou sem admin, então algumas pastas do sistema podem ter dado tamanho menor que o real."
+            "{} rodou sem admin, então algumas pastas do sistema podem ter dado tamanho menor que o real.",
+            "Aviso:".yellow().bold()
         );
     }
 }
@@ -96,12 +114,16 @@ pub fn ps1(itens: &[Item], destino: &Path) -> io::Result<()> {
         "#Requires -RunAsAdministrator".into(),
         String::new(),
         "# Recomendado antes de qualquer coisa: ponto de restauração".into(),
-        "# Checkpoint-Computer -Description 'Antes do limpa-pc' -RestorePointType MODIFY_SETTINGS".into(),
+        "# Checkpoint-Computer -Description 'Antes do limpa-pc' -RestorePointType MODIFY_SETTINGS"
+            .into(),
         String::new(),
     ];
 
     for (secao, lista) in por_secao(itens) {
-        let com_cmd: Vec<_> = lista.into_iter().filter(|i| !i.comandos.is_empty()).collect();
+        let com_cmd: Vec<_> = lista
+            .into_iter()
+            .filter(|i| !i.comandos.is_empty())
+            .collect();
         if com_cmd.is_empty() {
             continue;
         }
@@ -109,7 +131,12 @@ pub fn ps1(itens: &[Item], destino: &Path) -> io::Result<()> {
         l.push(format!("# ===== {} =====", secao.titulo()));
         for i in com_cmd {
             l.push(String::new());
-            l.push(format!("# [{}] {}  {}", i.risco.rotulo(), humano_opt(i.tamanho), i.nome));
+            l.push(format!(
+                "# [{}] {}  {}",
+                i.risco.rotulo(),
+                humano_opt(i.tamanho),
+                i.nome
+            ));
             if !i.detalhe.is_empty() {
                 l.push(format!("#   {}", i.detalhe));
             }
@@ -127,7 +154,10 @@ pub fn ps1(itens: &[Item], destino: &Path) -> io::Result<()> {
         }
     }
     l.push(String::new());
-    l.push("Write-Host 'Pronto. Reinicie o PC se removeu programas ou mexeu no Windows Update.'".into());
+    l.push(
+        "Write-Host 'Pronto. Reinicie o PC se removeu programas ou mexeu no Windows Update.'"
+            .into(),
+    );
 
     // BOM UTF-8: sem ele o Windows PowerShell 5.1 estraga os acentos.
     let mut bytes = vec![0xEF, 0xBB, 0xBF];
@@ -155,7 +185,13 @@ fn legenda(r: Risco) -> &'static str {
     }
 }
 
-pub fn html(itens: &[Item], destino: &Path, admin: bool, maquina: &str, quando: &str) -> io::Result<()> {
+pub fn html(
+    itens: &[Item],
+    destino: &Path,
+    admin: bool,
+    maquina: &str,
+    quando: &str,
+) -> io::Result<()> {
     let t = totais(itens);
     let soma: u64 = t.values().sum::<u64>().max(1);
     let e = escapar_html;
@@ -185,7 +221,12 @@ pub fn html(itens: &[Item], destino: &Path, admin: bool, maquina: &str, quando: 
     let mut corpo = String::new();
     for (secao, lista) in por_secao(itens) {
         let total: u64 = lista.iter().filter_map(|i| i.tamanho).sum();
-        let maior = lista.iter().filter_map(|i| i.tamanho).max().unwrap_or(1).max(1);
+        let maior = lista
+            .iter()
+            .filter_map(|i| i.tamanho)
+            .max()
+            .unwrap_or(1)
+            .max(1);
         corpo.push_str(&format!(
             r#"<section><header class="sec"><h2>{t}</h2><span class="sec-total">{tam}{n} {itens}</span></header><ol class="lista">"#,
             t = e(secao.titulo()),
@@ -194,7 +235,10 @@ pub fn html(itens: &[Item], destino: &Path, admin: bool, maquina: &str, quando: 
             itens = if lista.len() == 1 { "item" } else { "itens" }
         ));
         for i in lista {
-            let pct = i.tamanho.map(|x| x as f64 * 100.0 / maior as f64).unwrap_or(0.0);
+            let pct = i
+                .tamanho
+                .map(|x| x as f64 * 100.0 / maior as f64)
+                .unwrap_or(0.0);
             let cmds = if i.comandos.is_empty() {
                 String::new()
             } else {
