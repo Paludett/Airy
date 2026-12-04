@@ -6,7 +6,8 @@ use std::path::{Path, PathBuf};
 
 pub mod windows;
 
-pub trait Plataforma {
+/// `Sync` porque as etapas da varredura rodam em paralelo (rayon).
+pub trait Plataforma: Sync {
     fn nome(&self) -> &'static str;
     /// `false` quando ainda não existe implementação real para este sistema.
     fn suportada(&self) -> bool {

@@ -8,6 +8,10 @@ description = "Núcleo do limpa-pc: varredura de bloatware e espaço em disco, i
 walkdir = "2"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
+rayon = "1"
 
 [target.'cfg(windows)'.dependencies]
 winreg = "0.52"
+
+[dev-dependencies]
+tempfile = "3"
