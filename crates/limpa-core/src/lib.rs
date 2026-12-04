@@ -7,4 +7,5 @@ pub mod model;
 pub mod platform;
 pub mod programas;
 pub mod projetos;
+pub mod scan;
 pub mod util;

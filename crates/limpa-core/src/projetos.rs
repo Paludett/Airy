@@ -3,6 +3,7 @@
 
 use crate::model::{Item, Risco, Secao};
 use crate::platform::Plataforma;
+use crate::scan::Token;
 use crate::util::tamanho;
 use std::path::{Path, PathBuf};
 use walkdir::WalkDir;
@@ -43,7 +44,12 @@ pub struct Resultado {
     pub gigantes: Vec<Item>,
 }
 
-pub fn varrer(plat: &dyn Plataforma, min_gigante: u64, ignorar: Option<PathBuf>) -> Resultado {
+pub fn varrer(
+    plat: &dyn Plataforma,
+    min_gigante: u64,
+    ignorar: Option<PathBuf>,
+    token: &Token,
+) -> Resultado {
     let mut projetos = Vec::new();
     let mut gigantes: Vec<Item> = Vec::new();
 
@@ -56,6 +62,9 @@ pub fn varrer(plat: &dyn Plataforma, min_gigante: u64, ignorar: Option<PathBuf>)
         .max_depth(MAX_PROFUNDIDADE)
         .into_iter();
     while let Some(entrada) = it.next() {
+        if token.cancelado() {
+            break;
+        }
         let Ok(e) = entrada else { continue };
         let caminho = e.path();
 

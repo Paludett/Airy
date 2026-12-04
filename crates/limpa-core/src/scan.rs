@@ -1,0 +1,301 @@
+//! API de varredura da interface: `escanear(opcoes)` devolve os itens e emite
+//! eventos de progresso por um canal. Não imprime nada.
+
+use crate::model::Item;
+use crate::platform::{self, Plataforma};
+use crate::{espaco, programas, projetos};
+use rayon::prelude::*;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::mpsc::Sender;
+use std::sync::Arc;
+
+const MB: u64 = 1024 * 1024;
+
+/// Token de cancelamento: clone e chame `cancelar()` de outra thread.
+#[derive(Clone, Default)]
+pub struct Token(Arc<AtomicBool>);
+
+impl Token {
+    pub fn novo() -> Self {
+        Self::default()
+    }
+    pub fn cancelar(&self) {
+        self.0.store(true, Ordering::Relaxed);
+    }
+    pub fn cancelado(&self) -> bool {
+        self.0.load(Ordering::Relaxed)
+    }
+}
+
+#[derive(Clone, Debug)]
+pub struct Opcoes {
+    pub sem_projetos: bool,
+    /// Tamanho mínimo (bytes) para listar um programa como "grande".
+    pub min_programa: u64,
+    /// Tamanho mínimo (bytes) para listar um arquivo como gigante.
+    pub min_gigante: u64,
+}
+
+impl Default for Opcoes {
+    fn default() -> Self {
+        Self {
+            sem_projetos: false,
+            min_programa: 500 * MB,
+            min_gigante: 1024 * MB,
+        }
+    }
+}
+
+#[derive(Clone, Debug)]
+pub enum Evento {
+    /// Uma etapa começou (`itens: None`) ou terminou (`itens: Some(n)`).
+    Progresso {
+        etapa: &'static str,
+        itens: Option<usize>,
+    },
+    ItemEncontrado(Item),
+    /// Última mensagem; `cancelado` indica varredura interrompida.
+    Fim {
+        total: usize,
+        cancelado: bool,
+    },
+}
+
+type Etapa<'a> = (
+    &'static str,
+    Box<dyn Fn(&Token) -> Vec<Item> + Send + Sync + 'a>,
+);
+
+/// Varre a máquina atual. `eventos` é opcional; `token` cancela entre/dentro das etapas.
+pub fn escanear(opcoes: &Opcoes, eventos: Option<&Sender<Evento>>, token: &Token) -> Vec<Item> {
+    let plat = platform::atual();
+    escanear_com(&*plat, opcoes, eventos, token)
+}
+
+pub fn escanear_com(
+    plat: &dyn Plataforma,
+    o: &Opcoes,
+    eventos: Option<&Sender<Evento>>,
+    token: &Token,
+) -> Vec<Item> {
+    let mut etapas: Vec<Etapa> = vec![
+        (
+            "Lendo programas instalados",
+            Box::new(move |_| {
+                programas::itens_win32(plat, &plat.programas_instalados(), o.min_programa)
+            }),
+        ),
+        (
+            "Lendo apps da Microsoft Store",
+            Box::new(move |_| programas::itens_appx(plat)),
+        ),
+        (
+            "Medindo caches e temporários",
+            Box::new(move |_| plat.caches_conhecidos()),
+        ),
+        (
+            "Verificando limpezas do sistema",
+            Box::new(move |_| plat.limpezas_sistema()),
+        ),
+        (
+            "Olhando a pasta Downloads",
+            Box::new(move |t| espaco::varrer_downloads(plat, 500 * MB, 30, t)),
+        ),
+    ];
+    if !o.sem_projetos {
+        etapas.push((
+            "Varrendo a pasta do usuário (projetos e arquivos gigantes)",
+            Box::new(move |t| {
+                let r = projetos::varrer(plat, o.min_gigante, espaco::pasta_downloads(plat), t);
+                [r.projetos, r.gigantes].concat()
+            }),
+        ));
+    }
+
+    let emitir = |e: Evento| {
+        if let Some(tx) = eventos {
+            let _ = tx.send(e);
+        }
+    };
+
+    // Etapas em paralelo; `collect` mantém a ordem, então o resultado é determinístico.
+    let por_etapa: Vec<Vec<Item>> = etapas
+        .par_iter()
+        .map(|(nome, f)| {
+            if token.cancelado() {
+                return Vec::new();
+            }
+            emitir(Evento::Progresso {
+                etapa: nome,
+                itens: None,
+            });
+            let v = f(token);
+            for i in &v {
+                emitir(Evento::ItemEncontrado(i.clone()));
+            }
+            emitir(Evento::Progresso {
+                etapa: nome,
+                itens: Some(v.len()),
+            });
+            v
+        })
+        .collect();
+
+    let itens: Vec<Item> = por_etapa.into_iter().flatten().collect();
+    emitir(Evento::Fim {
+        total: itens.len(),
+        cancelado: token.cancelado(),
+    });
+    itens
+}
+
+#[cfg(test)]
+mod testes {
+    use super::*;
+    use crate::model::{Risco, Secao};
+    use crate::platform::SemSuporte;
+    use crate::programas::{AppLoja, ProgramaInstalado};
+    use std::fs;
+    use std::path::{Path, PathBuf};
+
+    /// Perfil falso: aponta `pasta_usuario` para um diretório temporário.
+    struct Falsa(PathBuf);
+
+    impl Plataforma for Falsa {
+        fn nome(&self) -> &'static str {
+            "falsa"
+        }
+        fn is_admin(&self) -> bool {
+            false
+        }
+        fn nome_maquina(&self) -> String {
+            "teste".into()
+        }
+        fn data_hora(&self) -> String {
+            "agora".into()
+        }
+        fn pasta_usuario(&self) -> Option<PathBuf> {
+            Some(self.0.clone())
+        }
+        fn pastas_protegidas(&self) -> &'static [&'static str] {
+            &[]
+        }
+        fn programas_instalados(&self) -> Vec<ProgramaInstalado> {
+            Vec::new()
+        }
+        fn apps_loja(&self) -> Vec<AppLoja> {
+            Vec::new()
+        }
+        fn caches_conhecidos(&self) -> Vec<Item> {
+            vec![Item {
+                secao: Secao::Caches,
+                nome: "cache falso".into(),
+                detalhe: String::new(),
+                tamanho: Some(1),
+                risco: Risco::Seguro,
+                nota: String::new(),
+                comandos: vec![],
+            }]
+        }
+        fn limpezas_sistema(&self) -> Vec<Item> {
+            Vec::new()
+        }
+        fn cmd_remover(&self, p: &Path) -> String {
+            format!("rm {}", p.display())
+        }
+        fn cmd_limpar_conteudo(&self, p: &Path) -> String {
+            format!("clean {}", p.display())
+        }
+        fn cmd_desinstalar(&self, _: &ProgramaInstalado) -> Vec<String> {
+            Vec::new()
+        }
+        fn cmd_remover_app_loja(&self, _: &str) -> String {
+            String::new()
+        }
+    }
+
+    fn perfil() -> tempfile::TempDir {
+        let d = tempfile::tempdir().unwrap();
+        let proj = d.path().join("proj");
+        fs::create_dir_all(proj.join("node_modules")).unwrap();
+        fs::write(
+            proj.join("node_modules/lib.bin"),
+            vec![0u8; 11 * 1024 * 1024],
+        )
+        .unwrap();
+        d
+    }
+
+    fn opcoes() -> Opcoes {
+        Opcoes::default()
+    }
+
+    #[test]
+    fn emite_eventos_e_acha_itens() {
+        let d = perfil();
+        let (tx, rx) = std::sync::mpsc::channel();
+        let itens = escanear_com(
+            &Falsa(d.path().into()),
+            &opcoes(),
+            Some(&tx),
+            &Token::novo(),
+        );
+        drop(tx);
+        let evs: Vec<Evento> = rx.iter().collect();
+
+        assert!(itens.iter().any(|i| i.secao == Secao::Projetos));
+        assert!(itens.iter().any(|i| i.nome == "cache falso"));
+        let achados = evs
+            .iter()
+            .filter(|e| matches!(e, Evento::ItemEncontrado(_)))
+            .count();
+        assert_eq!(achados, itens.len());
+        let inicios = evs
+            .iter()
+            .filter(|e| matches!(e, Evento::Progresso { itens: None, .. }))
+            .count();
+        let fins = evs
+            .iter()
+            .filter(|e| matches!(e, Evento::Progresso { itens: Some(_), .. }))
+            .count();
+        assert_eq!((inicios, fins), (6, 6));
+        assert!(matches!(
+            evs.last(),
+            Some(Evento::Fim { cancelado: false, total }) if *total == itens.len()
+        ));
+    }
+
+    #[test]
+    fn sem_projetos_pula_etapa() {
+        let d = perfil();
+        let o = Opcoes {
+            sem_projetos: true,
+            ..opcoes()
+        };
+        let itens = escanear_com(&Falsa(d.path().into()), &o, None, &Token::novo());
+        assert!(!itens.iter().any(|i| i.secao == Secao::Projetos));
+    }
+
+    #[test]
+    fn cancelado_nao_varre() {
+        let d = perfil();
+        let t = Token::novo();
+        t.cancelar();
+        let (tx, rx) = std::sync::mpsc::channel();
+        let itens = escanear_com(&Falsa(d.path().into()), &opcoes(), Some(&tx), &t);
+        drop(tx);
+        assert!(itens.is_empty());
+        assert!(matches!(
+            rx.iter().last(),
+            Some(Evento::Fim {
+                cancelado: true,
+                ..
+            })
+        ));
+    }
+
+    #[test]
+    fn plataforma_sem_suporte_nao_acha_nada() {
+        assert!(escanear_com(&SemSuporte, &opcoes(), None, &Token::novo()).is_empty());
+    }
+}

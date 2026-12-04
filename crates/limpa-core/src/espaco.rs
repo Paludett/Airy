@@ -4,6 +4,7 @@
 use crate::listas::EXT_DOWNLOAD;
 use crate::model::{Item, Risco, Secao};
 use crate::platform::Plataforma;
+use crate::scan::Token;
 use crate::util::*;
 use std::path::PathBuf;
 use std::time::Duration;
@@ -57,18 +58,22 @@ pub fn add(
     });
 }
 
+/// Pasta Downloads do usuário, se existir.
+pub fn pasta_downloads(plat: &dyn Plataforma) -> Option<PathBuf> {
+    plat.pasta_usuario()
+        .map(|p| p.join("Downloads"))
+        .filter(|p| p.is_dir())
+}
+
 /// Instaladores/compactados antigos e qualquer coisa muito pesada na pasta Downloads.
 pub fn varrer_downloads(
     plat: &dyn Plataforma,
     min_pesado: u64,
     dias_antigo: u64,
-) -> (Vec<Item>, Option<PathBuf>) {
-    let Some(dir) = plat
-        .pasta_usuario()
-        .map(|p| p.join("Downloads"))
-        .filter(|p| p.is_dir())
-    else {
-        return (Vec::new(), None);
+    token: &Token,
+) -> Vec<Item> {
+    let Some(dir) = pasta_downloads(plat) else {
+        return Vec::new();
     };
     let antigo = Duration::from_secs(dias_antigo * 24 * 3600);
     let mut it = Vec::new();
@@ -78,6 +83,9 @@ pub fn varrer_downloads(
         .into_iter()
         .filter_map(Result::ok)
     {
+        if token.cancelado() {
+            break;
+        }
         if !e.file_type().is_file() {
             continue;
         }
@@ -117,5 +125,5 @@ pub fn varrer_downloads(
             comandos: vec![plat.cmd_remover(e.path())],
         });
     }
-    (it, Some(dir))
+    it
 }

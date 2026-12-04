@@ -5,9 +5,9 @@
 mod relatorio;
 
 use colored::Colorize;
-use limpa_core::{espaco, platform, programas, projetos};
+use limpa_core::platform;
+use limpa_core::scan::{self, Evento, Opcoes, Token};
 use std::path::PathBuf;
-use std::time::Instant;
 
 const GB: u64 = 1024 * 1024 * 1024;
 const MB: u64 = 1024 * 1024;
@@ -68,20 +68,6 @@ fn ler_args() -> Args {
     a
 }
 
-fn etapa(msg: &str) -> Instant {
-    println!("{} {}", "›".cyan(), msg);
-    Instant::now()
-}
-
-fn feito(t: Instant, n: usize) {
-    println!(
-        "  {} {} itens em {:.1}s",
-        "✓".green(),
-        n,
-        t.elapsed().as_secs_f32()
-    );
-}
-
 fn main() -> std::io::Result<()> {
     let plat = platform::atual();
     #[cfg(windows)]
@@ -108,41 +94,27 @@ fn main() -> std::io::Result<()> {
     }
     println!();
 
-    let mut itens = Vec::new();
-
-    let t = etapa("Lendo programas instalados");
-    let progs = plat.programas_instalados();
-    let v = programas::itens_win32(&*plat, &progs, args.min_programa);
-    feito(t, v.len());
-    itens.extend(v);
-
-    let t = etapa("Lendo apps da Microsoft Store");
-    let v = programas::itens_appx(&*plat);
-    feito(t, v.len());
-    itens.extend(v);
-
-    let t = etapa("Medindo caches e temporários");
-    let v = plat.caches_conhecidos();
-    feito(t, v.len());
-    itens.extend(v);
-
-    let t = etapa("Verificando limpezas do sistema");
-    let v = plat.limpezas_sistema();
-    feito(t, v.len());
-    itens.extend(v);
-
-    let t = etapa("Olhando a pasta Downloads");
-    let (v, downloads) = espaco::varrer_downloads(&*plat, 500 * MB, 30);
-    feito(t, v.len());
-    itens.extend(v);
-
-    if !args.sem_projetos {
-        let t = etapa("Varrendo a pasta do usuário (projetos e arquivos gigantes), pode demorar");
-        let r = projetos::varrer(&*plat, args.min_gigante, downloads);
-        feito(t, r.projetos.len() + r.gigantes.len());
-        itens.extend(r.projetos);
-        itens.extend(r.gigantes);
-    }
+    let opcoes = Opcoes {
+        sem_projetos: args.sem_projetos,
+        min_programa: args.min_programa,
+        min_gigante: args.min_gigante,
+    };
+    let (tx, rx) = std::sync::mpsc::channel();
+    let impressor = std::thread::spawn(move || {
+        for ev in rx {
+            match ev {
+                Evento::Progresso { etapa, itens: None } => println!("{} {}", "›".cyan(), etapa),
+                Evento::Progresso {
+                    etapa,
+                    itens: Some(n),
+                } => println!("  {} {}: {} itens", "✓".green(), etapa, n),
+                _ => {}
+            }
+        }
+    });
+    let itens = scan::escanear(&opcoes, Some(&tx), &Token::novo());
+    drop(tx);
+    let _ = impressor.join();
 
     relatorio::terminal(&itens, admin);
 
