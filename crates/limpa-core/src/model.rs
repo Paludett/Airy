@@ -1,6 +1,9 @@
 //! Tipos compartilhados entre as varreduras e os relatórios.
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
+use serde::{Deserialize, Serialize};
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
 pub enum Risco {
     /// Pode apagar sem medo: é cache/lixo que se recria sozinho.
     Seguro,
@@ -25,7 +28,8 @@ impl Risco {
     pub const TODOS: [Risco; 4] = [Risco::Seguro, Risco::Revisar, Risco::Cuidado, Risco::Info];
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
 pub enum Secao {
     Bloatware,
     AppsStore,
@@ -60,13 +64,15 @@ impl Secao {
     }
 }
 
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
 pub struct Item {
     pub secao: Secao,
     pub nome: String,
     /// Caminho, fabricante ou outro detalhe útil.
     pub detalhe: String,
     /// `None` quando não dá pra medir (ex: limpeza do WinSxS).
+    #[cfg_attr(feature = "ts", ts(type = "number | null"))]
     pub tamanho: Option<u64>,
     pub risco: Risco,
     pub nota: String,

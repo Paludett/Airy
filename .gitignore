@@ -4,3 +4,6 @@
 .maestri/
 relatorio-limpeza.html
 comandos-limpeza.ps1
+node_modules/
+dist/
+app/src-tauri/gen/

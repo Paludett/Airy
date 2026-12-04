@@ -1,0 +1,33 @@
+{
+  "name": "limpa-pc-app",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "typecheck": "tsc --noEmit",
+    "lint": "eslint src",
+    "gen-types": "cd .. && TS_RS_EXPORT_DIR=\"$PWD/app/src/bindings\" cargo test -p limpa-core --features ts export_bindings",
+    "check-types": "npm run gen-types && test -z \"$(git status --porcelain -- src/bindings)\"",
+    "tauri": "tauri",
+    "tauri:dev": "tauri dev --config \"{\\\"build\\\":{\\\"devUrl\\\":\\\"http://127.0.0.1:${PORT:-1420}\\\"}}\""
+  },
+  "dependencies": {
+    "@tauri-apps/api": "^2",
+    "react": "^19",
+    "react-dom": "^19"
+  },
+  "devDependencies": {
+    "@eslint/js": "^9",
+    "@tauri-apps/cli": "^2",
+    "@types/node": "^22.20.7",
+    "@types/react": "^19",
+    "@types/react-dom": "^19",
+    "@vitejs/plugin-react": "^5",
+    "eslint": "^9",
+    "typescript": "^5",
+    "typescript-eslint": "^8",
+    "vite": "^7"
+  }
+}
