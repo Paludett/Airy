@@ -1,0 +1,838 @@
+//! Plataforma Windows: registro (winreg), Get-AppxPackage, DISM, hiberfil, `net session`
+//! e os comandos PowerShell do script de limpeza. É o ÚNICO lugar com código de Windows.
+
+use super::Plataforma;
+use crate::espaco::add;
+use crate::model::{Item, Risco, Secao};
+use crate::programas::{AppLoja, ProgramaInstalado};
+use serde::Deserialize;
+use std::fs;
+use std::path::{Path, PathBuf};
+use std::process::{Command, Stdio};
+
+pub struct Windows;
+
+/// Pastas que a varredura de projetos não atravessa (caches já cobertos em outro lugar,
+/// pastas de sistema e ferramentas).
+const PROTEGIDAS: &[&str] = &[
+    "appdata",
+    "go",
+    "scoop",
+    "miniconda3",
+    "anaconda3",
+    "$recycle.bin",
+];
+
+fn env_dir(var: &str) -> Option<PathBuf> {
+    std::env::var_os(var)
+        .map(PathBuf::from)
+        .filter(|p| !p.as_os_str().is_empty())
+}
+
+/// String entre aspas simples no PowerShell (aspas internas são duplicadas).
+fn ps_str(s: &str) -> String {
+    format!("'{}'", s.replace('\'', "''"))
+}
+
+fn ps_path(p: &Path) -> String {
+    ps_str(&p.display().to_string())
+}
+
+/// Apaga o CONTEÚDO de uma pasta, mantendo a pasta.
+fn cmd_limpar_conteudo(p: &Path) -> String {
+    format!(
+        "Get-ChildItem -LiteralPath {} -Force -ErrorAction SilentlyContinue | Remove-Item -Recurse -Force -ErrorAction SilentlyContinue",
+        ps_path(p)
+    )
+}
+
+/// Apaga a pasta/arquivo inteiro.
+fn cmd_remover(p: &Path) -> String {
+    format!("Remove-Item -LiteralPath {} -Recurse -Force", ps_path(p))
+}
+
+/// Lê as três chaves de "Desinstalar programas" do registro.
+#[cfg(windows)]
+fn listar_win32() -> Vec<ProgramaInstalado> {
+    use crate::util::tamanho;
+    use std::collections::HashSet;
+    use winreg::enums::{HKEY_CURRENT_USER, HKEY_LOCAL_MACHINE, KEY_READ};
+    use winreg::RegKey;
+
+    const CAMINHO: &str = r"SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall";
+    const CAMINHO_32: &str = r"SOFTWARE\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall";
+
+    let fontes = [
+        (RegKey::predef(HKEY_LOCAL_MACHINE), CAMINHO),
+        (RegKey::predef(HKEY_LOCAL_MACHINE), CAMINHO_32),
+        (RegKey::predef(HKEY_CURRENT_USER), CAMINHO),
+    ];
+
+    let mut vistos = HashSet::new();
+    let mut saida = Vec::new();
+
+    for (raiz, caminho) in fontes.iter() {
+        let Ok(uninstall) = raiz.open_subkey_with_flags(caminho, KEY_READ) else {
+            continue;
+        };
+        for nome_chave in uninstall.enum_keys().filter_map(Result::ok) {
+            let Ok(k) = uninstall.open_subkey_with_flags(&nome_chave, KEY_READ) else {
+                continue;
+            };
+            let nome: String = match k.get_value::<String, _>("DisplayName") {
+                Ok(n) if !n.trim().is_empty() => n.trim().to_string(),
+                _ => continue,
+            };
+            // Componentes de sistema, atualizações e sub-itens não aparecem nem no Painel de Controle.
+            if k.get_value::<u32, _>("SystemComponent").unwrap_or(0) == 1 {
+                continue;
+            }
+            if k.get_value::<String, _>("ParentKeyName").is_ok() {
+                continue;
+            }
+            let release: String = k.get_value("ReleaseType").unwrap_or_default();
+            if release.contains("Update") || release.contains("Hotfix") {
+                continue;
+            }
+            if !vistos.insert(nome.to_lowercase()) {
+                continue;
+            }
+
+            let fabricante: String = k.get_value("Publisher").unwrap_or_default();
+            let local: String = k.get_value("InstallLocation").unwrap_or_default();
+            // EstimatedSize vem em KB. Se não existir, mede a pasta de instalação.
+            let tamanho_prog = match k.get_value::<u32, _>("EstimatedSize") {
+                Ok(kb) if kb > 0 => Some(kb as u64 * 1024),
+                _ => {
+                    let local = local.trim().trim_matches('"');
+                    if !local.is_empty() && Path::new(local).is_dir() {
+                        Some(tamanho(Path::new(local)))
+                    } else {
+                        None
+                    }
+                }
+            };
+
+            saida.push(ProgramaInstalado {
+                nome,
+                fabricante: fabricante.trim().to_string(),
+                tamanho: tamanho_prog,
+                uninstall: k
+                    .get_value::<String, _>("UninstallString")
+                    .unwrap_or_default(),
+                quiet_uninstall: k
+                    .get_value::<String, _>("QuietUninstallString")
+                    .unwrap_or_default(),
+            });
+        }
+    }
+    saida
+}
+
+#[cfg(not(windows))]
+fn listar_win32() -> Vec<ProgramaInstalado> {
+    Vec::new()
+}
+
+/// Monta o comando de desinstalação. Prefere a versão "silenciosa" quando existe.
+fn comando_desinstalar(p: &ProgramaInstalado) -> Vec<String> {
+    let base = if !p.quiet_uninstall.trim().is_empty() {
+        p.quiet_uninstall.trim()
+    } else {
+        p.uninstall.trim()
+    };
+    if base.is_empty() {
+        return vec![format!(
+            "# (sem comando no registro) winget uninstall --name {}",
+            ps_str(&p.nome)
+        )];
+    }
+    if base.to_lowercase().contains("msiexec") {
+        if let Some(guid) = extrair_guid(base) {
+            // /x = desinstalar (o registro costuma trazer /I, que abre o "modificar")
+            return vec![format!(
+                "Start-Process msiexec.exe -ArgumentList '/x {} /qb' -Wait",
+                guid
+            )];
+        }
+    }
+    vec![format!("cmd /c {}", ps_str(base))]
+}
+
+fn extrair_guid(s: &str) -> Option<&str> {
+    let ini = s.find('{')?;
+    let fim = s[ini..].find('}')? + ini;
+    Some(&s[ini..=fim])
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "PascalCase")]
+struct AppxRaw {
+    name: String,
+    install_location: Option<String>,
+    is_framework: Option<bool>,
+    non_removable: Option<bool>,
+    signature_kind: Option<String>,
+}
+
+const PS_APPX: &str = "[Console]::OutputEncoding=[Text.Encoding]::UTF8; \
+Get-AppxPackage | Select-Object Name,InstallLocation,IsFramework,NonRemovable,\
+@{n='SignatureKind';e={\"$($_.SignatureKind)\"}} | ConvertTo-Json -Compress";
+
+fn listar_appx() -> Vec<AppLoja> {
+    let Ok(out) = Command::new("powershell")
+        .args(["-NoProfile", "-NonInteractive", "-Command", PS_APPX])
+        .output()
+    else {
+        return Vec::new();
+    };
+    let texto = String::from_utf8_lossy(&out.stdout);
+    let texto = texto.trim().trim_start_matches('\u{feff}');
+    if texto.is_empty() {
+        return Vec::new();
+    }
+    // ConvertTo-Json devolve objeto (não lista) quando só existe 1 item.
+    serde_json::from_str::<Vec<AppxRaw>>(texto)
+        .or_else(|_| serde_json::from_str::<AppxRaw>(texto).map(|a| vec![a]))
+        .unwrap_or_default()
+        .into_iter()
+        .map(|a| AppLoja {
+            nome: a.name,
+            local: a.install_location.unwrap_or_default(),
+            removivel: !(a.is_framework.unwrap_or(false)
+                || a.non_removable.unwrap_or(false)
+                || a.signature_kind.as_deref() == Some("System")),
+        })
+        .collect()
+}
+
+/// Pasta da Steam: lê do registro e cai pro caminho padrão.
+fn pasta_steam() -> Option<std::path::PathBuf> {
+    #[cfg(windows)]
+    {
+        use winreg::enums::HKEY_CURRENT_USER;
+        use winreg::RegKey;
+        if let Ok(k) = RegKey::predef(HKEY_CURRENT_USER).open_subkey(r"Software\Valve\Steam") {
+            if let Ok(p) = k.get_value::<String, _>("SteamPath") {
+                let p = std::path::PathBuf::from(p.replace('/', "\\"));
+                if p.is_dir() {
+                    return Some(p);
+                }
+            }
+        }
+    }
+    env_dir("ProgramFiles(x86)")
+        .map(|p| p.join("Steam"))
+        .filter(|p| p.is_dir())
+}
+
+struct Ctx {
+    local: Option<PathBuf>,   // %LOCALAPPDATA%
+    roaming: Option<PathBuf>, // %APPDATA%
+    perfil: Option<PathBuf>,  // %USERPROFILE%
+    windir: PathBuf,
+    sysdrive: PathBuf,
+}
+
+impl Ctx {
+    fn novo() -> Self {
+        let sysdrive = env_dir("SystemDrive").unwrap_or_else(|| PathBuf::from("C:"));
+        Ctx {
+            local: env_dir("LOCALAPPDATA"),
+            roaming: env_dir("APPDATA"),
+            perfil: env_dir("USERPROFILE"),
+            windir: env_dir("SystemRoot").unwrap_or_else(|| PathBuf::from(r"C:\Windows")),
+            sysdrive: PathBuf::from(format!("{}\\", sysdrive.display())),
+        }
+    }
+    fn local(&self, rel: &str) -> Option<PathBuf> {
+        self.local.as_ref().map(|p| p.join(rel))
+    }
+    fn roaming(&self, rel: &str) -> Option<PathBuf> {
+        self.roaming.as_ref().map(|p| p.join(rel))
+    }
+    fn perfil(&self, rel: &str) -> Option<PathBuf> {
+        self.perfil.as_ref().map(|p| p.join(rel))
+    }
+}
+
+/// Caches dos navegadores baseados em Chromium (todas as perfis).
+fn caches_chromium(user_data: Option<PathBuf>) -> Vec<Option<PathBuf>> {
+    let mut v = Vec::new();
+    let Some(base) = user_data else { return v };
+    for sub in ["ShaderCache", "GrShaderCache"] {
+        v.push(Some(base.join(sub)));
+    }
+    if let Ok(rd) = fs::read_dir(&base) {
+        for e in rd.flatten() {
+            let p = e.path();
+            if p.is_dir() {
+                for sub in [
+                    "Cache",
+                    "Code Cache",
+                    "GPUCache",
+                    r"Service Worker\CacheStorage",
+                ] {
+                    v.push(Some(p.join(sub)));
+                }
+            }
+        }
+    }
+    v
+}
+
+fn caches_firefox(ctx: &Ctx) -> Vec<Option<PathBuf>> {
+    let mut v = Vec::new();
+    if let Some(perfis) = ctx.local(r"Mozilla\Firefox\Profiles") {
+        if let Ok(rd) = fs::read_dir(perfis) {
+            for e in rd.flatten() {
+                v.push(Some(e.path().join("cache2")));
+            }
+        }
+    }
+    v
+}
+
+fn varrer_caches(steam: Option<PathBuf>) -> Vec<Item> {
+    let ctx = Ctx::novo();
+    let mut it = Vec::new();
+    let c = Secao::Caches;
+    let feche = |app: &str| format!("Feche o {} antes de limpar.", app);
+
+    // --- Windows ---
+    add(
+        &Windows,
+        &mut it,
+        c,
+        "Temporários do usuário (%TEMP%)",
+        vec![env_dir("TEMP")],
+        Risco::Seguro,
+        "Arquivos em uso são pulados automaticamente.",
+        None,
+    );
+    add(
+        &Windows,
+        &mut it,
+        c,
+        "Temporários do Windows",
+        vec![Some(ctx.windir.join("Temp"))],
+        Risco::Seguro,
+        "Precisa de admin.",
+        None,
+    );
+    let sd = ctx.windir.join(r"SoftwareDistribution\Download");
+    add(
+        &Windows,
+        &mut it,
+        c,
+        "Downloads do Windows Update",
+        vec![Some(sd.clone())],
+        Risco::Seguro,
+        "Atualizações já instaladas. O serviço é parado e religado.",
+        Some(vec![
+            "Stop-Service wuauserv -Force".into(),
+            cmd_limpar_conteudo(&sd),
+            "Start-Service wuauserv".into(),
+        ]),
+    );
+    add(&Windows, &mut it, c, "Cache de Otimização de Entrega",
+        vec![Some(ctx.windir.join(r"ServiceProfiles\NetworkService\AppData\Local\Microsoft\Windows\DeliveryOptimization\Cache"))],
+        Risco::Seguro, "Cache de update compartilhado entre PCs.",
+        Some(vec!["Delete-DeliveryOptimizationCache -Force".into()]));
+    add(
+        &Windows,
+        &mut it,
+        c,
+        "Despejos de travamento e relatórios de erro",
+        vec![
+            ctx.local("CrashDumps"),
+            Some(ctx.windir.join("Minidump")),
+            Some(ctx.windir.join("LiveKernelReports")),
+            Some(PathBuf::from(
+                r"C:\ProgramData\Microsoft\Windows\WER\ReportArchive",
+            )),
+            Some(PathBuf::from(
+                r"C:\ProgramData\Microsoft\Windows\WER\ReportQueue",
+            )),
+        ],
+        Risco::Seguro,
+        "Só servem pra depurar travamentos antigos.",
+        None,
+    );
+    let memdmp = ctx.windir.join("MEMORY.DMP");
+    add(
+        &Windows,
+        &mut it,
+        c,
+        "MEMORY.DMP (dump de tela azul)",
+        vec![Some(memdmp.clone())],
+        Risco::Seguro,
+        "Dump completo da última tela azul.",
+        Some(vec![cmd_remover(&memdmp)]),
+    );
+    let lixeira = ctx.sysdrive.join("$Recycle.Bin");
+    add(
+        &Windows,
+        &mut it,
+        c,
+        "Lixeira",
+        vec![Some(lixeira)],
+        Risco::Revisar,
+        "Confira se não tem nada que você queira recuperar.",
+        Some(vec!["Clear-RecycleBin -Force".into()]),
+    );
+    add(
+        &Windows,
+        &mut it,
+        c,
+        "Cache de miniaturas e ícones",
+        vec![ctx.local(r"Microsoft\Windows\Explorer")],
+        Risco::Seguro,
+        "Recriado sozinho. Arquivos em uso são pulados.",
+        None,
+    );
+
+    // --- Shader caches: apagar causa stutter até recompilar ---
+    let shader_nota = "Apagar força recompilar shaders: CS2 e outros jogos vão engasgar nas primeiras partidas. Só limpe se estiver enorme ou com bug gráfico.";
+    add(
+        &Windows,
+        &mut it,
+        c,
+        "Shader cache NVIDIA/DirectX",
+        vec![
+            ctx.local(r"NVIDIA\DXCache"),
+            ctx.local(r"NVIDIA\GLCache"),
+            ctx.local("D3DSCache"),
+            ctx.perfil(r"AppData\LocalLow\NVIDIA\PerDriverVersion\DXCache"),
+        ],
+        Risco::Cuidado,
+        shader_nota,
+        None,
+    );
+
+    // --- Steam ---
+    if let Some(s) = &steam {
+        add(
+            &Windows,
+            &mut it,
+            c,
+            "Steam: cache web, logs e dumps",
+            vec![
+                Some(s.join(r"appcache\httpcache")),
+                Some(s.join("logs")),
+                Some(s.join("dumps")),
+            ],
+            Risco::Seguro,
+            &feche("Steam"),
+            None,
+        );
+        add(
+            &Windows,
+            &mut it,
+            c,
+            "Steam: shader cache dos jogos",
+            vec![Some(s.join(r"steamapps\shadercache"))],
+            Risco::Cuidado,
+            shader_nota,
+            None,
+        );
+        add(
+            &Windows,
+            &mut it,
+            c,
+            "Steam: downloads incompletos",
+            vec![Some(s.join(r"steamapps\downloading"))],
+            Risco::Revisar,
+            "Downloads pausados/cancelados. Se tem algo baixando, espere terminar.",
+            None,
+        );
+    }
+
+    // --- Navegadores e apps ---
+    add(
+        &Windows,
+        &mut it,
+        c,
+        "Cache do Chrome",
+        caches_chromium(ctx.local(r"Google\Chrome\User Data")),
+        Risco::Seguro,
+        &feche("Chrome"),
+        None,
+    );
+    add(
+        &Windows,
+        &mut it,
+        c,
+        "Cache do Edge",
+        caches_chromium(ctx.local(r"Microsoft\Edge\User Data")),
+        Risco::Seguro,
+        &feche("Edge"),
+        None,
+    );
+    add(
+        &Windows,
+        &mut it,
+        c,
+        "Cache do Brave",
+        caches_chromium(ctx.local(r"BraveSoftware\Brave-Browser\User Data")),
+        Risco::Seguro,
+        &feche("Brave"),
+        None,
+    );
+    add(
+        &Windows,
+        &mut it,
+        c,
+        "Cache do Opera GX",
+        vec![
+            ctx.roaming(r"Opera Software\Opera GX Stable\Cache"),
+            ctx.local(r"Opera Software\Opera GX Stable\Cache"),
+        ],
+        Risco::Seguro,
+        &feche("Opera GX"),
+        None,
+    );
+    add(
+        &Windows,
+        &mut it,
+        c,
+        "Cache do Firefox",
+        caches_firefox(&ctx),
+        Risco::Seguro,
+        &feche("Firefox"),
+        None,
+    );
+    add(
+        &Windows,
+        &mut it,
+        c,
+        "Cache do Discord",
+        vec![
+            ctx.roaming(r"discord\Cache"),
+            ctx.roaming(r"discord\Code Cache"),
+            ctx.roaming(r"discord\GPUCache"),
+        ],
+        Risco::Seguro,
+        &feche("Discord (inclusive na bandeja)"),
+        None,
+    );
+    add(
+        &Windows,
+        &mut it,
+        c,
+        "Cache do Spotify",
+        vec![ctx.local(r"Spotify\Data")],
+        Risco::Seguro,
+        "Músicas em cache são baixadas de novo.",
+        None,
+    );
+    add(
+        &Windows,
+        &mut it,
+        c,
+        "Cache do VS Code",
+        vec![
+            ctx.roaming(r"Code\Cache"),
+            ctx.roaming(r"Code\CachedData"),
+            ctx.roaming(r"Code\CachedExtensionVSIXs"),
+        ],
+        Risco::Seguro,
+        &feche("VS Code"),
+        None,
+    );
+
+    // --- Caches de desenvolvimento ---
+    let d = "Baixa de novo quando um projeto precisar.";
+    add(
+        &Windows,
+        &mut it,
+        c,
+        "Cache do npm",
+        vec![ctx.local("npm-cache")],
+        Risco::Seguro,
+        d,
+        Some(vec!["npm cache clean --force".into()]),
+    );
+    add(
+        &Windows,
+        &mut it,
+        c,
+        "Cache do Yarn",
+        vec![ctx.local(r"Yarn\Cache")],
+        Risco::Seguro,
+        d,
+        Some(vec!["yarn cache clean".into()]),
+    );
+    add(
+        &Windows,
+        &mut it,
+        c,
+        "Store do pnpm",
+        vec![ctx.local(r"pnpm\store")],
+        Risco::Seguro,
+        "Remove só pacotes que nenhum projeto usa.",
+        Some(vec!["pnpm store prune".into()]),
+    );
+    add(
+        &Windows,
+        &mut it,
+        c,
+        "Cache do pip",
+        vec![ctx.local(r"pip\Cache")],
+        Risco::Seguro,
+        d,
+        Some(vec!["pip cache purge".into()]),
+    );
+    add(
+        &Windows,
+        &mut it,
+        c,
+        "Cache do Cargo (registry)",
+        vec![
+            ctx.perfil(r".cargo\registry\cache"),
+            ctx.perfil(r".cargo\registry\src"),
+            ctx.perfil(r".cargo\git\checkouts"),
+        ],
+        Risco::Seguro,
+        d,
+        None,
+    );
+    add(
+        &Windows,
+        &mut it,
+        c,
+        "Cache de build do Go",
+        vec![ctx.local("go-build")],
+        Risco::Seguro,
+        d,
+        Some(vec!["go clean -cache".into()]),
+    );
+    add(
+        &Windows,
+        &mut it,
+        c,
+        "Módulos do Go",
+        vec![ctx.perfil(r"go\pkg\mod")],
+        Risco::Revisar,
+        d,
+        Some(vec!["go clean -modcache".into()]),
+    );
+    add(
+        &Windows,
+        &mut it,
+        c,
+        "Cache do Gradle",
+        vec![ctx.perfil(r".gradle\caches")],
+        Risco::Revisar,
+        "Próximo build Java/Android vai demorar mais.",
+        None,
+    );
+    add(
+        &Windows,
+        &mut it,
+        c,
+        "Repositório local do Maven",
+        vec![ctx.perfil(r".m2\repository")],
+        Risco::Revisar,
+        "Próximo build Maven baixa tudo de novo.",
+        None,
+    );
+    add(
+        &Windows,
+        &mut it,
+        c,
+        "Pacotes NuGet",
+        vec![ctx.perfil(r".nuget\packages")],
+        Risco::Revisar,
+        d,
+        Some(vec!["dotnet nuget locals all --clear".into()]),
+    );
+    add(
+        &Windows,
+        &mut it,
+        c,
+        "Cache do pub (Flutter/Dart)",
+        vec![ctx.local(r"Pub\Cache")],
+        Risco::Revisar,
+        d,
+        Some(vec!["flutter pub cache clean".into()]),
+    );
+    add(
+        &Windows,
+        &mut it,
+        c,
+        "Dados do Docker Desktop",
+        vec![ctx.local(r"Docker\wsl")],
+        Risco::Info,
+        "Imagens e volumes. Limpe pelo Docker, nunca apagando a pasta.",
+        Some(vec!["docker system prune -a".into()]),
+    );
+
+    it
+}
+
+fn varrer_sistema() -> Vec<Item> {
+    let ctx = Ctx::novo();
+    let mut it = Vec::new();
+    let s = Secao::Sistema;
+
+    add(
+        &Windows,
+        &mut it,
+        s,
+        "Windows.old (instalação anterior)",
+        vec![Some(ctx.sysdrive.join("Windows.old"))],
+        Risco::Seguro,
+        "Você perde a opção de voltar pra versão anterior do Windows. Use a Limpeza de Disco.",
+        Some(vec![
+            "cleanmgr /d C:   # marque \"Instalações anteriores do Windows\"".into(),
+        ]),
+    );
+    add(
+        &Windows,
+        &mut it,
+        s,
+        "hiberfil.sys (hibernação)",
+        vec![Some(ctx.sysdrive.join("hiberfil.sys"))],
+        Risco::Revisar,
+        "Desativa hibernar e a Inicialização Rápida. No notebook, decida se usa.",
+        Some(vec!["powercfg -h off".into()]),
+    );
+
+    it.push(Item {
+        secao: s,
+        nome: "Limpeza do WinSxS (componentes antigos)".into(),
+        detalhe: ctx.windir.join("WinSxS").display().to_string(),
+        tamanho: None,
+        risco: Risco::Seguro,
+        nota: "Nunca apague a pasta WinSxS na mão. O DISM remove só versões substituídas.".into(),
+        comandos: vec!["Dism.exe /Online /Cleanup-Image /StartComponentCleanup".into()],
+    });
+    it.push(Item {
+        secao: s,
+        nome: "WinSxS agressivo (/ResetBase)".into(),
+        detalhe: "Libera mais espaço que o comando acima".into(),
+        tamanho: None,
+        risco: Risco::Cuidado,
+        nota: "Depois disso você NÃO consegue desinstalar atualizações já instaladas.".into(),
+        comandos: vec!["Dism.exe /Online /Cleanup-Image /StartComponentCleanup /ResetBase".into()],
+    });
+    it
+}
+
+impl Plataforma for Windows {
+    fn nome(&self) -> &'static str {
+        "windows"
+    }
+
+    /// `net session` só funciona com privilégio elevado.
+    fn is_admin(&self) -> bool {
+        if !cfg!(windows) {
+            return false;
+        }
+        Command::new("net")
+            .arg("session")
+            .stdout(Stdio::null())
+            .stderr(Stdio::null())
+            .status()
+            .map(|s| s.success())
+            .unwrap_or(false)
+    }
+
+    fn nome_maquina(&self) -> String {
+        std::env::var("COMPUTERNAME").unwrap_or_else(|_| "este PC".into())
+    }
+
+    fn data_hora(&self) -> String {
+        Command::new("powershell")
+            .args([
+                "-NoProfile",
+                "-NonInteractive",
+                "-Command",
+                "Get-Date -Format 'dd/MM/yyyy HH:mm'",
+            ])
+            .output()
+            .ok()
+            .map(|o| String::from_utf8_lossy(&o.stdout).trim().to_string())
+            .filter(|s| !s.is_empty())
+            .unwrap_or_else(|| "data desconhecida".into())
+    }
+
+    fn pasta_usuario(&self) -> Option<PathBuf> {
+        env_dir("USERPROFILE")
+    }
+
+    fn pastas_protegidas(&self) -> &'static [&'static str] {
+        PROTEGIDAS
+    }
+
+    fn programas_instalados(&self) -> Vec<ProgramaInstalado> {
+        listar_win32()
+    }
+
+    fn apps_loja(&self) -> Vec<AppLoja> {
+        listar_appx()
+    }
+
+    fn caches_conhecidos(&self) -> Vec<Item> {
+        varrer_caches(pasta_steam())
+    }
+
+    fn limpezas_sistema(&self) -> Vec<Item> {
+        varrer_sistema()
+    }
+
+    fn cmd_remover(&self, p: &Path) -> String {
+        cmd_remover(p)
+    }
+
+    fn cmd_limpar_conteudo(&self, p: &Path) -> String {
+        cmd_limpar_conteudo(p)
+    }
+
+    fn cmd_desinstalar(&self, p: &ProgramaInstalado) -> Vec<String> {
+        comando_desinstalar(p)
+    }
+
+    fn cmd_remover_app_loja(&self, nome: &str) -> String {
+        format!(
+            "Get-AppxPackage -Name {} | Remove-AppxPackage",
+            ps_str(nome)
+        )
+    }
+}
+
+#[cfg(test)]
+mod testes {
+    use super::*;
+
+    fn prog(uninstall: &str, quiet: &str) -> ProgramaInstalado {
+        ProgramaInstalado {
+            nome: "X".into(),
+            fabricante: String::new(),
+            tamanho: None,
+            uninstall: uninstall.into(),
+            quiet_uninstall: quiet.into(),
+        }
+    }
+
+    #[test]
+    fn msi_vira_x_com_guid() {
+        let c = comando_desinstalar(&prog("MsiExec.exe /I{ABC-123}", ""));
+        assert_eq!(
+            c,
+            vec!["Start-Process msiexec.exe -ArgumentList '/x {ABC-123} /qb' -Wait"]
+        );
+    }
+
+    #[test]
+    fn prefere_desinstalacao_silenciosa() {
+        let c = comando_desinstalar(&prog("a.exe", "b.exe /S"));
+        assert_eq!(c, vec!["cmd /c 'b.exe /S'"]);
+    }
+
+    #[test]
+    fn aspas_simples_sao_duplicadas() {
+        assert_eq!(ps_str("it's"), "'it''s'");
+    }
+}

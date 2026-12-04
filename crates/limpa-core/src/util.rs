@@ -1,5 +1,4 @@
-use std::path::{Path, PathBuf};
-use std::process::{Command, Stdio};
+use std::path::Path;
 use walkdir::WalkDir;
 
 /// Tamanho de um arquivo ou soma recursiva de uma pasta.
@@ -42,48 +41,6 @@ pub fn humano(bytes: u64) -> String {
 
 pub fn humano_opt(bytes: Option<u64>) -> String {
     bytes.map(humano).unwrap_or_else(|| "?".to_string())
-}
-
-/// Lê uma variável de ambiente como caminho.
-pub fn env_dir(var: &str) -> Option<PathBuf> {
-    std::env::var_os(var).map(PathBuf::from).filter(|p| !p.as_os_str().is_empty())
-}
-
-/// String entre aspas simples no PowerShell (aspas internas são duplicadas).
-pub fn ps_str(s: &str) -> String {
-    format!("'{}'", s.replace('\'', "''"))
-}
-
-pub fn ps_path(p: &Path) -> String {
-    ps_str(&p.display().to_string())
-}
-
-/// Apaga o CONTEÚDO de uma pasta, mantendo a pasta.
-pub fn cmd_limpar_conteudo(p: &Path) -> String {
-    format!(
-        "Get-ChildItem -LiteralPath {} -Force -ErrorAction SilentlyContinue | Remove-Item -Recurse -Force -ErrorAction SilentlyContinue",
-        ps_path(p)
-    )
-}
-
-/// Apaga a pasta/arquivo inteiro.
-pub fn cmd_remover(p: &Path) -> String {
-    format!("Remove-Item -LiteralPath {} -Recurse -Force", ps_path(p))
-}
-
-/// Detecta se o terminal está rodando como administrador.
-/// `net session` só funciona com privilégio elevado.
-pub fn is_admin() -> bool {
-    if !cfg!(windows) {
-        return false;
-    }
-    Command::new("net")
-        .arg("session")
-        .stdout(Stdio::null())
-        .stderr(Stdio::null())
-        .status()
-        .map(|s| s.success())
-        .unwrap_or(false)
 }
 
 pub fn truncar(s: &str, max: usize) -> String {

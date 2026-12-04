@@ -1,0 +1,13 @@
+[package]
+name = "limpa-core"
+version.workspace = true
+edition.workspace = true
+description = "Núcleo do limpa-pc: varredura de bloatware e espaço em disco, independente de interface."
+
+[dependencies]
+walkdir = "2"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+
+[target.'cfg(windows)'.dependencies]
+winreg = "0.52"

@@ -2,17 +2,11 @@
 //! Não apaga NADA: mostra no terminal, gera um relatório HTML e um .ps1
 //! com os comandos de limpeza comentados pra você escolher o que rodar.
 
-mod espaco;
-mod listas;
-mod model;
-mod programas;
-mod projetos;
 mod relatorio;
-mod util;
 
 use colored::Colorize;
+use limpa_core::{espaco, platform, programas, projetos};
 use std::path::PathBuf;
-use std::process::Command;
 use std::time::Instant;
 
 const GB: u64 = 1024 * 1024 * 1024;
@@ -80,66 +74,71 @@ fn etapa(msg: &str) -> Instant {
 }
 
 fn feito(t: Instant, n: usize) {
-    println!("  {} {} itens em {:.1}s", "✓".green(), n, t.elapsed().as_secs_f32());
-}
-
-fn data_hora() -> String {
-    Command::new("powershell")
-        .args(["-NoProfile", "-NonInteractive", "-Command", "Get-Date -Format 'dd/MM/yyyy HH:mm'"])
-        .output()
-        .ok()
-        .map(|o| String::from_utf8_lossy(&o.stdout).trim().to_string())
-        .filter(|s| !s.is_empty())
-        .unwrap_or_else(|| "data desconhecida".into())
+    println!(
+        "  {} {} itens em {:.1}s",
+        "✓".green(),
+        n,
+        t.elapsed().as_secs_f32()
+    );
 }
 
 fn main() -> std::io::Result<()> {
+    let plat = platform::atual();
     #[cfg(windows)]
     let _ = colored::control::set_virtual_terminal(true);
 
     let args = ler_args();
-    if !cfg!(windows) {
-        eprintln!("{} este programa foi feito para Windows; aqui quase nada vai ser encontrado.", "Aviso:".yellow());
+    if !plat.suportada() {
+        eprintln!(
+            "{} este programa foi feito para Windows; aqui quase nada vai ser encontrado.",
+            "Aviso:".yellow()
+        );
     }
 
-    let admin = util::is_admin();
-    println!("{}", "limpa-pc: procurando o que dá pra limpar (nada será apagado)".bold());
+    let admin = plat.is_admin();
+    println!(
+        "{}",
+        "limpa-pc: procurando o que dá pra limpar (nada será apagado)".bold()
+    );
     if !admin {
-        println!("{}", "  Sem admin: as pastas do sistema podem ficar subestimadas.".yellow());
+        println!(
+            "{}",
+            "  Sem admin: as pastas do sistema podem ficar subestimadas.".yellow()
+        );
     }
     println!();
 
     let mut itens = Vec::new();
 
     let t = etapa("Lendo programas instalados");
-    let progs = programas::listar_win32();
-    let v = programas::itens_win32(&progs, args.min_programa);
+    let progs = plat.programas_instalados();
+    let v = programas::itens_win32(&*plat, &progs, args.min_programa);
     feito(t, v.len());
     itens.extend(v);
 
     let t = etapa("Lendo apps da Microsoft Store");
-    let v = programas::itens_appx();
+    let v = programas::itens_appx(&*plat);
     feito(t, v.len());
     itens.extend(v);
 
     let t = etapa("Medindo caches e temporários");
-    let v = espaco::varrer_caches(programas::pasta_steam());
+    let v = plat.caches_conhecidos();
     feito(t, v.len());
     itens.extend(v);
 
     let t = etapa("Verificando limpezas do sistema");
-    let v = espaco::varrer_sistema();
+    let v = plat.limpezas_sistema();
     feito(t, v.len());
     itens.extend(v);
 
     let t = etapa("Olhando a pasta Downloads");
-    let (v, downloads) = espaco::varrer_downloads(500 * MB, 30);
+    let (v, downloads) = espaco::varrer_downloads(&*plat, 500 * MB, 30);
     feito(t, v.len());
     itens.extend(v);
 
     if !args.sem_projetos {
         let t = etapa("Varrendo a pasta do usuário (projetos e arquivos gigantes), pode demorar");
-        let r = projetos::varrer(args.min_gigante, downloads);
+        let r = projetos::varrer(&*plat, args.min_gigante, downloads);
         feito(t, r.projetos.len() + r.gigantes.len());
         itens.extend(r.projetos);
         itens.extend(r.gigantes);
@@ -150,13 +149,16 @@ fn main() -> std::io::Result<()> {
     std::fs::create_dir_all(&args.saida)?;
     let html = args.saida.join("relatorio-limpeza.html");
     let ps1 = args.saida.join("comandos-limpeza.ps1");
-    let maquina = std::env::var("COMPUTERNAME").unwrap_or_else(|_| "este PC".into());
-    relatorio::html(&itens, &html, admin, &maquina, &data_hora())?;
+    let maquina = plat.nome_maquina();
+    relatorio::html(&itens, &html, admin, &maquina, &plat.data_hora())?;
     relatorio::ps1(&itens, &ps1)?;
 
     println!();
     println!("{} {}", "Relatório:".bold(), html.display());
     println!("{} {}", "Comandos: ".bold(), ps1.display());
-    println!("{}", "Abra o .ps1, tire o # só do que quiser rodar e execute como admin.".dimmed());
+    println!(
+        "{}",
+        "Abra o .ps1, tire o # só do que quiser rodar e execute como admin.".dimmed()
+    );
     Ok(())
 }

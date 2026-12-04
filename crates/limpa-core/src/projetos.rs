@@ -2,13 +2,10 @@
 //! (node_modules, target, build...) e de arquivos gigantes.
 
 use crate::model::{Item, Risco, Secao};
-use crate::util::{cmd_remover, env_dir, tamanho};
+use crate::platform::Plataforma;
+use crate::util::tamanho;
 use std::path::{Path, PathBuf};
 use walkdir::WalkDir;
-
-/// Pastas que não vale a pena atravessar (caches já cobertos em outro lugar,
-/// pastas de sistema e ferramentas).
-const PULAR: &[&str] = &["appdata", "go", "scoop", "miniconda3", "anaconda3", "$recycle.bin"];
 
 const MAX_PROFUNDIDADE: usize = 9;
 const MAX_GIGANTES: usize = 30;
@@ -20,16 +17,22 @@ fn detectar(dir: &Path) -> Option<(&'static str, &'static str)> {
     let tem = |f: &str| pai.join(f).exists();
     match nome.as_str() {
         "node_modules" => Some(("node_modules", "Recrie com npm install / pnpm install.")),
-        "target" if tem("Cargo.toml") => Some(("Rust target/", "Recrie com cargo build (ou rode cargo clean).")),
+        "target" if tem("Cargo.toml") => Some((
+            "Rust target/",
+            "Recrie com cargo build (ou rode cargo clean).",
+        )),
         "target" if tem("pom.xml") => Some(("Maven target/", "Recrie com mvn package.")),
-        "build" if tem("build.gradle") || tem("build.gradle.kts") => Some(("Gradle build/", "Recrie com gradle build.")),
+        "build" if tem("build.gradle") || tem("build.gradle.kts") => {
+            Some(("Gradle build/", "Recrie com gradle build."))
+        }
         ".gradle" if tem("build.gradle") || tem("build.gradle.kts") || tem("settings.gradle") => {
             Some(("Gradle .gradle/", "Cache local do projeto Gradle."))
         }
         ".next" if tem("package.json") => Some(("Next.js .next/", "Recrie com next build/dev.")),
-        ".venv" | "venv" if dir.join("pyvenv.cfg").exists() => {
-            Some(("Python venv", "Recrie com python -m venv e pip install -r requirements.txt."))
-        }
+        ".venv" | "venv" if dir.join("pyvenv.cfg").exists() => Some((
+            "Python venv",
+            "Recrie com python -m venv e pip install -r requirements.txt.",
+        )),
         "__pycache__" => None, // pequeno demais pra valer a pena
         _ => None,
     }
@@ -40,15 +43,18 @@ pub struct Resultado {
     pub gigantes: Vec<Item>,
 }
 
-pub fn varrer(min_gigante: u64, ignorar: Option<PathBuf>) -> Resultado {
+pub fn varrer(plat: &dyn Plataforma, min_gigante: u64, ignorar: Option<PathBuf>) -> Resultado {
     let mut projetos = Vec::new();
     let mut gigantes: Vec<Item> = Vec::new();
 
-    let Some(perfil) = env_dir("USERPROFILE") else {
+    let Some(perfil) = plat.pasta_usuario() else {
         return Resultado { projetos, gigantes };
     };
 
-    let mut it = WalkDir::new(&perfil).follow_links(false).max_depth(MAX_PROFUNDIDADE).into_iter();
+    let mut it = WalkDir::new(&perfil)
+        .follow_links(false)
+        .max_depth(MAX_PROFUNDIDADE)
+        .into_iter();
     while let Some(entrada) = it.next() {
         let Ok(e) = entrada else { continue };
         let caminho = e.path();
@@ -65,13 +71,17 @@ pub fn varrer(min_gigante: u64, ignorar: Option<PathBuf>) -> Resultado {
                         nome: format!(
                             "{} em {}",
                             tipo,
-                            caminho.parent().and_then(|p| p.file_name()).map(|n| n.to_string_lossy().into_owned()).unwrap_or_default()
+                            caminho
+                                .parent()
+                                .and_then(|p| p.file_name())
+                                .map(|n| n.to_string_lossy().into_owned())
+                                .unwrap_or_default()
                         ),
                         detalhe: caminho.display().to_string(),
                         tamanho: Some(tam),
                         risco: Risco::Seguro,
                         nota: nota.to_string(),
-                        comandos: vec![cmd_remover(caminho)],
+                        comandos: vec![plat.cmd_remover(caminho)],
                     });
                 }
                 it.skip_current_dir();
@@ -80,7 +90,10 @@ pub fn varrer(min_gigante: u64, ignorar: Option<PathBuf>) -> Resultado {
             let nome = e.file_name().to_string_lossy().to_lowercase();
             let em_downloads = ignorar.as_deref().is_some_and(|d| caminho == d);
             let oculta_ferramenta = nome.starts_with('.') && !matches!(nome.as_str(), ".venv");
-            if em_downloads || oculta_ferramenta || (e.depth() == 1 && PULAR.contains(&nome.as_str())) {
+            if em_downloads
+                || oculta_ferramenta
+                || (e.depth() == 1 && plat.pastas_protegidas().contains(&nome.as_str()))
+            {
                 it.skip_current_dir();
             }
             continue;
@@ -95,14 +108,15 @@ pub fn varrer(min_gigante: u64, ignorar: Option<PathBuf>) -> Resultado {
                     detalhe: caminho.display().to_string(),
                     tamanho: Some(meta.len()),
                     risco: Risco::Info,
-                    nota: "Só apague se tiver certeza do que é (pode ser VM, backup, jogo...).".into(),
-                    comandos: vec![cmd_remover(caminho)],
+                    nota: "Só apague se tiver certeza do que é (pode ser VM, backup, jogo...)."
+                        .into(),
+                    comandos: vec![plat.cmd_remover(caminho)],
                 });
             }
         }
     }
 
-    gigantes.sort_by(|a, b| b.tamanho.cmp(&a.tamanho));
+    gigantes.sort_by_key(|g| std::cmp::Reverse(g.tamanho));
     gigantes.truncate(MAX_GIGANTES);
     Resultado { projetos, gigantes }
 }
