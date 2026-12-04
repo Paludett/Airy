@@ -835,4 +835,13 @@ mod testes {
     fn aspas_simples_sao_duplicadas() {
         assert_eq!(ps_str("it's"), "'it''s'");
     }
+
+    /// Só compila e roda no Windows (CI `windows-latest`): exercita winreg de verdade.
+    #[cfg(windows)]
+    #[test]
+    fn le_programas_do_registro() {
+        let progs = listar_win32();
+        assert!(!progs.is_empty(), "runner Windows tem programas instalados");
+        assert!(progs.iter().all(|p| !p.nome.trim().is_empty()));
+    }
 }
