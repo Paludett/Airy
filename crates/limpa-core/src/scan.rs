@@ -3,6 +3,7 @@
 
 use crate::model::Item;
 use crate::platform::{self, Plataforma};
+use crate::protegidos::Protegidos;
 use crate::{espaco, programas, projetos};
 use rayon::prelude::*;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -112,6 +113,8 @@ pub fn escanear_com(
         ));
     }
 
+    // Protegidos nunca saem (invariante): filtra antes de emitir eventos e de devolver.
+    let prot = Protegidos::carregar(plat);
     let emitir = |e: Evento| {
         if let Some(tx) = eventos {
             let _ = tx.send(e);
@@ -129,7 +132,8 @@ pub fn escanear_com(
                 etapa: nome,
                 itens: None,
             });
-            let v = f(token);
+            let mut v = f(token);
+            v.retain(|i| !prot.protegido(i));
             for i in &v {
                 emitir(Evento::ItemEncontrado(i.clone()));
             }
@@ -297,5 +301,61 @@ mod testes {
     #[test]
     fn plataforma_sem_suporte_nao_acha_nada() {
         assert!(escanear_com(&SemSuporte, &opcoes(), None, &Token::novo()).is_empty());
+    }
+
+    fn item(secao: Secao, nome: &str) -> Item {
+        Item {
+            secao,
+            nome: nome.into(),
+            detalhe: String::new(),
+            tamanho: Some(1),
+            risco: Risco::Revisar,
+            nota: String::new(),
+            comandos: vec![],
+        }
+    }
+
+    #[test]
+    fn protegidos_embutidos_por_categoria() {
+        let d = tempfile::tempdir().unwrap();
+        let p = Protegidos::carregar(&Falsa(d.path().into()));
+        for (s, n) in [
+            (Secao::ProgramasGrandes, "NVIDIA Graphics Driver"),
+            (Secao::ProgramasGrandes, "Realtek Audio"),
+            (Secao::ProgramasGrandes, "Intel(R) Wireless"),
+            (
+                Secao::ProgramasGrandes,
+                "Microsoft Visual C++ 2015 Redistributable",
+            ),
+            (Secao::ProgramasGrandes, "Microsoft .NET Runtime 8"),
+            (Secao::ProgramasGrandes, "Steam"),
+            (Secao::AppsStore, "Microsoft.DesktopAppInstaller"),
+            (Secao::Bloatware, "NitroSense"),
+            (Secao::Bloatware, "PredatorSense"),
+        ] {
+            assert!(p.protegido(&item(s, n)), "{n} deveria ser protegido");
+        }
+        assert!(!p.protegido(&item(Secao::Bloatware, "McAfee LiveSafe")));
+    }
+
+    #[test]
+    fn config_local_estende_e_filtra_no_escanear() {
+        let d = perfil();
+        let cfg = d.path().join(".limpa-pc");
+        fs::create_dir_all(&cfg).unwrap();
+        fs::write(cfg.join("config.json"), r#"{"protegidos":["cache falso"]}"#).unwrap();
+        let itens = escanear_com(&Falsa(d.path().into()), &opcoes(), None, &Token::novo());
+        assert!(!itens.iter().any(|i| i.nome == "cache falso"));
+        assert!(itens.iter().any(|i| i.secao == Secao::Projetos));
+    }
+
+    #[test]
+    fn config_invalida_nao_quebra() {
+        let d = perfil();
+        let cfg = d.path().join(".limpa-pc");
+        fs::create_dir_all(&cfg).unwrap();
+        fs::write(cfg.join("config.json"), "{lixo").unwrap();
+        let itens = escanear_com(&Falsa(d.path().into()), &opcoes(), None, &Token::novo());
+        assert!(itens.iter().any(|i| i.nome == "cache falso"));
     }
 }
