@@ -1,6 +1,6 @@
 [workspace]
 resolver = "2"
-members = ["crates/limpa-core", "crates/limpa-cli"]
+members = ["crates/limpa-core", "crates/limpa-cli", "app/src-tauri"]
 default-members = ["crates/limpa-cli"]
 
 [workspace.package]

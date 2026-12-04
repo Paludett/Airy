@@ -6,6 +6,7 @@ use crate::platform::{self, Plataforma};
 use crate::protegidos::Protegidos;
 use crate::{espaco, programas, projetos};
 use rayon::prelude::*;
+use serde::{Deserialize, Serialize};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::Sender;
 use std::sync::Arc;
@@ -28,12 +29,15 @@ impl Token {
     }
 }
 
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
 pub struct Opcoes {
     pub sem_projetos: bool,
     /// Tamanho mínimo (bytes) para listar um programa como "grande".
+    #[cfg_attr(feature = "ts", ts(type = "number"))]
     pub min_programa: u64,
     /// Tamanho mínimo (bytes) para listar um arquivo como gigante.
+    #[cfg_attr(feature = "ts", ts(type = "number"))]
     pub min_gigante: u64,
 }
 
