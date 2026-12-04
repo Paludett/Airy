@@ -1,0 +1,75 @@
+//! Tipos compartilhados entre as varreduras e os relatórios.
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
+pub enum Risco {
+    /// Pode apagar sem medo: é cache/lixo que se recria sozinho.
+    Seguro,
+    /// Provavelmente inútil, mas confira se você usa.
+    Revisar,
+    /// Dá pra apagar, mas tem efeito colateral (ex: shader cache → stutter).
+    Cuidado,
+    /// Só informativo; decida você.
+    Info,
+}
+
+impl Risco {
+    pub fn rotulo(self) -> &'static str {
+        match self {
+            Risco::Seguro => "SEGURO",
+            Risco::Revisar => "REVISAR",
+            Risco::Cuidado => "CUIDADO",
+            Risco::Info => "INFO",
+        }
+    }
+
+    pub const TODOS: [Risco; 4] = [Risco::Seguro, Risco::Revisar, Risco::Cuidado, Risco::Info];
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
+pub enum Secao {
+    Bloatware,
+    AppsStore,
+    ProgramasGrandes,
+    Caches,
+    Projetos,
+    Downloads,
+    Gigantes,
+    Sistema,
+}
+
+impl Secao {
+    pub fn titulo(self) -> &'static str {
+        match self {
+            Secao::Bloatware => "Programas que provavelmente são bloatware",
+            Secao::AppsStore => "Apps da Microsoft Store que dá pra remover",
+            Secao::ProgramasGrandes => "Programas grandes (veja se você ainda usa)",
+            Secao::Caches => "Caches, temporários e lixo",
+            Secao::Projetos => "Pastas de projeto regeneráveis (node_modules, target...)",
+            Secao::Downloads => "Downloads antigos ou pesados",
+            Secao::Gigantes => "Arquivos gigantes na sua pasta de usuário",
+            Secao::Sistema => "Limpezas do sistema",
+        }
+    }
+
+    /// Quantos itens mostrar no terminal (o HTML mostra todos).
+    pub fn limite_terminal(self) -> usize {
+        match self {
+            Secao::ProgramasGrandes | Secao::Gigantes | Secao::Downloads => 12,
+            _ => 25,
+        }
+    }
+}
+
+#[derive(Clone, Debug)]
+pub struct Item {
+    pub secao: Secao,
+    pub nome: String,
+    /// Caminho, fabricante ou outro detalhe útil.
+    pub detalhe: String,
+    /// `None` quando não dá pra medir (ex: limpeza do WinSxS).
+    pub tamanho: Option<u64>,
+    pub risco: Risco,
+    pub nota: String,
+    /// Comandos PowerShell que fariam a limpeza. Vão comentados no .ps1.
+    pub comandos: Vec<String>,
+}

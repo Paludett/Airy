@@ -1,0 +1,6 @@
+/target
+.wt/
+.wt.env
+.maestri/
+relatorio-limpeza.html
+comandos-limpeza.ps1

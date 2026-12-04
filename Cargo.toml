@@ -1,0 +1,19 @@
+[package]
+name = "limpa-pc"
+version = "0.1.0"
+edition = "2021"
+description = "Varre o Windows atrás de bloatware e coisas que ocupam espaço, e gera um relatório + script de limpeza (sem apagar nada)."
+
+[dependencies]
+walkdir = "2"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+colored = "2"
+
+[target.'cfg(windows)'.dependencies]
+winreg = "0.52"
+
+[profile.release]
+opt-level = 3
+lto = true
+strip = true
