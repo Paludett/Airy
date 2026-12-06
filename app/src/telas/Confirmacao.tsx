@@ -48,6 +48,7 @@ export default function Confirmacao({ ids, onVoltar }: { ids: string[]; onVoltar
                   <ul>
                     {i.caminhos.map((c) => (
                       <li key={c}>
+                        {i.so_conteudo ? "conteúdo de " : ""}
                         <code>{c}</code>
                       </li>
                     ))}

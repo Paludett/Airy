@@ -19,4 +19,10 @@ comandos: Array<string>,
  * Caminhos reais que a limpeza apagaria. Vazio = item só de comando
  * (desinstalar programa, journald, DISM): a interface só mostra o comando.
  */
-caminhos: string[], };
+caminhos: string[], 
+/**
+ * `true` quando algum caminho é pasta cuja limpeza apaga só o CONTEÚDO (a pasta em si
+ * nunca some: %TEMP%, ~/.cache/x...). Caminhos que são arquivo são removidos por inteiro.
+ * `false`: o próprio caminho é removido (projetos, downloads, gigantes).
+ */
+so_conteudo: boolean, };

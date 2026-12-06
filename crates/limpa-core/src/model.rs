@@ -95,4 +95,9 @@ pub struct Item {
     #[cfg_attr(feature = "ts", ts(type = "string[]"))]
     #[serde(default)]
     pub caminhos: Vec<std::path::PathBuf>,
+    /// `true` quando algum caminho é pasta cuja limpeza apaga só o CONTEÚDO (a pasta em si
+    /// nunca some: %TEMP%, ~/.cache/x...). Caminhos que são arquivo são removidos por inteiro.
+    /// `false`: o próprio caminho é removido (projetos, downloads, gigantes).
+    #[serde(default)]
+    pub so_conteudo: bool,
 }

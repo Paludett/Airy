@@ -381,6 +381,7 @@ fn varrer_caches(steam: Option<PathBuf>) -> Vec<Item> {
         "Confira se não tem nada que você queira recuperar.",
         Some(vec!["Clear-RecycleBin -Force".into()]),
     );
+    crate::espaco::so_comando(&mut it, "Lixeira");
     add(
         &Windows,
         &mut it,
@@ -708,6 +709,7 @@ fn varrer_sistema() -> Vec<Item> {
         nota: "Nunca apague a pasta WinSxS na mão. O DISM remove só versões substituídas.".into(),
         comandos: vec!["Dism.exe /Online /Cleanup-Image /StartComponentCleanup".into()],
         caminhos: Vec::new(),
+        so_conteudo: false,
     });
     it.push(Item {
         secao: s,
@@ -718,6 +720,7 @@ fn varrer_sistema() -> Vec<Item> {
         nota: "Depois disso você NÃO consegue desinstalar atualizações já instaladas.".into(),
         comandos: vec!["Dism.exe /Online /Cleanup-Image /StartComponentCleanup /ResetBase".into()],
         caminhos: Vec::new(),
+        so_conteudo: false,
     });
     it
 }

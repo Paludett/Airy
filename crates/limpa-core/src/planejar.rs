@@ -42,6 +42,8 @@ pub struct ItemPlano {
     pub tamanho: Option<u64>,
     /// Item sem caminhos: só mostra o comando, nunca é executado pelo app.
     pub so_comando: bool,
+    /// Pasta cujo CONTEÚDO é apagado (a pasta fica). `false`: o próprio caminho é removido.
+    pub so_conteudo: bool,
     pub comandos: Vec<String>,
 }
 
@@ -86,6 +88,7 @@ impl Sessao {
                 destino: destino(i),
                 tamanho: i.tamanho,
                 so_comando: i.caminhos.is_empty(),
+                so_conteudo: i.so_conteudo,
                 comandos: i.comandos.clone(),
             });
         }
@@ -115,6 +118,7 @@ mod testes {
             nota: String::new(),
             comandos: vec!["cmd".into()],
             caminhos,
+            so_conteudo: false,
         }
     }
 
@@ -155,6 +159,38 @@ mod testes {
         assert_eq!(fs::read(&arq).unwrap(), b"dados");
         assert!(pasta.join("l.js").exists());
         assert_eq!(fs::read_dir(d.path()).unwrap().count(), 2);
+    }
+
+    #[test]
+    fn plano_distingue_conteudo_de_pasta() {
+        let d = tempfile::tempdir().unwrap();
+        let tmp = d.path().join("tmp");
+        fs::create_dir(&tmp).unwrap();
+        fs::write(tmp.join("a"), vec![0u8; 2 * 1024 * 1024]).unwrap();
+        let arq = d.path().join("memory.dmp");
+        fs::write(&arq, vec![0u8; 2 * 1024 * 1024]).unwrap();
+        let mut itens = Vec::new();
+        let mut novo = |nome: &str, p: &std::path::Path| {
+            crate::espaco::add(
+                &crate::platform::SemSuporte,
+                &mut itens,
+                Secao::Caches,
+                nome,
+                vec![Some(p.to_path_buf())],
+                Risco::Seguro,
+                "",
+                None,
+            )
+        };
+        novo("pasta", &tmp);
+        novo("arquivo", &arq);
+        let mut s = Sessao::default();
+        s.substituir(&itens);
+        let ids: Vec<String> = itens.iter().map(chave).collect();
+        let p = s.planejar(&ids).unwrap();
+        assert!(p.itens[0].so_conteudo, "pasta: só o conteúdo");
+        assert!(!p.itens[1].so_conteudo, "arquivo: o próprio caminho");
+        assert!(tmp.is_dir() && arq.is_file());
     }
 
     #[test]

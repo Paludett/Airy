@@ -210,8 +210,9 @@ impl Linux {
             vec![self.home(".local/share/Trash")],
             Risco::Revisar,
             "Confira se não tem nada que você queira recuperar.",
-            None,
+            Some(vec!["gio trash --empty".into()]),
         );
+        crate::espaco::so_comando(&mut it, "Lixeira");
 
         // Caches de dev.
         add(
@@ -326,6 +327,7 @@ impl Linux {
                     nota: "Só o histórico de logs. Precisa de sudo.".into(),
                     comandos: vec!["sudo journalctl --vacuum-size=200M".into()],
                     caminhos: Vec::new(),
+                    so_conteudo: false,
                 });
             }
         }
@@ -472,7 +474,6 @@ mod testes {
         for esperado in [
             "Cache de firefox",
             "Cache de miniaturas",
-            "Lixeira",
             "Cache do pip",
             "Cache do npm",
             "Cache do Cargo (registry)",
@@ -482,6 +483,14 @@ mod testes {
         ] {
             assert!(n.contains(&esperado), "faltou {esperado}: {n:?}");
         }
+        let lix = it.iter().find(|i| i.nome == "Lixeira").expect("lixeira");
+        assert!(lix.caminhos.is_empty() && !lix.so_conteudo);
+        assert_eq!(lix.comandos, ["gio trash --empty"]);
+        let ff = it.iter().find(|i| i.nome == "Cache de firefox").unwrap();
+        assert!(
+            ff.so_conteudo && !ff.caminhos.is_empty(),
+            "pasta de cache: só conteúdo"
+        );
         // thumbnails/pip não duplicam na lista genérica
         assert!(!n.contains(&"Cache de thumbnails") && !n.contains(&"Cache de pip"));
         for nome in ["Cache de mesa_shader_cache", "Cache de nvidia"] {

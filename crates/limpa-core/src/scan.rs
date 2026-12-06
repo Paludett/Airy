@@ -229,6 +229,7 @@ mod testes {
                 nota: String::new(),
                 comandos: vec![],
                 caminhos: vec![],
+                so_conteudo: false,
             }]
         }
         fn limpezas_sistema(&self) -> Vec<Item> {
@@ -343,6 +344,7 @@ mod testes {
             nota: String::new(),
             comandos: vec![],
             caminhos: vec![],
+            so_conteudo: false,
         }
     }
 

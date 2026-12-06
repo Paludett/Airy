@@ -5,4 +5,8 @@ export type ItemPlano = { id: string, nome: string, caminhos: string[], destino:
 /**
  * Item sem caminhos: só mostra o comando, nunca é executado pelo app.
  */
-so_comando: boolean, comandos: Array<string>, };
+so_comando: boolean, 
+/**
+ * Pasta cujo CONTEÚDO é apagado (a pasta fica). `false`: o próprio caminho é removido.
+ */
+so_conteudo: boolean, comandos: Array<string>, };
