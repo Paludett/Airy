@@ -2,7 +2,10 @@
 
 use crate::model::Item;
 use crate::programas::{AppLoja, ProgramaInstalado};
+use std::io::Read;
 use std::path::{Path, PathBuf};
+use std::process::{Command, Stdio};
+use std::time::{Duration, Instant};
 
 pub mod linux;
 pub mod windows;
@@ -31,6 +34,43 @@ pub trait Plataforma: Sync {
     fn cmd_limpar_conteudo(&self, p: &Path) -> String;
     fn cmd_desinstalar(&self, p: &ProgramaInstalado) -> Vec<String>;
     fn cmd_remover_app_loja(&self, nome: &str) -> String;
+    /// Saída de `docker system df --format '{{json .}}'`; `None` se Docker ausente, parado,
+    /// sem permissão ou lento. Único comando do Docker que o app executa.
+    /// Sem implementação padrão: cada plataforma declara (fakes de teste devolvem `None`).
+    fn docker_df(&self) -> Option<String>;
+}
+
+pub(crate) fn docker_df_real() -> Option<String> {
+    saida_com_timeout("docker", &crate::docker::ARGS_DF, Duration::from_secs(5))
+}
+
+/// Roda o comando e devolve o stdout se sair com sucesso a tempo; senão mata o processo.
+pub(crate) fn saida_com_timeout(cmd: &str, args: &[&str], limite: Duration) -> Option<String> {
+    let mut filho = Command::new(cmd)
+        .args(args)
+        .stdin(Stdio::null())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::null())
+        .spawn()
+        .ok()?;
+    let mut out = filho.stdout.take()?;
+    let leitor = std::thread::spawn(move || {
+        let mut s = String::new();
+        let _ = out.read_to_string(&mut s);
+        s
+    });
+    let fim = Instant::now() + limite;
+    loop {
+        match filho.try_wait() {
+            Ok(Some(st)) => return st.success().then(|| leitor.join().ok()).flatten(),
+            Ok(None) if Instant::now() < fim => std::thread::sleep(Duration::from_millis(20)),
+            _ => {
+                let _ = filho.kill();
+                let _ = filho.wait();
+                return None;
+            }
+        }
+    }
 }
 
 /// Plataforma sem implementação ainda (Linux/macOS: issues próprias). Não acha nada.
@@ -81,6 +121,9 @@ impl Plataforma for SemSuporte {
     }
     fn cmd_remover_app_loja(&self, _: &str) -> String {
         String::new()
+    }
+    fn docker_df(&self) -> Option<String> {
+        None
     }
 }
 
