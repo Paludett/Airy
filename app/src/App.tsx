@@ -1,19 +1,41 @@
 import { useState } from "react";
-import { invoke } from "@tauri-apps/api/core";
+import { Channel, invoke } from "@tauri-apps/api/core";
+import type { Evento } from "./bindings/Evento";
 import type { Item } from "./bindings/Item";
 import type { Opcoes } from "./bindings/Opcoes";
 
+type Etapa = { nome: string; itens: number | null };
+
 export default function App() {
-  const [itens, setItens] = useState<Item[] | null>(null);
+  const [itens, setItens] = useState<Item[]>([]);
+  const [etapas, setEtapas] = useState<Etapa[]>([]);
   const [erro, setErro] = useState<string | null>(null);
   const [carregando, setCarregando] = useState(false);
+  const [fim, setFim] = useState(false);
 
   async function varrer() {
     setCarregando(true);
+    setFim(false);
     setErro(null);
+    setItens([]);
+    setEtapas([]);
+    const canal = new Channel<Evento>();
+    canal.onmessage = (e) => {
+      if (e.tipo === "item_encontrado") {
+        setItens((v) => [...v, e]);
+      } else if (e.tipo === "progresso") {
+        setEtapas((v) =>
+          v.some((x) => x.nome === e.etapa)
+            ? v.map((x) => (x.nome === e.etapa ? { ...x, itens: e.itens } : x))
+            : [...v, { nome: e.etapa, itens: e.itens }],
+        );
+      } else {
+        setFim(true);
+      }
+    };
     try {
       const opcoes = await invoke<Opcoes>("opcoes_padrao");
-      setItens(await invoke<Item[]>("varrer", { opcoes: { ...opcoes, sem_projetos: true } }));
+      await invoke("escanear", { opcoes, canal });
     } catch (e) {
       setErro(String(e));
     } finally {
@@ -28,19 +50,23 @@ export default function App() {
         {carregando ? "Varrendo…" : "Varrer"}
       </button>
       {erro && <p role="alert">Erro: {erro}</p>}
-      {itens && (
-        <>
-          <p>{itens.length} itens encontrados.</p>
-          <ul>
-            {itens.slice(0, 20).map((i, n) => (
-              <li key={n}>
-                [{i.risco}] {i.nome} — {i.secao}
-                {i.tamanho != null && ` (${(i.tamanho / 1048576).toFixed(0)} MB)`}
-              </li>
-            ))}
-          </ul>
-        </>
-      )}
+      <ul>
+        {etapas.map((x) => (
+          <li key={x.nome}>
+            {x.itens === null ? "⏳" : "✔"} {x.nome}
+            {x.itens !== null && ` — ${x.itens} itens`}
+          </li>
+        ))}
+      </ul>
+      {(carregando || fim) && <p>{itens.length} itens encontrados{fim && " (concluído)"}.</p>}
+      <ul>
+        {itens.slice(-30).map((i, n) => (
+          <li key={n}>
+            [{i.risco}] {i.nome} — {i.secao}
+            {i.tamanho != null && ` (${(i.tamanho / 1048576).toFixed(0)} MB)`}
+          </li>
+        ))}
+      </ul>
     </main>
   );
 }

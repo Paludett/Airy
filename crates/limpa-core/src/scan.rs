@@ -9,7 +9,7 @@ use rayon::prelude::*;
 use serde::{Deserialize, Serialize};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::Sender;
-use std::sync::Arc;
+use std::sync::{Arc, Mutex};
 
 const MB: u64 = 1024 * 1024;
 
@@ -51,24 +51,30 @@ impl Default for Opcoes {
     }
 }
 
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, Serialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
+#[serde(tag = "tipo", rename_all = "snake_case")]
 pub enum Evento {
     /// Uma etapa começou (`itens: None`) ou terminou (`itens: Some(n)`).
     Progresso {
         etapa: &'static str,
+        #[cfg_attr(feature = "ts", ts(type = "number | null"))]
         itens: Option<usize>,
     },
     ItemEncontrado(Item),
     /// Última mensagem; `cancelado` indica varredura interrompida.
     Fim {
+        #[cfg_attr(feature = "ts", ts(type = "number"))]
         total: usize,
         cancelado: bool,
     },
 }
 
+/// Etapa: recebe o token e um `ao_achar` (itens já emitidos na hora, sem filtro de protegidos
+/// aplicado por ela) e devolve só os itens que NÃO passou por `ao_achar`.
 type Etapa<'a> = (
     &'static str,
-    Box<dyn Fn(&Token) -> Vec<Item> + Send + Sync + 'a>,
+    Box<dyn Fn(&Token, &(dyn Fn(&Item) + Sync)) -> Vec<Item> + Send + Sync + 'a>,
 );
 
 /// Varre a máquina atual. `eventos` é opcional; `token` cancela entre/dentro das etapas.
@@ -86,33 +92,37 @@ pub fn escanear_com(
     let mut etapas: Vec<Etapa> = vec![
         (
             "Lendo programas instalados",
-            Box::new(move |_| {
+            Box::new(move |_, _| {
                 programas::itens_win32(plat, &plat.programas_instalados(), o.min_programa)
             }),
         ),
         (
             "Lendo apps da Microsoft Store",
-            Box::new(move |_| programas::itens_appx(plat)),
+            Box::new(move |_, _| programas::itens_appx(plat)),
         ),
         (
             "Medindo caches e temporários",
-            Box::new(move |_| plat.caches_conhecidos()),
+            Box::new(move |_, _| plat.caches_conhecidos()),
         ),
         (
             "Verificando limpezas do sistema",
-            Box::new(move |_| plat.limpezas_sistema()),
+            Box::new(move |_, _| plat.limpezas_sistema()),
         ),
         (
             "Olhando a pasta Downloads",
-            Box::new(move |t| espaco::varrer_downloads(plat, 500 * MB, 30, t)),
+            Box::new(move |t, ao| {
+                espaco::varrer_downloads_com(plat, 500 * MB, 30, t, ao);
+                Vec::new()
+            }),
         ),
     ];
     if !o.sem_projetos {
         etapas.push((
             "Varrendo a pasta do usuário (projetos e arquivos gigantes)",
-            Box::new(move |t| {
-                let r = projetos::varrer(plat, o.min_gigante, espaco::pasta_downloads(plat), t);
-                [r.projetos, r.gigantes].concat()
+            Box::new(move |t, ao| {
+                let r =
+                    projetos::varrer_com(plat, o.min_gigante, espaco::pasta_downloads(plat), t, ao);
+                r.gigantes
             }),
         ));
     }
@@ -136,10 +146,21 @@ pub fn escanear_com(
                 etapa: nome,
                 itens: None,
             });
-            let mut v = f(token);
-            v.retain(|i| !prot.protegido(i));
-            for i in &v {
-                emitir(Evento::ItemEncontrado(i.clone()));
+            // Itens achados durante a etapa saem na hora (protegidos filtrados antes).
+            let achados = Mutex::new(Vec::new());
+            let ao_achar = |i: &Item| {
+                if !prot.protegido(i) {
+                    emitir(Evento::ItemEncontrado(i.clone()));
+                    achados.lock().unwrap().push(i.clone());
+                }
+            };
+            let resto = f(token, &ao_achar);
+            let mut v = achados.into_inner().unwrap();
+            for i in resto {
+                if !prot.protegido(&i) {
+                    emitir(Evento::ItemEncontrado(i.clone()));
+                    v.push(i);
+                }
             }
             emitir(Evento::Progresso {
                 etapa: nome,

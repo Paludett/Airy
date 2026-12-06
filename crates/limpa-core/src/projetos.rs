@@ -50,6 +50,18 @@ pub fn varrer(
     ignorar: Option<PathBuf>,
     token: &Token,
 ) -> Resultado {
+    varrer_com(plat, min_gigante, ignorar, token, &|_| {})
+}
+
+/// Como `varrer`, chamando `ao_achar_projeto` a cada projeto achado.
+/// Gigantes só saem no fim (são ordenados e truncados).
+pub fn varrer_com(
+    plat: &dyn Plataforma,
+    min_gigante: u64,
+    ignorar: Option<PathBuf>,
+    token: &Token,
+    ao_achar_projeto: &dyn Fn(&Item),
+) -> Resultado {
     let mut projetos = Vec::new();
     let mut gigantes: Vec<Item> = Vec::new();
 
@@ -75,7 +87,7 @@ pub fn varrer(
             if let Some((tipo, nota)) = detectar(caminho) {
                 let tam = tamanho(caminho);
                 if tam >= 10 * 1024 * 1024 {
-                    projetos.push(Item {
+                    let item = Item {
                         secao: Secao::Projetos,
                         nome: format!(
                             "{} em {}",
@@ -91,7 +103,9 @@ pub fn varrer(
                         risco: Risco::Seguro,
                         nota: nota.to_string(),
                         comandos: vec![plat.cmd_remover(caminho)],
-                    });
+                    };
+                    ao_achar_projeto(&item);
+                    projetos.push(item);
                 }
                 it.skip_current_dir();
                 continue;

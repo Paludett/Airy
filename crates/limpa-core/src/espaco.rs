@@ -72,6 +72,17 @@ pub fn varrer_downloads(
     dias_antigo: u64,
     token: &Token,
 ) -> Vec<Item> {
+    varrer_downloads_com(plat, min_pesado, dias_antigo, token, &|_| {})
+}
+
+/// Como `varrer_downloads`, chamando `ao_achar` a cada item assim que ele é achado.
+pub fn varrer_downloads_com(
+    plat: &dyn Plataforma,
+    min_pesado: u64,
+    dias_antigo: u64,
+    token: &Token,
+    ao_achar: &dyn Fn(&Item),
+) -> Vec<Item> {
     let Some(dir) = pasta_downloads(plat) else {
         return Vec::new();
     };
@@ -115,7 +126,7 @@ pub fn varrer_downloads(
         } else {
             format!("Arquivo pesado, modificado há {} dias.", dias)
         };
-        it.push(Item {
+        let item = Item {
             secao: Secao::Downloads,
             nome: e.file_name().to_string_lossy().into_owned(),
             detalhe: e.path().display().to_string(),
@@ -123,7 +134,9 @@ pub fn varrer_downloads(
             risco: Risco::Revisar,
             nota,
             comandos: vec![plat.cmd_remover(e.path())],
-        });
+        };
+        ao_achar(&item);
+        it.push(item);
     }
     it
 }
