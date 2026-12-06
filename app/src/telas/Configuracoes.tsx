@@ -77,7 +77,7 @@ export default function Configuracoes() {
       <input value={gig} onChange={(e) => setGig(e.target.value)} inputMode="decimal" />
 
       <label style={campo}>Pastas ignoradas pela varredura (uma por linha)</label>
-      <textarea rows={4} cols={60} value={ignoradas} onChange={(e) => setIgnoradas(e.target.value)} />
+      <textarea rows={4} cols={60} placeholder={"~/backup\nC:\\Users\\voce\\backup"} value={ignoradas} onChange={(e) => setIgnoradas(e.target.value)} />
       <label style={campo}>Protegidos extras (um por linha, "contém")</label>
       <textarea rows={4} cols={60} value={protegidos} onChange={(e) => setProtegidos(e.target.value)} />
 

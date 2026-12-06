@@ -130,8 +130,9 @@ pub fn escanear_com(
 
     // Protegidos nunca saem (invariante): filtra antes de emitir eventos e de devolver.
     let cfg = Config::carregar(plat);
+    let home = plat.pasta_usuario();
     let prot = Protegidos::de(&cfg);
-    let oculto = |i: &Item| prot.protegido(i) || cfg.ignorado(i);
+    let oculto = |i: &Item| prot.protegido(i) || cfg.ignorado(i, home.as_deref());
     let emitir = |e: Evento| {
         if let Some(tx) = eventos {
             let _ = tx.send(e);
@@ -395,7 +396,7 @@ mod testes {
         fs::create_dir_all(&cfg).unwrap();
         let json = format!(
             r#"{{"pastas_ignoradas":[{:?},{:?}]}}"#,
-            d.path().join("PROJ").to_string_lossy(),
+            "~/PROJ",
             d.path().join("gigante.bin").to_string_lossy()
         );
         fs::write(cfg.join("config.json"), json).unwrap();

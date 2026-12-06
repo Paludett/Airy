@@ -74,12 +74,19 @@ impl Config {
     }
 
     /// Item dentro de uma pasta ignorada (compara por componentes, sem diferenciar maiúsculas).
-    pub fn ignorado(&self, i: &Item) -> bool {
+    /// `~` no começo vira a pasta do usuário (`home`).
+    pub fn ignorado(&self, i: &Item, home: Option<&Path>) -> bool {
         let det = i.detalhe.to_lowercase();
         self.pastas_ignoradas
             .iter()
-            .map(|p| p.trim().to_lowercase())
+            .map(|p| p.trim())
             .filter(|p| !p.is_empty())
-            .any(|p| Path::new(&det).starts_with(&p))
+            .map(|p| match (p.strip_prefix('~'), home) {
+                (Some(resto), Some(h)) if resto.is_empty() || resto.starts_with(['/', '\\']) => {
+                    format!("{}{}", h.display(), resto)
+                }
+                _ => p.to_string(),
+            })
+            .any(|p| Path::new(&det).starts_with(p.to_lowercase()))
     }
 }
