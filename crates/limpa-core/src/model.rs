@@ -90,4 +90,9 @@ pub struct Item {
     pub nota: String,
     /// Comandos PowerShell que fariam a limpeza. Vão comentados no .ps1.
     pub comandos: Vec<String>,
+    /// Caminhos reais que a limpeza apagaria. Vazio = item só de comando
+    /// (desinstalar programa, journald, DISM): a interface só mostra o comando.
+    #[cfg_attr(feature = "ts", ts(type = "string[]"))]
+    #[serde(default)]
+    pub caminhos: Vec<std::path::PathBuf>,
 }

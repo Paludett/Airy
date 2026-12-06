@@ -325,6 +325,7 @@ impl Linux {
                     risco: Risco::Seguro,
                     nota: "Só o histórico de logs. Precisa de sudo.".into(),
                     comandos: vec!["sudo journalctl --vacuum-size=200M".into()],
+                    caminhos: Vec::new(),
                 });
             }
         }

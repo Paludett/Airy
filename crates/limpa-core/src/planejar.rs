@@ -1,0 +1,177 @@
+//! Dry-run da limpeza (RF-06). Só leitura: nada aqui toca o disco além de ler.
+//!
+//! O backend é a fonte da verdade: a `Sessao` guarda os itens da última varredura e a
+//! interface só manda ids. Id desconhecido é erro; caminho vindo da interface nunca é usado.
+
+use crate::model::{Item, Risco, Secao};
+use serde::Serialize;
+use std::collections::{HashMap, HashSet};
+use std::path::PathBuf;
+
+/// Id estável do item: `secao|nome|detalhe` (mesma regra de `chaveItem` na interface).
+pub fn chave(i: &Item) -> String {
+    format!("{:?}|{}|{}", i.secao, i.nome, i.detalhe)
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
+pub enum Destino {
+    Lixeira,
+    Definitivo,
+}
+
+/// Regra do destino: Lixeira por padrão. Definitivo só para o que se recria sozinho:
+/// Caches e Projetos (node_modules, target...) com `Risco::Seguro`.
+pub fn destino(i: &Item) -> Destino {
+    if matches!(i.secao, Secao::Caches | Secao::Projetos) && i.risco == Risco::Seguro {
+        Destino::Definitivo
+    } else {
+        Destino::Lixeira
+    }
+}
+
+#[derive(Clone, Debug, Serialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
+pub struct ItemPlano {
+    pub id: String,
+    pub nome: String,
+    #[cfg_attr(feature = "ts", ts(type = "string[]"))]
+    pub caminhos: Vec<PathBuf>,
+    pub destino: Destino,
+    #[cfg_attr(feature = "ts", ts(type = "number | null"))]
+    pub tamanho: Option<u64>,
+    /// Item sem caminhos: só mostra o comando, nunca é executado pelo app.
+    pub so_comando: bool,
+    pub comandos: Vec<String>,
+}
+
+#[derive(Clone, Debug, Serialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
+pub struct Plano {
+    pub itens: Vec<ItemPlano>,
+    #[cfg_attr(feature = "ts", ts(type = "number"))]
+    pub total: u64,
+}
+
+#[derive(Default)]
+pub struct Sessao {
+    itens: HashMap<String, Item>,
+    /// Ids cobertos pelo último dry-run visto. A #32 exige `plano_cobre` antes de executar.
+    plano_visto: HashSet<String>,
+}
+
+impl Sessao {
+    /// Nova varredura: troca os itens e invalida qualquer dry-run anterior.
+    pub fn substituir(&mut self, itens: &[Item]) {
+        self.itens = itens.iter().map(|i| (chave(i), i.clone())).collect();
+        self.plano_visto.clear();
+    }
+
+    /// Dry-run: resolve ids no backend, devolve o plano e marca estes ids como vistos.
+    pub fn planejar(&mut self, ids: &[String]) -> Result<Plano, String> {
+        let mut vistos = HashSet::new();
+        let mut itens = Vec::new();
+        for id in ids {
+            if !vistos.insert(id.clone()) {
+                continue;
+            }
+            let i = self
+                .itens
+                .get(id)
+                .ok_or_else(|| format!("id desconhecido: {id}"))?;
+            itens.push(ItemPlano {
+                id: id.clone(),
+                nome: i.nome.clone(),
+                caminhos: i.caminhos.clone(),
+                destino: destino(i),
+                tamanho: i.tamanho,
+                so_comando: i.caminhos.is_empty(),
+                comandos: i.comandos.clone(),
+            });
+        }
+        let total = itens.iter().filter_map(|i| i.tamanho).sum();
+        self.plano_visto = vistos;
+        Ok(Plano { itens, total })
+    }
+
+    /// `true` se todos os ids passaram pelo último dry-run da sessão (para a #32).
+    pub fn plano_cobre(&self, ids: &[String]) -> bool {
+        !ids.is_empty() && ids.iter().all(|i| self.plano_visto.contains(i))
+    }
+}
+
+#[cfg(test)]
+mod testes {
+    use super::*;
+    use std::fs;
+
+    fn item(secao: Secao, nome: &str, risco: Risco, caminhos: Vec<PathBuf>) -> Item {
+        Item {
+            secao,
+            nome: nome.into(),
+            detalhe: "d".into(),
+            tamanho: Some(10),
+            risco,
+            nota: String::new(),
+            comandos: vec!["cmd".into()],
+            caminhos,
+        }
+    }
+
+    #[test]
+    fn destino_so_definitivo_para_regeneravel() {
+        let c = |s, r| destino(&item(s, "x", r, vec![]));
+        assert_eq!(c(Secao::Caches, Risco::Seguro), Destino::Definitivo);
+        assert_eq!(c(Secao::Projetos, Risco::Seguro), Destino::Definitivo);
+        assert_eq!(c(Secao::Caches, Risco::Cuidado), Destino::Lixeira);
+        assert_eq!(c(Secao::Downloads, Risco::Seguro), Destino::Lixeira);
+        assert_eq!(c(Secao::Gigantes, Risco::Info), Destino::Lixeira);
+    }
+
+    #[test]
+    fn dry_run_nao_altera_arquivos_e_resolve_ids() {
+        let d = tempfile::tempdir().unwrap();
+        let arq = d.path().join("a.bin");
+        let pasta = d.path().join("node_modules");
+        fs::create_dir(&pasta).unwrap();
+        fs::write(&arq, b"dados").unwrap();
+        fs::write(pasta.join("l.js"), b"x").unwrap();
+
+        let a = item(Secao::Downloads, "a", Risco::Revisar, vec![arq.clone()]);
+        let n = item(Secao::Projetos, "n", Risco::Seguro, vec![pasta.clone()]);
+        let p = item(Secao::Bloatware, "prog", Risco::Revisar, vec![]);
+        let mut s = Sessao::default();
+        s.substituir(&[a.clone(), n.clone(), p.clone()]);
+        let ids: Vec<String> = [&a, &n, &p].iter().map(|i| chave(i)).collect();
+        assert!(!s.plano_cobre(&ids));
+
+        let plano = s.planejar(&ids).unwrap();
+        assert_eq!(plano.total, 30);
+        assert_eq!(plano.itens[0].destino, Destino::Lixeira);
+        assert_eq!(plano.itens[1].destino, Destino::Definitivo);
+        assert!(plano.itens[2].so_comando && plano.itens[2].caminhos.is_empty());
+        assert!(s.plano_cobre(&ids));
+
+        assert_eq!(fs::read(&arq).unwrap(), b"dados");
+        assert!(pasta.join("l.js").exists());
+        assert_eq!(fs::read_dir(d.path()).unwrap().count(), 2);
+    }
+
+    #[test]
+    fn id_desconhecido_e_erro_e_nova_varredura_invalida_plano() {
+        let a = item(Secao::Caches, "a", Risco::Seguro, vec![]);
+        let mut s = Sessao::default();
+        let id = chave(&a);
+        s.substituir(std::slice::from_ref(&a));
+        assert!(s.planejar(&["Caches|x|/etc".into()]).is_err());
+        assert!(
+            !s.plano_cobre(std::slice::from_ref(&id)),
+            "erro não marca visto"
+        );
+        s.planejar(std::slice::from_ref(&id)).unwrap();
+        assert!(s.plano_cobre(std::slice::from_ref(&id)));
+        assert!(!s.plano_cobre(&[id.clone(), "outro".into()]));
+        s.substituir(&[a]);
+        assert!(!s.plano_cobre(&[id]));
+    }
+}

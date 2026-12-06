@@ -228,6 +228,7 @@ mod testes {
                 risco: Risco::Seguro,
                 nota: String::new(),
                 comandos: vec![],
+                caminhos: vec![],
             }]
         }
         fn limpezas_sistema(&self) -> Vec<Item> {
@@ -341,6 +342,7 @@ mod testes {
             risco: Risco::Revisar,
             nota: String::new(),
             comandos: vec![],
+            caminhos: vec![],
         }
     }
 

@@ -1,8 +1,11 @@
 use limpa_core::config::Config;
 use limpa_core::model::Secao;
+use limpa_core::planejar::{Plano, Sessao};
 use limpa_core::platform;
 use limpa_core::scan::{escanear as core_escanear, Evento, Opcoes, Token};
+use std::sync::Mutex;
 use tauri::ipc::Channel;
+use tauri::State;
 
 /// Opções de varredura com os limiares da config salva.
 #[tauri::command]
@@ -29,30 +32,47 @@ fn secoes() -> Vec<(Secao, &'static str)> {
 /// Varre a máquina no core, fora da thread da UI, e repassa cada evento ao `canal`.
 /// O `Token` do core já existe; o cancelamento (#38) é só guardá-lo e chamar `cancelar()`.
 #[tauri::command]
-async fn escanear(opcoes: Opcoes, canal: Channel<Evento>) -> Result<(), String> {
-    tauri::async_runtime::spawn_blocking(move || {
+async fn escanear(
+    opcoes: Opcoes,
+    canal: Channel<Evento>,
+    sessao: State<'_, Mutex<Sessao>>,
+) -> Result<(), String> {
+    let itens = tauri::async_runtime::spawn_blocking(move || {
         let (tx, rx) = std::sync::mpsc::channel();
         let repassa = std::thread::spawn(move || {
             for e in rx {
                 let _ = canal.send(e);
             }
         });
-        core_escanear(&opcoes, Some(&tx), &Token::novo());
+        let itens = core_escanear(&opcoes, Some(&tx), &Token::novo());
         drop(tx);
         let _ = repassa.join();
+        itens
     })
     .await
-    .map_err(|e| e.to_string())
+    .map_err(|e| e.to_string())?;
+    // O backend guarda os itens: a interface só manda ids depois.
+    sessao.lock().map_err(|e| e.to_string())?.substituir(&itens);
+    Ok(())
+}
+
+/// Dry-run (RF-06): só leitura. Resolve os ids nos itens da última varredura; id
+/// desconhecido é erro. Marca os ids como vistos para a execução (#32) conferir.
+#[tauri::command]
+fn planejar_limpeza(ids: Vec<String>, sessao: State<'_, Mutex<Sessao>>) -> Result<Plano, String> {
+    sessao.lock().map_err(|e| e.to_string())?.planejar(&ids)
 }
 
 pub fn run() {
     tauri::Builder::default()
+        .manage(Mutex::new(Sessao::default()))
         .invoke_handler(tauri::generate_handler![
             opcoes_atuais,
             ler_config,
             salvar_config,
             secoes,
-            escanear
+            escanear,
+            planejar_limpeza
         ])
         .run(tauri::generate_context!())
         .expect("erro ao iniciar o app");

@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
+import Confirmacao from "./Confirmacao";
 import type { Item } from "../bindings/Item";
 import type { Risco } from "../bindings/Risco";
 import type { Secao } from "../bindings/Secao";
@@ -24,6 +25,7 @@ export default function Resultados({ itens }: { itens: Item[] }) {
   const [sel, setSel] = useState<Set<string>>(new Set());
   const [risco, setRisco] = useState<Risco | "">("");
   const [busca, setBusca] = useState("");
+  const [revisando, setRevisando] = useState(false);
   const termo = busca.trim().toLowerCase();
   const visiveis = itens.filter(
     (i) => (!risco || i.risco === risco) && (!termo || i.nome.toLowerCase().includes(termo)),
@@ -40,6 +42,9 @@ export default function Resultados({ itens }: { itens: Item[] }) {
     invoke<[Secao, string][]>("secoes").then(setSecoes);
   }, []);
   const maior = Math.max(1, ...itens.map((i) => i.tamanho ?? 0));
+
+  if (revisando)
+    return <Confirmacao ids={marcados.map(chaveItem)} onVoltar={() => setRevisando(false)} />;
 
   return (
     <div>
@@ -107,7 +112,10 @@ export default function Resultados({ itens }: { itens: Item[] }) {
         );
       })}
       <footer style={{ position: "sticky", bottom: 0, background: "var(--fundo)", borderTop: "1px solid var(--borda)", padding: 8 }}>
-        {marcados.length} {marcados.length === 1 ? "item selecionado" : "itens selecionados"} — {mb(totalSel)}
+        {marcados.length} {marcados.length === 1 ? "item selecionado" : "itens selecionados"} — {mb(totalSel)}{" "}
+        <button disabled={!marcados.length} onClick={() => setRevisando(true)}>
+          Revisar limpeza
+        </button>
       </footer>
     </div>
   );

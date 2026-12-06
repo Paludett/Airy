@@ -707,6 +707,7 @@ fn varrer_sistema() -> Vec<Item> {
         risco: Risco::Seguro,
         nota: "Nunca apague a pasta WinSxS na mão. O DISM remove só versões substituídas.".into(),
         comandos: vec!["Dism.exe /Online /Cleanup-Image /StartComponentCleanup".into()],
+        caminhos: Vec::new(),
     });
     it.push(Item {
         secao: s,
@@ -716,6 +717,7 @@ fn varrer_sistema() -> Vec<Item> {
         risco: Risco::Cuidado,
         nota: "Depois disso você NÃO consegue desinstalar atualizações já instaladas.".into(),
         comandos: vec!["Dism.exe /Online /Cleanup-Image /StartComponentCleanup /ResetBase".into()],
+        caminhos: Vec::new(),
     });
     it
 }

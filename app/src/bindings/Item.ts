@@ -14,4 +14,9 @@ tamanho: number | null, risco: Risco, nota: string,
 /**
  * Comandos PowerShell que fariam a limpeza. Vão comentados no .ps1.
  */
-comandos: Array<string>, };
+comandos: Array<string>, 
+/**
+ * Caminhos reais que a limpeza apagaria. Vazio = item só de comando
+ * (desinstalar programa, journald, DISM): a interface só mostra o comando.
+ */
+caminhos: string[], };

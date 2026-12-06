@@ -103,6 +103,7 @@ pub fn varrer_com(
                         risco: Risco::Seguro,
                         nota: nota.to_string(),
                         comandos: vec![plat.cmd_remover(caminho)],
+                        caminhos: vec![caminho.to_path_buf()],
                     };
                     ao_achar_projeto(&item);
                     projetos.push(item);
@@ -134,6 +135,7 @@ pub fn varrer_com(
                     nota: "Só apague se tiver certeza do que é (pode ser VM, backup, jogo...)."
                         .into(),
                     comandos: vec![plat.cmd_remover(caminho)],
+                    caminhos: vec![caminho.to_path_buf()],
                 });
             }
         }

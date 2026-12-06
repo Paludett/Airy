@@ -5,6 +5,7 @@ pub mod config;
 pub mod espaco;
 pub mod listas;
 pub mod model;
+pub mod planejar;
 pub mod platform;
 pub mod programas;
 pub mod projetos;

@@ -55,6 +55,7 @@ pub fn add(
         risco,
         nota: nota.to_string(),
         comandos,
+        caminhos,
     });
 }
 
@@ -134,6 +135,7 @@ pub fn varrer_downloads_com(
             risco: Risco::Revisar,
             nota,
             comandos: vec![plat.cmd_remover(e.path())],
+            caminhos: vec![e.path().to_path_buf()],
         };
         ao_achar(&item);
         it.push(item);
