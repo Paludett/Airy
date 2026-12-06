@@ -41,6 +41,7 @@ pub fn add(
         1 => caminhos[0].display().to_string(),
         n => format!("{} (+{} pastas)", caminhos[0].display(), n - 1),
     };
+    let so_conteudo = caminhos.iter().any(|p| p.is_dir());
     let comandos = comandos.unwrap_or_else(|| {
         caminhos
             .iter()
@@ -55,6 +56,8 @@ pub fn add(
         risco,
         nota: nota.to_string(),
         comandos,
+        caminhos,
+        so_conteudo,
     });
 }
 
@@ -134,9 +137,20 @@ pub fn varrer_downloads_com(
             risco: Risco::Revisar,
             nota,
             comandos: vec![plat.cmd_remover(e.path())],
+            caminhos: vec![e.path().to_path_buf()],
+            so_conteudo: false,
         };
         ao_achar(&item);
         it.push(item);
     }
     it
+}
+
+/// Deixa o item `nome` só como comando (sem caminhos): a #32 nunca o executa.
+/// Para a Lixeira: mandá-la para a lixeira não faz sentido e esvaziar não é regenerável.
+pub fn so_comando(itens: &mut [Item], nome: &str) {
+    for i in itens.iter_mut().filter(|i| i.nome == nome) {
+        i.caminhos.clear();
+        i.so_conteudo = false;
+    }
 }

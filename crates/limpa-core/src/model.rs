@@ -90,4 +90,14 @@ pub struct Item {
     pub nota: String,
     /// Comandos PowerShell que fariam a limpeza. Vão comentados no .ps1.
     pub comandos: Vec<String>,
+    /// Caminhos reais que a limpeza apagaria. Vazio = item só de comando
+    /// (desinstalar programa, journald, DISM): a interface só mostra o comando.
+    #[cfg_attr(feature = "ts", ts(type = "string[]"))]
+    #[serde(default)]
+    pub caminhos: Vec<std::path::PathBuf>,
+    /// `true` quando algum caminho é pasta cuja limpeza apaga só o CONTEÚDO (a pasta em si
+    /// nunca some: %TEMP%, ~/.cache/x...). Caminhos que são arquivo são removidos por inteiro.
+    /// `false`: o próprio caminho é removido (projetos, downloads, gigantes).
+    #[serde(default)]
+    pub so_conteudo: bool,
 }
