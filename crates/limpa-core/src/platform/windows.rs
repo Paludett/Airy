@@ -827,8 +827,10 @@ impl Plataforma for Windows {
             ps_str(&programa),
             lista
         );
+        let ps_dir = Ctx::novo().windir.join(r"System32\WindowsPowerShell\v1.0");
+        let ps = super::resolver_em(&[&ps_dir], "powershell.exe")?;
         match super::codigo_com_timeout(
-            "powershell.exe",
+            &ps.to_string_lossy(),
             &["-NoProfile", "-NonInteractive", "-Command", &script],
             limite,
         )? {

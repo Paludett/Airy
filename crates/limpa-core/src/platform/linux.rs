@@ -470,9 +470,13 @@ impl Plataforma for Linux {
         if !self.externo {
             return Err("elevação desligada no perfil falso".into());
         }
-        let abs = super::resolver_em(&DIRS_SISTEMA.map(Path::new), programa)?;
+        let dirs = DIRS_SISTEMA.map(Path::new);
+        let abs = super::resolver_em(&dirs, programa)?;
         let abs = abs.to_string_lossy();
-        match super::codigo_com_timeout("pkexec", &[&[&*abs], args].concat(), limite)? {
+        // o lançador também vem de dir do sistema (um pkexec falso no PATH roubaria a senha)
+        let pkexec = super::resolver_em(&dirs, "pkexec")?;
+        let pkexec = pkexec.to_string_lossy();
+        match super::codigo_com_timeout(&pkexec, &[&[&*abs], args].concat(), limite)? {
             Some(0) => Ok(()),
             Some(126) => Err("autenticação cancelada ou recusada".into()),
             Some(127) => Err("sem autorização (pkexec recusou ou não está instalado)".into()),
