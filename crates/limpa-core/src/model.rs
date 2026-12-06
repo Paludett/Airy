@@ -42,6 +42,18 @@ pub enum Secao {
 }
 
 impl Secao {
+    /// Ordem de exibição (a mesma da declaração).
+    pub const TODAS: [Secao; 8] = [
+        Secao::Bloatware,
+        Secao::AppsStore,
+        Secao::ProgramasGrandes,
+        Secao::Caches,
+        Secao::Projetos,
+        Secao::Downloads,
+        Secao::Gigantes,
+        Secao::Sistema,
+    ];
+
     pub fn titulo(self) -> &'static str {
         match self {
             Secao::Bloatware => "Programas que provavelmente são bloatware",

@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { Channel, invoke } from "@tauri-apps/api/core";
+import Resultados from "./telas/Resultados";
 import type { Evento } from "./bindings/Evento";
 import type { Item } from "./bindings/Item";
 import type { Opcoes } from "./bindings/Opcoes";
@@ -59,14 +60,7 @@ export default function App() {
         ))}
       </ul>
       {(carregando || fim) && <p>{itens.length} itens encontrados{fim && " (concluído)"}.</p>}
-      <ul>
-        {itens.slice(-30).map((i, n) => (
-          <li key={n}>
-            [{i.risco}] {i.nome} — {i.secao}
-            {i.tamanho != null && ` (${(i.tamanho / 1048576).toFixed(0)} MB)`}
-          </li>
-        ))}
-      </ul>
+      {fim && <Resultados itens={itens} />}
     </main>
   );
 }
