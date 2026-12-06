@@ -1,6 +1,7 @@
 //! Núcleo do limpa-pc: varreduras, modelo e o trait `Plataforma`.
 //! Tudo que depende do sistema operacional vive em `platform/`.
 
+pub mod config;
 pub mod espaco;
 pub mod listas;
 pub mod model;

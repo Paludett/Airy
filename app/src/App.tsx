@@ -1,6 +1,8 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Channel, invoke } from "@tauri-apps/api/core";
 import Resultados from "./telas/Resultados";
+import Configuracoes, { aplicarTema } from "./telas/Configuracoes";
+import type { Config } from "./bindings/Config";
 import type { Evento } from "./bindings/Evento";
 import type { Item } from "./bindings/Item";
 import type { Opcoes } from "./bindings/Opcoes";
@@ -13,6 +15,11 @@ export default function App() {
   const [erro, setErro] = useState<string | null>(null);
   const [carregando, setCarregando] = useState(false);
   const [fim, setFim] = useState(false);
+  const [tela, setTela] = useState<"varredura" | "config">("varredura");
+
+  useEffect(() => {
+    invoke<Config>("ler_config").then((c) => aplicarTema(c.tema));
+  }, []);
 
   async function varrer() {
     setCarregando(true);
@@ -35,7 +42,7 @@ export default function App() {
       }
     };
     try {
-      const opcoes = await invoke<Opcoes>("opcoes_padrao");
+      const opcoes = await invoke<Opcoes>("opcoes_atuais");
       await invoke("escanear", { opcoes, canal });
     } catch (e) {
       setErro(String(e));
@@ -47,6 +54,18 @@ export default function App() {
   return (
     <main style={{ fontFamily: "sans-serif", padding: 24 }}>
       <h1>limpa-pc</h1>
+      <nav>
+        <button onClick={() => setTela("varredura")} disabled={tela === "varredura"}>
+          Varredura
+        </button>{" "}
+        <button onClick={() => setTela("config")} disabled={tela === "config"}>
+          Configurações
+        </button>
+      </nav>
+      {tela === "config" ? (
+        <Configuracoes />
+      ) : (
+        <>
       <button onClick={varrer} disabled={carregando}>
         {carregando ? "Varrendo…" : "Varrer"}
       </button>
@@ -61,6 +80,8 @@ export default function App() {
       </ul>
       {(carregando || fim) && <p>{itens.length} itens encontrados{fim && " (concluído)"}.</p>}
       {fim && <Resultados itens={itens} />}
+        </>
+      )}
     </main>
   );
 }

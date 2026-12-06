@@ -95,7 +95,7 @@ export default function Resultados({ itens }: { itens: Item[] }) {
                     {i.nome}
                   </label>
                   {i.tamanho != null && ` (${mb(i.tamanho)})`}
-                  <div style={{ background: "#eee", height: 6, borderRadius: 3 }}>
+                  <div style={{ background: "var(--trilho)", height: 6, borderRadius: 3 }}>
                     <div
                       style={{ width: `${((i.tamanho ?? 0) / maior) * 100}%`, height: 6, borderRadius: 3, background: tag.cor }}
                     />
@@ -106,7 +106,7 @@ export default function Resultados({ itens }: { itens: Item[] }) {
           </section>
         );
       })}
-      <footer style={{ position: "sticky", bottom: 0, background: "#fff", borderTop: "1px solid #ddd", padding: 8 }}>
+      <footer style={{ position: "sticky", bottom: 0, background: "var(--fundo)", borderTop: "1px solid var(--borda)", padding: 8 }}>
         {marcados.length} {marcados.length === 1 ? "item selecionado" : "itens selecionados"} — {mb(totalSel)}
       </footer>
     </div>

@@ -1,0 +1,27 @@
+:root {
+  color-scheme: light;
+  --fundo: #fff;
+  --texto: #1a1a1a;
+  --borda: #ddd;
+  --trilho: #eee;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-tema="claro"]) {
+    color-scheme: dark;
+    --fundo: #1b1d21;
+    --texto: #e6e6e6;
+    --borda: #3a3d44;
+    --trilho: #2d3036;
+  }
+}
+:root[data-tema="escuro"] {
+  color-scheme: dark;
+  --fundo: #1b1d21;
+  --texto: #e6e6e6;
+  --borda: #3a3d44;
+  --trilho: #2d3036;
+}
+body {
+  background: var(--fundo);
+  color: var(--texto);
+}
