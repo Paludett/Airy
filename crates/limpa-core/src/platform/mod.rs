@@ -36,9 +36,8 @@ pub trait Plataforma: Sync {
     fn cmd_remover_app_loja(&self, nome: &str) -> String;
     /// Saída de `docker system df --format '{{json .}}'`; `None` se Docker ausente, parado,
     /// sem permissão ou lento. Único comando do Docker que o app executa.
-    fn docker_df(&self) -> Option<String> {
-        docker_df_real()
-    }
+    /// Sem implementação padrão: cada plataforma declara (fakes de teste devolvem `None`).
+    fn docker_df(&self) -> Option<String>;
 }
 
 pub(crate) fn docker_df_real() -> Option<String> {

@@ -253,6 +253,9 @@ mod testes {
         fn cmd_desinstalar(&self, _: &ProgramaInstalado) -> Vec<String> {
             Vec::new()
         }
+        fn docker_df(&self) -> Option<String> {
+            None
+        }
         fn cmd_remover_app_loja(&self, _: &str) -> String {
             String::new()
         }

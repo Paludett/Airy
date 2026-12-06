@@ -799,6 +799,10 @@ impl Plataforma for Windows {
         comando_desinstalar(p)
     }
 
+    fn docker_df(&self) -> Option<String> {
+        super::docker_df_real()
+    }
+
     fn cmd_remover_app_loja(&self, nome: &str) -> String {
         format!(
             "Get-AppxPackage -Name {} | Remove-AppxPackage",
