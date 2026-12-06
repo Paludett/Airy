@@ -1,0 +1,541 @@
+//! Plataforma Linux (só leitura): mede caches e sugere comandos em texto. Nada é apagado
+//! nem executado aqui; só `journalctl --disk-usage` e `flatpak list` são consultados.
+//! Execução da limpeza (script .sh, pkexec, allowlist) fica para a #39.
+
+use super::Plataforma;
+use crate::espaco::add;
+use crate::model::{Item, Risco, Secao};
+use crate::programas::{AppLoja, ProgramaInstalado};
+use crate::util::tamanho;
+use std::fs;
+use std::path::{Path, PathBuf};
+use std::process::{Command, Stdio};
+
+/// `home`, `var_cache` e `externo` existem para os testes usarem um perfil falso
+/// (sem tocar o disco real nem chamar journalctl/flatpak).
+pub struct Linux {
+    home: Option<PathBuf>,
+    var_cache: PathBuf,
+    externo: bool,
+}
+
+impl Linux {
+    pub fn new() -> Self {
+        Linux {
+            home: std::env::var_os("HOME")
+                .map(PathBuf::from)
+                .filter(|p| !p.as_os_str().is_empty()),
+            var_cache: PathBuf::from("/var/cache"),
+            externo: true,
+        }
+    }
+
+    fn home(&self, rel: &str) -> Option<PathBuf> {
+        self.home.as_ref().map(|h| h.join(rel))
+    }
+}
+
+impl Default for Linux {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+/// Pastas de primeiro nível que a varredura de projetos não atravessa.
+const PROTEGIDAS: &[&str] = &["go", "snap", "steam", "miniconda3", "anaconda3"];
+
+/// Subpastas de `~/.cache` com item próprio (não entram na lista genérica).
+const CACHE_PROPRIO: &[&str] = &["thumbnails", "pip", "yarn", "go-build"];
+
+/// String entre aspas simples no shell (aspas internas viram `'\''`).
+fn sh_str(s: &str) -> String {
+    format!("'{}'", s.replace('\'', r"'\''"))
+}
+
+fn sh_path(p: &Path) -> String {
+    sh_str(&p.display().to_string())
+}
+
+/// "1.2G", "512.0M", "3,5 GB", "140 kB"... → bytes (base 1024). `None` se não entender.
+fn parse_tamanho(s: &str) -> Option<u64> {
+    let s: String = s.trim().replace(['\u{a0}', ' '], "");
+    let fim = s.find(|c: char| c.is_ascii_alphabetic()).unwrap_or(s.len());
+    let num: f64 = s[..fim].replace(',', ".").parse().ok()?;
+    let mult = match s[fim..].to_ascii_lowercase().trim_end_matches('b') {
+        "" => 1u64,
+        "k" => 1 << 10,
+        "m" => 1 << 20,
+        "g" => 1 << 30,
+        "t" => 1 << 40,
+        _ => return None,
+    };
+    Some((num * mult as f64) as u64)
+}
+
+/// Lê "Archived and active journals take up 1.2G in the file system."
+fn parse_journal(saida: &str) -> Option<u64> {
+    let resto = saida.split("take up").nth(1)?;
+    parse_tamanho(resto.split_whitespace().next()?)
+}
+
+/// Linhas `id<TAB>nome<TAB>tamanho` do `flatpak list --app`.
+fn parse_flatpak(saida: &str) -> Vec<ProgramaInstalado> {
+    saida
+        .lines()
+        .filter_map(|l| {
+            let mut c = l.split('\t');
+            let (id, nome) = (c.next()?.trim(), c.next()?.trim());
+            if id.is_empty() || nome.is_empty() {
+                return None;
+            }
+            Some(ProgramaInstalado {
+                nome: nome.to_string(),
+                fabricante: format!("Flatpak ({id})"),
+                tamanho: c.next().and_then(parse_tamanho),
+                uninstall: format!("flatpak uninstall -y {}", sh_str(id)),
+                quiet_uninstall: String::new(),
+            })
+        })
+        .collect()
+}
+
+/// Apps do usuário em `~/.local/share/applications/*.desktop` (AppImage etc.).
+/// Os de pacote (`/usr/share/applications`) ficam de fora: são do sistema.
+fn listar_desktop(home: &Path) -> Vec<ProgramaInstalado> {
+    let Ok(rd) = fs::read_dir(home.join(".local/share/applications")) else {
+        return Vec::new();
+    };
+    rd.flatten()
+        .filter(|e| e.path().extension().is_some_and(|x| x == "desktop"))
+        .filter_map(|e| {
+            let txt = fs::read_to_string(e.path()).ok()?;
+            let campo = |k: &str| {
+                txt.lines()
+                    .find_map(|l| l.strip_prefix(k)?.strip_prefix('='))
+                    .map(|v| v.trim().to_string())
+            };
+            let nome = campo("Name")?;
+            if campo("NoDisplay").as_deref() == Some("true") {
+                return None;
+            }
+            // Só mede se o executável estiver dentro da pasta do usuário.
+            let exec = campo("Exec").unwrap_or_default();
+            let bin = exec
+                .split_whitespace()
+                .next()
+                .unwrap_or("")
+                .trim_matches('"');
+            let tam = Some(Path::new(bin))
+                .filter(|b| b.starts_with(home) && b.exists())
+                .map(tamanho);
+            Some(ProgramaInstalado {
+                nome,
+                fabricante: "Arquivo .desktop".into(),
+                tamanho: tam,
+                uninstall: String::new(),
+                quiet_uninstall: String::new(),
+            })
+        })
+        .collect()
+}
+
+fn saida(cmd: &str, args: &[&str]) -> Option<String> {
+    let o = Command::new(cmd)
+        .args(args)
+        .env("LC_ALL", "C")
+        .stderr(Stdio::null())
+        .output()
+        .ok()
+        .filter(|o| o.status.success())?;
+    Some(String::from_utf8_lossy(&o.stdout).into_owned())
+}
+
+impl Linux {
+    fn varrer_caches(&self) -> Vec<Item> {
+        let mut it = Vec::new();
+        let c = Secao::Caches;
+        let d = "Recriado quando o programa precisar.";
+
+        // Uma entrada por app em ~/.cache.
+        if let Some(cache) = self.home(".cache") {
+            let mut subs: Vec<_> = fs::read_dir(&cache)
+                .into_iter()
+                .flatten()
+                .flatten()
+                .filter(|e| e.path().is_dir())
+                .filter(|e| !CACHE_PROPRIO.contains(&e.file_name().to_string_lossy().as_ref()))
+                .collect();
+            subs.sort_by_key(|e| e.file_name());
+            for e in subs {
+                let nome = e.file_name().to_string_lossy().into_owned();
+                let shader = nome.to_lowercase().contains("shader");
+                add(
+                    self,
+                    &mut it,
+                    c,
+                    &format!("Cache de {nome}"),
+                    vec![Some(e.path())],
+                    if shader {
+                        Risco::Cuidado
+                    } else {
+                        Risco::Seguro
+                    },
+                    if shader {
+                        "Shaders são recompilados: pode haver travadas nos primeiros jogos."
+                    } else {
+                        d
+                    },
+                    None,
+                );
+            }
+        }
+
+        add(
+            self,
+            &mut it,
+            c,
+            "Cache de miniaturas",
+            vec![self.home(".cache/thumbnails")],
+            Risco::Seguro,
+            "Recriado ao abrir o gerenciador de arquivos.",
+            None,
+        );
+        add(
+            self,
+            &mut it,
+            c,
+            "Lixeira",
+            vec![self.home(".local/share/Trash")],
+            Risco::Revisar,
+            "Confira se não tem nada que você queira recuperar.",
+            None,
+        );
+
+        // Caches de dev.
+        add(
+            self,
+            &mut it,
+            c,
+            "Cache do npm",
+            vec![self.home(".npm/_cacache")],
+            Risco::Seguro,
+            d,
+            Some(vec!["npm cache clean --force".into()]),
+        );
+        add(
+            self,
+            &mut it,
+            c,
+            "Cache do Yarn",
+            vec![self.home(".cache/yarn")],
+            Risco::Seguro,
+            d,
+            Some(vec!["yarn cache clean".into()]),
+        );
+        add(
+            self,
+            &mut it,
+            c,
+            "Store do pnpm",
+            vec![self.home(".local/share/pnpm/store")],
+            Risco::Seguro,
+            "Remove só pacotes que nenhum projeto usa.",
+            Some(vec!["pnpm store prune".into()]),
+        );
+        add(
+            self,
+            &mut it,
+            c,
+            "Cache do pip",
+            vec![self.home(".cache/pip")],
+            Risco::Seguro,
+            d,
+            Some(vec!["pip cache purge".into()]),
+        );
+        add(
+            self,
+            &mut it,
+            c,
+            "Cache do Cargo (registry)",
+            vec![
+                self.home(".cargo/registry/cache"),
+                self.home(".cargo/registry/src"),
+                self.home(".cargo/git/checkouts"),
+            ],
+            Risco::Seguro,
+            d,
+            None,
+        );
+        add(
+            self,
+            &mut it,
+            c,
+            "Cache de build do Go",
+            vec![self.home(".cache/go-build")],
+            Risco::Seguro,
+            d,
+            Some(vec!["go clean -cache".into()]),
+        );
+        add(
+            self,
+            &mut it,
+            c,
+            "Módulos do Go",
+            vec![self.home("go/pkg/mod")],
+            Risco::Revisar,
+            "Próximo build Go baixa tudo de novo.",
+            Some(vec!["go clean -modcache".into()]),
+        );
+        add(
+            self,
+            &mut it,
+            c,
+            "Cache do Gradle",
+            vec![self.home(".gradle/caches")],
+            Risco::Revisar,
+            "Próximo build Java/Android vai demorar mais.",
+            None,
+        );
+        add(
+            self,
+            &mut it,
+            c,
+            "Repositório local do Maven",
+            vec![self.home(".m2/repository")],
+            Risco::Revisar,
+            "Próximo build Maven baixa tudo de novo.",
+            None,
+        );
+        it
+    }
+
+    fn varrer_sistema(&self) -> Vec<Item> {
+        let mut it = Vec::new();
+        let s = Secao::Sistema;
+        if self.externo {
+            if let Some(b) = saida("journalctl", &["--disk-usage"]).and_then(|o| parse_journal(&o))
+            {
+                it.push(Item {
+                    secao: s,
+                    nome: "Logs do journald".into(),
+                    detalhe: "/var/log/journal".into(),
+                    tamanho: Some(b),
+                    risco: Risco::Seguro,
+                    nota: "Só o histórico de logs. Precisa de sudo.".into(),
+                    comandos: vec!["sudo journalctl --vacuum-size=200M".into()],
+                });
+            }
+        }
+        for (nome, sub, cmd) in [
+            ("Cache de pacotes do DNF", "dnf", "sudo dnf clean all"),
+            ("Cache de pacotes do APT", "apt", "sudo apt clean"),
+            ("Cache de pacotes do Pacman", "pacman", "sudo pacman -Sc"),
+        ] {
+            let p = self.var_cache.join(sub);
+            add(
+                self,
+                &mut it,
+                s,
+                nome,
+                vec![Some(p)],
+                Risco::Seguro,
+                "Só pacotes baixados; os instalados e os kernels não são tocados. Precisa de sudo.",
+                Some(vec![cmd.into()]),
+            );
+        }
+        it
+    }
+}
+
+impl Plataforma for Linux {
+    fn nome(&self) -> &'static str {
+        "linux"
+    }
+
+    fn is_admin(&self) -> bool {
+        saida("id", &["-u"]).is_some_and(|o| o.trim() == "0")
+    }
+
+    fn nome_maquina(&self) -> String {
+        fs::read_to_string("/proc/sys/kernel/hostname")
+            .map(|s| s.trim().to_string())
+            .ok()
+            .filter(|s| !s.is_empty())
+            .unwrap_or_else(|| "este PC".into())
+    }
+
+    fn data_hora(&self) -> String {
+        saida("date", &["+%d/%m/%Y %H:%M"])
+            .map(|s| s.trim().to_string())
+            .filter(|s| !s.is_empty())
+            .unwrap_or_else(|| "data desconhecida".into())
+    }
+
+    fn pasta_usuario(&self) -> Option<PathBuf> {
+        self.home.clone()
+    }
+
+    fn pastas_protegidas(&self) -> &'static [&'static str] {
+        PROTEGIDAS
+    }
+
+    fn programas_instalados(&self) -> Vec<ProgramaInstalado> {
+        if !self.externo {
+            return Vec::new();
+        }
+        let mut v = saida(
+            "flatpak",
+            &["list", "--app", "--columns=application,name,size"],
+        )
+        .map(|o| parse_flatpak(&o))
+        .unwrap_or_default();
+        if let Some(h) = &self.home {
+            v.extend(listar_desktop(h));
+        }
+        v
+    }
+
+    fn apps_loja(&self) -> Vec<AppLoja> {
+        Vec::new()
+    }
+
+    fn caches_conhecidos(&self) -> Vec<Item> {
+        self.varrer_caches()
+    }
+
+    fn limpezas_sistema(&self) -> Vec<Item> {
+        self.varrer_sistema()
+    }
+
+    fn cmd_remover(&self, p: &Path) -> String {
+        format!("rm -rf -- {}", sh_path(p))
+    }
+
+    fn cmd_limpar_conteudo(&self, p: &Path) -> String {
+        format!("find {} -mindepth 1 -delete", sh_path(p))
+    }
+
+    fn cmd_desinstalar(&self, p: &ProgramaInstalado) -> Vec<String> {
+        Some(p.uninstall.clone())
+            .filter(|u| !u.is_empty())
+            .into_iter()
+            .collect()
+    }
+
+    fn cmd_remover_app_loja(&self, _: &str) -> String {
+        String::new()
+    }
+}
+
+#[cfg(test)]
+mod testes {
+    use super::*;
+
+    fn falso(d: &Path) -> Linux {
+        Linux {
+            home: Some(d.join("home")),
+            var_cache: d.join("var-cache"),
+            externo: false,
+        }
+    }
+
+    fn encher(p: PathBuf) {
+        fs::create_dir_all(&p).unwrap();
+        fs::write(p.join("x.bin"), vec![0u8; 2 * 1024 * 1024]).unwrap();
+    }
+
+    #[test]
+    fn caches_de_usuario_e_dev_no_perfil_falso() {
+        let d = tempfile::tempdir().unwrap();
+        let h = d.path().join("home");
+        for r in [
+            ".cache/firefox",
+            ".cache/mesa_shader_cache",
+            ".cache/thumbnails",
+            ".cache/pip",
+            ".local/share/Trash/files",
+            ".npm/_cacache",
+            ".cargo/registry/cache",
+            ".gradle/caches",
+            ".m2/repository",
+            "go/pkg/mod",
+        ] {
+            encher(h.join(r));
+        }
+        let l = falso(d.path());
+        let it = l.caches_conhecidos();
+        let n: Vec<&str> = it.iter().map(|i| i.nome.as_str()).collect();
+        for esperado in [
+            "Cache de firefox",
+            "Cache de miniaturas",
+            "Lixeira",
+            "Cache do pip",
+            "Cache do npm",
+            "Cache do Cargo (registry)",
+            "Cache do Gradle",
+            "Repositório local do Maven",
+            "Módulos do Go",
+        ] {
+            assert!(n.contains(&esperado), "faltou {esperado}: {n:?}");
+        }
+        // thumbnails/pip não duplicam na lista genérica
+        assert!(!n.contains(&"Cache de thumbnails") && !n.contains(&"Cache de pip"));
+        let shader = it.iter().find(|i| i.nome.contains("shader")).unwrap();
+        assert_eq!(shader.risco, Risco::Cuidado);
+        assert!(it
+            .iter()
+            .all(|i| i.detalhe.starts_with(d.path().to_str().unwrap())));
+        // arquivos continuam lá (só leitura)
+        assert!(h.join(".cache/firefox/x.bin").exists());
+    }
+
+    #[test]
+    fn cache_de_pacotes_mede_so_o_do_perfil_falso() {
+        let d = tempfile::tempdir().unwrap();
+        encher(d.path().join("var-cache/dnf"));
+        let it = falso(d.path()).limpezas_sistema();
+        assert_eq!(it.len(), 1);
+        assert_eq!(it[0].comandos, vec!["sudo dnf clean all"]);
+    }
+
+    #[test]
+    fn programas_so_do_usuario() {
+        let d = tempfile::tempdir().unwrap();
+        let apps = d.path().join("home/.local/share/applications");
+        fs::create_dir_all(&apps).unwrap();
+        fs::write(
+            apps.join("a.desktop"),
+            "[Desktop Entry]\nName=Meu App\nExec=/opt/x\n",
+        )
+        .unwrap();
+        fs::write(
+            apps.join("b.desktop"),
+            "[Desktop Entry]\nName=Oculto\nNoDisplay=true\n",
+        )
+        .unwrap();
+        let v = listar_desktop(&d.path().join("home"));
+        assert_eq!(v.len(), 1);
+        assert_eq!(v[0].nome, "Meu App");
+        assert_eq!(v[0].tamanho, None);
+    }
+
+    #[test]
+    fn parsers() {
+        assert_eq!(
+            parse_journal("Archived and active journals take up 1.5G in the file system."),
+            Some(3 << 29)
+        );
+        assert_eq!(parse_tamanho("140.0 kB"), Some(143360));
+        assert_eq!(parse_tamanho("2,0\u{a0}MB"), Some(2 << 20));
+        assert_eq!(parse_tamanho("lixo"), None);
+        let v = parse_flatpak("org.x.App\tX App\t1.0 GB\n");
+        assert_eq!(v[0].tamanho, Some(1 << 30));
+        assert_eq!(v[0].uninstall, "flatpak uninstall -y 'org.x.App'");
+    }
+
+    #[test]
+    fn comandos_escapam_aspas() {
+        let l = falso(Path::new("/x"));
+        assert_eq!(l.cmd_remover(Path::new("/a/b'c")), r"rm -rf -- '/a/b'\''c'");
+    }
+}
