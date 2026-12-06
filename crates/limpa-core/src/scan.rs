@@ -5,7 +5,7 @@ use crate::config::Config;
 use crate::model::Item;
 use crate::platform::{self, Plataforma};
 use crate::protegidos::Protegidos;
-use crate::{espaco, programas, projetos};
+use crate::{docker, espaco, programas, projetos};
 use rayon::prelude::*;
 use serde::{Deserialize, Serialize};
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -103,7 +103,16 @@ pub fn escanear_com(
         ),
         (
             "Medindo caches e temporários",
-            Box::new(move |_, _| plat.caches_conhecidos()),
+            Box::new(move |_, _| {
+                let mut v = plat.caches_conhecidos();
+                let d = docker::itens(plat.docker_df().as_deref());
+                if !d.is_empty() {
+                    // o Docker respondeu: evita contar a pasta do Desktop em dobro
+                    v.retain(|i| i.nome != docker::NOME_DESKTOP);
+                }
+                v.extend(d);
+                v
+            }),
         ),
         (
             "Verificando limpezas do sistema",

@@ -2,6 +2,7 @@
 //! Tudo que depende do sistema operacional vive em `platform/`.
 
 pub mod config;
+pub mod docker;
 pub mod espaco;
 pub mod listas;
 pub mod model;

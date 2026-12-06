@@ -430,6 +430,11 @@ impl Plataforma for Linux {
     fn cmd_remover_app_loja(&self, _: &str) -> String {
         String::new()
     }
+
+    fn docker_df(&self) -> Option<String> {
+        // perfil falso (testes) nunca chama programa externo
+        self.externo.then(super::docker_df_real).flatten()
+    }
 }
 
 #[cfg(test)]
