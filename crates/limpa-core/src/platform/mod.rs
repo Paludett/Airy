@@ -24,6 +24,9 @@ pub trait Plataforma: Sync {
     fn pasta_usuario(&self) -> Option<PathBuf>;
     /// Nomes de pastas (em minúsculas) que a varredura de projetos nunca atravessa.
     fn pastas_protegidas(&self) -> &'static [&'static str];
+    /// Allowlist da limpeza (#32): pasta do usuário e só as pastas de sistema que os itens
+    /// usam. Nada fora destas raízes é apagado pelo app.
+    fn raizes_limpeza(&self) -> Vec<PathBuf>;
     fn programas_instalados(&self) -> Vec<ProgramaInstalado>;
     fn apps_loja(&self) -> Vec<AppLoja>;
     fn caches_conhecidos(&self) -> Vec<Item>;
@@ -97,6 +100,9 @@ impl Plataforma for SemSuporte {
     }
     fn pastas_protegidas(&self) -> &'static [&'static str] {
         &[]
+    }
+    fn raizes_limpeza(&self) -> Vec<PathBuf> {
+        Vec::new()
     }
     fn programas_instalados(&self) -> Vec<ProgramaInstalado> {
         Vec::new()

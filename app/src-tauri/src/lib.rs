@@ -1,4 +1,5 @@
 use limpa_core::config::Config;
+use limpa_core::limpar::{Ambiente, RemocaoReal, Resumo};
 use limpa_core::model::Secao;
 use limpa_core::planejar::{Plano, Sessao};
 use limpa_core::platform;
@@ -63,6 +64,29 @@ fn planejar_limpeza(ids: Vec<String>, sessao: State<'_, Mutex<Sessao>>) -> Resul
     sessao.lock().map_err(|e| e.to_string())?.planejar(&ids)
 }
 
+/// Executa a limpeza (#32). Só ids: caminhos vêm da sessão do backend, revalidados contra a
+/// allowlist da plataforma. Sem dry-run prévio dos mesmos ids, recusa. Item Definitivo só é
+/// apagado de vez com `confirmou_definitivo`; sem ela, vai para a Lixeira.
+#[tauri::command]
+async fn executar_limpeza(
+    ids: Vec<String>,
+    confirmou_definitivo: bool,
+    sessao: State<'_, Mutex<Sessao>>,
+) -> Result<Resumo, String> {
+    let plat = platform::atual();
+    let raizes = plat.raizes_limpeza();
+    let usuario = plat.pasta_usuario();
+    let amb = Ambiente {
+        raizes: &raizes,
+        usuario: usuario.as_deref(),
+        rem: &RemocaoReal,
+    };
+    sessao
+        .lock()
+        .map_err(|e| e.to_string())?
+        .executar_limpeza(&ids, confirmou_definitivo, &amb)
+}
+
 pub fn run() {
     tauri::Builder::default()
         .manage(Mutex::new(Sessao::default()))
@@ -72,7 +96,8 @@ pub fn run() {
             salvar_config,
             secoes,
             escanear,
-            planejar_limpeza
+            planejar_limpeza,
+            executar_limpeza
         ])
         .run(tauri::generate_context!())
         .expect("erro ao iniciar o app");

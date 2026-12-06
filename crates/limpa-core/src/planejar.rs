@@ -69,8 +69,7 @@ impl Sessao {
         self.plano_visto.clear();
     }
 
-    /// Dry-run: resolve ids no backend, devolve o plano e marca estes ids como vistos.
-    pub fn planejar(&mut self, ids: &[String]) -> Result<Plano, String> {
+    fn montar(&self, ids: &[String]) -> Result<Vec<ItemPlano>, String> {
         let mut vistos = HashSet::new();
         let mut itens = Vec::new();
         for id in ids {
@@ -92,9 +91,31 @@ impl Sessao {
                 comandos: i.comandos.clone(),
             });
         }
+        Ok(itens)
+    }
+
+    /// Dry-run: resolve ids no backend, devolve o plano e marca estes ids como vistos.
+    pub fn planejar(&mut self, ids: &[String]) -> Result<Plano, String> {
+        let itens = self.montar(ids)?;
         let total = itens.iter().filter_map(|i| i.tamanho).sum();
-        self.plano_visto = vistos;
+        self.plano_visto = itens.iter().map(|i| i.id.clone()).collect();
         Ok(Plano { itens, total })
+    }
+
+    /// Executa (#32). Recusa sem dry-run prévio dos mesmos ids; só usa caminhos guardados no
+    /// backend. O dry-run é consumido: para limpar de novo é preciso planejar de novo.
+    pub fn executar_limpeza(
+        &mut self,
+        ids: &[String],
+        confirmou_definitivo: bool,
+        amb: &crate::limpar::Ambiente,
+    ) -> Result<crate::limpar::Resumo, String> {
+        if !self.plano_cobre(ids) {
+            return Err("recusado: faça o dry-run (planejar_limpeza) destes itens antes".into());
+        }
+        let itens = self.montar(ids)?;
+        self.plano_visto.clear();
+        Ok(crate::limpar::executar(&itens, confirmou_definitivo, amb))
     }
 
     /// `true` se todos os ids passaram pelo último dry-run da sessão (para a #32).
@@ -191,6 +212,32 @@ mod testes {
         assert!(p.itens[0].so_conteudo, "pasta: só o conteúdo");
         assert!(!p.itens[1].so_conteudo, "arquivo: o próprio caminho");
         assert!(tmp.is_dir() && arq.is_file());
+    }
+
+    #[test]
+    fn executar_sem_dry_run_recusa_e_consome_plano() {
+        use crate::limpar::{Ambiente, RemocaoReal};
+        let d = tempfile::tempdir().unwrap();
+        let arq = d.path().canonicalize().unwrap().join("a.bin");
+        fs::write(&arq, b"x").unwrap();
+        let a = item(Secao::Caches, "a", Risco::Seguro, vec![arq.clone()]);
+        let id = vec![chave(&a)];
+        let mut s = Sessao::default();
+        s.substituir(&[a]);
+        // raízes vazias: mesmo com dry-run, nada é executado (e RemocaoReal nunca é chamada)
+        let amb = Ambiente {
+            raizes: &[],
+            usuario: None,
+            rem: &RemocaoReal,
+        };
+        assert!(s.executar_limpeza(&id, true, &amb).is_err(), "sem dry-run");
+        s.planejar(&id).unwrap();
+        let r = s.executar_limpeza(&id, true, &amb).unwrap();
+        assert!(!r.itens[0].ok && arq.exists());
+        assert!(
+            s.executar_limpeza(&id, true, &amb).is_err(),
+            "plano consumido"
+        );
     }
 
     #[test]
