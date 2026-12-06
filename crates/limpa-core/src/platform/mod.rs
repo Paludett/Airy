@@ -47,6 +47,18 @@ pub trait Plataforma: Sync {
     fn elevar(&self, programa: &str, args: &[&str], limite: Duration) -> Result<(), String>;
 }
 
+/// Procura `nome` só nestes diretórios (nunca no PATH), na ordem; o primeiro arquivo que
+/// existir vence. Nome com separador ou inexistente é erro (e nada é elevado).
+pub(crate) fn resolver_em(dirs: &[&Path], nome: &str) -> Result<PathBuf, String> {
+    if nome.is_empty() || nome.contains(['/', '\\']) {
+        return Err(format!("nome de programa inválido: {nome}"));
+    }
+    dirs.iter()
+        .map(|d| d.join(nome))
+        .find(|p| p.is_file())
+        .ok_or_else(|| format!("{nome} não encontrado nos diretórios do sistema"))
+}
+
 /// Roda o comando e devolve o código de saída; `Err` se não iniciou ou estourou o tempo
 /// (o processo é morto; um filho já elevado pode continuar até terminar sozinho).
 pub(crate) fn codigo_com_timeout(

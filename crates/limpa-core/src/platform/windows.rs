@@ -817,10 +817,14 @@ impl Plataforma for Windows {
         if !cfg!(windows) {
             return Err("elevação só no Windows".into());
         }
+        // caminho absoluto em %SystemRoot%\\System32, nunca só o nome (PATH)
+        let sys32 = Ctx::novo().windir.join("System32");
+        let programa = super::resolver_em(&[&sys32], programa)?;
+        let programa = programa.to_string_lossy();
         let lista = args.iter().map(|a| ps_str(a)).collect::<Vec<_>>().join(",");
         let script = format!(
             "try {{ $p = Start-Process -FilePath {} -ArgumentList {} -Verb RunAs -Wait -PassThru -WindowStyle Hidden; exit $p.ExitCode }} catch {{ exit 1223 }}",
-            ps_str(programa),
+            ps_str(&programa),
             lista
         );
         match super::codigo_com_timeout(

@@ -374,6 +374,9 @@ impl Linux {
     }
 }
 
+/// Onde os programas elevados são procurados (nunca o PATH do usuário).
+const DIRS_SISTEMA: [&str; 4] = ["/usr/bin", "/usr/sbin", "/bin", "/sbin"];
+
 impl Plataforma for Linux {
     fn nome(&self) -> &'static str {
         "linux"
@@ -467,7 +470,9 @@ impl Plataforma for Linux {
         if !self.externo {
             return Err("elevação desligada no perfil falso".into());
         }
-        match super::codigo_com_timeout("pkexec", &[&[programa], args].concat(), limite)? {
+        let abs = super::resolver_em(&DIRS_SISTEMA.map(Path::new), programa)?;
+        let abs = abs.to_string_lossy();
+        match super::codigo_com_timeout("pkexec", &[&[&*abs], args].concat(), limite)? {
             Some(0) => Ok(()),
             Some(126) => Err("autenticação cancelada ou recusada".into()),
             Some(127) => Err("sem autorização (pkexec recusou ou não está instalado)".into()),
@@ -590,6 +595,20 @@ mod testes {
         assert_eq!(v.len(), 1);
         assert_eq!(v[0].nome, "Meu App");
         assert_eq!(v[0].tamanho, None);
+    }
+
+    #[test]
+    fn resolucao_so_nos_diretorios_dados() {
+        let d = tempfile::tempdir().unwrap();
+        let (a, b) = (d.path().join("a"), d.path().join("b"));
+        fs::create_dir(&a).unwrap();
+        fs::create_dir(&b).unwrap();
+        fs::write(b.join("dnf"), "").unwrap();
+        fs::write(a.join("dnf"), "").unwrap();
+        let r = super::super::resolver_em(&[&a, &b], "dnf").unwrap();
+        assert_eq!(r, a.join("dnf"), "primeiro da ordem vence");
+        assert!(super::super::resolver_em(&[&a, &b], "nada").is_err());
+        assert!(super::super::resolver_em(&[&a], "../b/dnf").is_err());
     }
 
     #[test]
