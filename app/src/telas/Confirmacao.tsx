@@ -7,7 +7,16 @@ const mb = (b: number) =>
   b >= 1073741824 ? `${(b / 1073741824).toFixed(1)} GB` : `${(b / 1048576).toFixed(0)} MB`;
 
 // Tela de confirmação (dry-run) + execução (#32) + resumo. O backend revalida tudo.
-export default function Confirmacao({ ids, onVoltar }: { ids: string[]; onVoltar: () => void }) {
+export default function Confirmacao({
+  ids,
+  onVoltar,
+  onExecutado,
+}: {
+  ids: string[];
+  onVoltar: () => void;
+  /** Ids que saíram do disco com sucesso: a lista e a seleção devem esquecê-los. */
+  onExecutado: (ok: string[]) => void;
+}) {
   const [plano, setPlano] = useState<Plano | null>(null);
   const [erro, setErro] = useState<string | null>(null);
   const [resumo, setResumo] = useState<Resumo | null>(null);
@@ -24,7 +33,9 @@ export default function Confirmacao({ ids, onVoltar }: { ids: string[]; onVoltar
     setRodando(true);
     setErro(null);
     try {
-      setResumo(await invoke<Resumo>("executar_limpeza", { ids, confirmouDefinitivo: marcouDef }));
+      const r = await invoke<Resumo>("executar_limpeza", { ids, confirmouDefinitivo: marcouDef });
+      setResumo(r);
+      onExecutado(r.itens.filter((i) => i.ok).map((i) => i.id));
     } catch (e) {
       setErro(String(e));
     } finally {

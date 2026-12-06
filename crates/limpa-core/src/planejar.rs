@@ -115,7 +115,12 @@ impl Sessao {
         }
         let itens = self.montar(ids)?;
         self.plano_visto.clear();
-        Ok(crate::limpar::executar(&itens, confirmou_definitivo, amb))
+        let resumo = crate::limpar::executar(&itens, confirmou_definitivo, amb);
+        // Item limpo some da sessão: não pode mais ser planejado. Com erro, continua.
+        for r in resumo.itens.iter().filter(|r| r.ok) {
+            self.itens.remove(&r.id);
+        }
+        Ok(resumo)
     }
 
     /// `true` se todos os ids passaram pelo último dry-run da sessão (para a #32).
@@ -238,6 +243,45 @@ mod testes {
             s.executar_limpeza(&id, true, &amb).is_err(),
             "plano consumido"
         );
+    }
+
+    #[test]
+    fn item_executado_com_sucesso_sai_da_sessao_e_com_erro_fica() {
+        use crate::limpar::{Ambiente, Remocao};
+        use std::path::Path;
+        struct Rem; // fake: nunca toca a lixeira real
+        impl Remocao for Rem {
+            fn lixeira(&self, p: &Path) -> Result<(), String> {
+                fs::remove_file(p).map_err(|e| e.to_string())
+            }
+            fn definitivo(&self, p: &Path) -> Result<(), String> {
+                self.lixeira(p)
+            }
+        }
+        let d = tempfile::tempdir().unwrap();
+        let r = d.path().canonicalize().unwrap();
+        let (dentro, fora) = (r.join("raiz"), r.join("fora"));
+        fs::create_dir(&dentro).unwrap();
+        fs::create_dir(&fora).unwrap();
+        let (bom, ruim) = (dentro.join("bom.bin"), fora.join("ruim.bin"));
+        fs::write(&bom, b"x").unwrap();
+        fs::write(&ruim, b"x").unwrap();
+        let a = item(Secao::Downloads, "bom", Risco::Revisar, vec![bom.clone()]);
+        let b = item(Secao::Downloads, "ruim", Risco::Revisar, vec![ruim.clone()]);
+        let ids = vec![chave(&a), chave(&b)];
+        let mut s = Sessao::default();
+        s.substituir(&[a, b]);
+        s.planejar(&ids).unwrap();
+        let raizes = [dentro];
+        let amb = Ambiente {
+            raizes: &raizes,
+            usuario: None,
+            rem: &Rem,
+        };
+        let res = s.executar_limpeza(&ids, false, &amb).unwrap();
+        assert!(res.itens[0].ok && !res.itens[1].ok && !bom.exists() && ruim.exists());
+        assert!(s.planejar(&ids[..1]).is_err(), "item ok saiu da sessão");
+        assert!(s.planejar(&ids[1..]).is_ok(), "item com erro continua");
     }
 
     #[test]
