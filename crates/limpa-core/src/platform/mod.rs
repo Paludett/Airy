@@ -4,6 +4,7 @@ use crate::model::Item;
 use crate::programas::{AppLoja, ProgramaInstalado};
 use std::path::{Path, PathBuf};
 
+pub mod linux;
 pub mod windows;
 
 /// `Sync` porque as etapas da varredura rodam em paralelo (rayon).
@@ -87,6 +88,8 @@ impl Plataforma for SemSuporte {
 pub fn atual() -> Box<dyn Plataforma> {
     if cfg!(windows) {
         Box::new(windows::Windows)
+    } else if cfg!(target_os = "linux") {
+        Box::new(linux::Linux::new())
     } else {
         Box::new(SemSuporte)
     }
