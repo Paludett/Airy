@@ -58,6 +58,7 @@ pub fn add(
         comandos,
         caminhos,
         so_conteudo,
+        acao_admin: None,
     });
 }
 
@@ -139,6 +140,7 @@ pub fn varrer_downloads_com(
             comandos: vec![plat.cmd_remover(e.path())],
             caminhos: vec![e.path().to_path_buf()],
             so_conteudo: false,
+            acao_admin: None,
         };
         ao_achar(&item);
         it.push(item);

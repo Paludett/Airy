@@ -70,6 +70,7 @@ pub fn itens_win32(
             comandos: plat.cmd_desinstalar(p),
             caminhos: Vec::new(),
             so_conteudo: false,
+            acao_admin: None,
         });
     }
     itens
@@ -114,6 +115,7 @@ pub fn itens_appx(plat: &dyn Plataforma) -> Vec<Item> {
             comandos: vec![plat.cmd_remover_app_loja(&app.nome)],
             caminhos: Vec::new(),
             so_conteudo: false,
+            acao_admin: None,
         });
     }
     itens

@@ -42,6 +42,12 @@ pub struct ItemPlano {
     pub tamanho: Option<u64>,
     /// Item sem caminhos: só mostra o comando, nunca é executado pelo app.
     pub so_comando: bool,
+    /// Precisa de administrador: o app eleva só nesta ação (UAC/pkexec).
+    pub admin: bool,
+    /// Só o backend sabe qual ação; a interface nunca vê nem manda.
+    #[serde(skip)]
+    #[cfg_attr(feature = "ts", ts(skip))]
+    pub acao_admin: Option<crate::admin::AcaoAdmin>,
     /// Pasta cujo CONTEÚDO é apagado (a pasta fica). `false`: o próprio caminho é removido.
     pub so_conteudo: bool,
     pub comandos: Vec<String>,
@@ -86,7 +92,9 @@ impl Sessao {
                 caminhos: i.caminhos.clone(),
                 destino: destino(i),
                 tamanho: i.tamanho,
-                so_comando: i.caminhos.is_empty(),
+                so_comando: i.caminhos.is_empty() && i.acao_admin.is_none(),
+                admin: i.acao_admin.is_some(),
+                acao_admin: i.acao_admin,
                 so_conteudo: i.so_conteudo,
                 comandos: i.comandos.clone(),
             });
@@ -145,6 +153,7 @@ mod testes {
             comandos: vec!["cmd".into()],
             caminhos,
             so_conteudo: false,
+            acao_admin: None,
         }
     }
 
@@ -221,7 +230,7 @@ mod testes {
 
     #[test]
     fn executar_sem_dry_run_recusa_e_consome_plano() {
-        use crate::limpar::{Ambiente, RemocaoReal};
+        use crate::limpar::{Ambiente, Recusa, RemocaoReal};
         let d = tempfile::tempdir().unwrap();
         let arq = d.path().canonicalize().unwrap().join("a.bin");
         fs::write(&arq, b"x").unwrap();
@@ -234,6 +243,7 @@ mod testes {
             raizes: &[],
             usuario: None,
             rem: &RemocaoReal,
+            elevar: &Recusa,
         };
         assert!(s.executar_limpeza(&id, true, &amb).is_err(), "sem dry-run");
         s.planejar(&id).unwrap();
@@ -247,7 +257,7 @@ mod testes {
 
     #[test]
     fn item_executado_com_sucesso_sai_da_sessao_e_com_erro_fica() {
-        use crate::limpar::{Ambiente, Remocao};
+        use crate::limpar::{Ambiente, Recusa, Remocao};
         use std::path::Path;
         struct Rem; // fake: nunca toca a lixeira real
         impl Remocao for Rem {
@@ -277,6 +287,7 @@ mod testes {
             raizes: &raizes,
             usuario: None,
             rem: &Rem,
+            elevar: &Recusa,
         };
         let res = s.executar_limpeza(&ids, false, &amb).unwrap();
         assert!(res.itens[0].ok && !res.itens[1].ok && !bom.exists() && ruim.exists());
@@ -300,5 +311,38 @@ mod testes {
         assert!(!s.plano_cobre(&[id.clone(), "outro".into()]));
         s.substituir(&[a]);
         assert!(!s.plano_cobre(&[id]));
+    }
+
+    #[test]
+    fn admin_exige_dry_run_e_nao_expoe_acao() {
+        use crate::admin::{AcaoAdmin, Elevacao};
+        use crate::limpar::{Ambiente, RemocaoReal};
+        use std::cell::Cell;
+        struct E(Cell<u32>);
+        impl Elevacao for E {
+            fn rodar(&self, _: AcaoAdmin) -> Result<(), String> {
+                self.0.set(self.0.get() + 1);
+                Ok(())
+            }
+        }
+        let mut j = item(Secao::Sistema, "journal", Risco::Seguro, vec![]);
+        j.acao_admin = Some(AcaoAdmin::VacuumJournal);
+        let id = vec![chave(&j)];
+        let mut s = Sessao::default();
+        s.substituir(&[j]);
+        let e = E(Cell::new(0));
+        let amb = Ambiente {
+            raizes: &[],
+            usuario: None,
+            rem: &RemocaoReal,
+            elevar: &e,
+        };
+        assert!(s.executar_limpeza(&id, false, &amb).is_err());
+        assert_eq!(e.0.get(), 0, "sem dry-run nunca eleva");
+        let p = s.planejar(&id).unwrap();
+        assert!(p.itens[0].admin && !p.itens[0].so_comando);
+        assert!(!serde_json::to_string(&p).unwrap().contains("VacuumJournal"));
+        let r = s.executar_limpeza(&id, false, &amb).unwrap();
+        assert!(r.itens[0].ok && r.itens[0].admin && e.0.get() == 1);
     }
 }

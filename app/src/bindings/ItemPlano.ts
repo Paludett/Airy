@@ -7,6 +7,10 @@ export type ItemPlano = { id: string, nome: string, caminhos: string[], destino:
  */
 so_comando: boolean, 
 /**
+ * Precisa de administrador: o app eleva só nesta ação (UAC/pkexec).
+ */
+admin: boolean, 
+/**
  * Pasta cujo CONTEÚDO é apagado (a pasta fica). `false`: o próprio caminho é removido.
  */
 so_conteudo: boolean, comandos: Array<string>, };

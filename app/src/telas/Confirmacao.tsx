@@ -26,7 +26,7 @@ export default function Confirmacao({
     invoke<Plano>("planejar_limpeza", { ids }).then(setPlano, (e) => setErro(String(e)));
   }, [ids]);
 
-  const defs = plano?.itens.filter((i) => !i.so_comando && i.destino === "Definitivo") ?? [];
+  const defs = plano?.itens.filter((i) => !i.so_comando && !i.admin && i.destino === "Definitivo") ?? [];
   const executaveis = plano?.itens.filter((i) => !i.so_comando).length ?? 0;
 
   async function executar() {
@@ -55,7 +55,11 @@ export default function Confirmacao({
         <ul>
           {resumo.itens.map((r) => (
             <li key={r.id}>
-              {r.ok ? "✔" : "✖"} {r.nome} — {r.ok ? `${mb(r.recuperado)} (${r.destino === "Lixeira" ? "Lixeira" : "excluído de vez"})` : r.erro}
+              {r.ok ? "✔" : "✖"} {r.nome} — {r.ok
+                ? r.admin
+                  ? `executado como administrador${r.recuperado ? ` (${mb(r.recuperado)})` : ""}`
+                  : `${mb(r.recuperado)} (${r.destino === "Lixeira" ? "Lixeira" : "excluído de vez"})`
+                : r.erro}
             </li>
           ))}
         </ul>
@@ -87,14 +91,24 @@ export default function Confirmacao({
                 </>
               ) : (
                 <>
-                  <p>
-                    Destino:{" "}
-                    {i.destino === "Lixeira" ? (
-                      "Lixeira"
-                    ) : (
-                      <strong style={{ color: "#cf222e" }}>Exclusão definitiva (item regenerável)</strong>
-                    )}
-                  </p>
+                  {i.admin ? (
+                    <>
+                      <p>
+                        <strong>🔒 Precisa de administrador:</strong> o sistema vai pedir senha/UAC só para esta ação
+                        (o app continua sem admin). Se você recusar, só este item falha.
+                      </p>
+                      <pre>{i.comandos.join("\n")}</pre>
+                    </>
+                  ) : (
+                    <p>
+                      Destino:{" "}
+                      {i.destino === "Lixeira" ? (
+                        "Lixeira"
+                      ) : (
+                        <strong style={{ color: "#cf222e" }}>Exclusão definitiva (item regenerável)</strong>
+                      )}
+                    </p>
+                  )}
                   <ul>
                     {i.caminhos.map((c) => (
                       <li key={c}>

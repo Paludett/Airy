@@ -41,6 +41,39 @@ pub trait Plataforma: Sync {
     /// sem permissão ou lento. Único comando do Docker que o app executa.
     /// Sem implementação padrão: cada plataforma declara (fakes de teste devolvem `None`).
     fn docker_df(&self) -> Option<String>;
+    /// Roda UM programa com argumentos fixos elevado (UAC / pkexec), só nesta chamada.
+    /// `Err` com mensagem clara em recusa/cancelamento, falha do comando ou timeout.
+    /// Só `admin::ElevacaoReal` chama isto, com programa/args vindos de `AcaoAdmin`.
+    fn elevar(&self, programa: &str, args: &[&str], limite: Duration) -> Result<(), String>;
+}
+
+/// Roda o comando e devolve o código de saída; `Err` se não iniciou ou estourou o tempo
+/// (o processo é morto; um filho já elevado pode continuar até terminar sozinho).
+pub(crate) fn codigo_com_timeout(
+    cmd: &str,
+    args: &[&str],
+    limite: Duration,
+) -> Result<Option<i32>, String> {
+    let mut filho = Command::new(cmd)
+        .args(args)
+        .stdin(Stdio::null())
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .spawn()
+        .map_err(|e| format!("não consegui iniciar {cmd}: {e}"))?;
+    let fim = Instant::now() + limite;
+    loop {
+        match filho.try_wait() {
+            Ok(Some(st)) => return Ok(st.code()),
+            Ok(None) if Instant::now() < fim => std::thread::sleep(Duration::from_millis(50)),
+            Ok(None) => {
+                let _ = filho.kill();
+                let _ = filho.wait();
+                return Err(format!("tempo esgotado ({}s)", limite.as_secs()));
+            }
+            Err(e) => return Err(e.to_string()),
+        }
+    }
 }
 
 pub(crate) fn docker_df_real() -> Option<String> {
@@ -130,6 +163,9 @@ impl Plataforma for SemSuporte {
     }
     fn docker_df(&self) -> Option<String> {
         None
+    }
+    fn elevar(&self, _: &str, _: &[&str], _: Duration) -> Result<(), String> {
+        Err("elevação sem suporte neste sistema".into())
     }
 }
 

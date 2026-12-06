@@ -12,6 +12,7 @@
 //! Brecha conhecida: entre validar e remover alguém pode trocar o caminho por um link (TOCTOU);
 //! o app é local e de um usuário só, então o risco é aceito.
 
+use crate::admin::{AcaoAdmin, Elevacao};
 use crate::planejar::{Destino, ItemPlano};
 use crate::util::tamanho;
 use serde::Serialize;
@@ -46,6 +47,16 @@ pub struct Ambiente<'a> {
     pub raizes: &'a [PathBuf],
     pub usuario: Option<&'a Path>,
     pub rem: &'a dyn Remocao,
+    pub elevar: &'a dyn Elevacao,
+}
+
+/// Elevação que sempre recusa: para quem não executa ações de administrador (e testes).
+pub struct Recusa;
+
+impl Elevacao for Recusa {
+    fn rodar(&self, _: AcaoAdmin) -> Result<(), String> {
+        Err("elevação indisponível".into())
+    }
 }
 
 #[derive(Clone, Debug, Serialize)]
@@ -60,6 +71,8 @@ pub struct ResultadoItem {
     #[cfg_attr(feature = "ts", ts(type = "number"))]
     pub recuperado: u64,
     pub destino: Destino,
+    /// Rodou (ou tentou) como ação de administrador.
+    pub admin: bool,
 }
 
 #[derive(Clone, Debug, Serialize)]
@@ -173,13 +186,35 @@ pub fn executar(itens: &[ItemPlano], confirmou_definitivo: bool, amb: &Ambiente)
             erro: None,
             recuperado: 0,
             destino: d,
+            admin: i.acao_admin.is_some(),
         };
         if i.so_comando {
             r.ok = false;
             r.erro = Some("só comando: o app não executa, rode o comando mostrado".into());
         }
         let mut erros = Vec::new();
-        for c in &i.caminhos {
+        // Ação de administrador: só as do enum fechado, e no lugar dos caminhos.
+        let caminhos: &[PathBuf] = if i.acao_admin.is_some() {
+            &[]
+        } else {
+            &i.caminhos
+        };
+        let medidos = if i.acao_admin.is_some() {
+            &i.caminhos[..]
+        } else {
+            &[]
+        };
+        let antes_admin: u64 = medidos.iter().map(|c| tamanho(c)).sum();
+        if let Some(a) = i.acao_admin {
+            match amb.elevar.rodar(a) {
+                Ok(()) => {
+                    let depois: u64 = medidos.iter().map(|c| tamanho(c)).sum();
+                    r.recuperado += antes_admin.saturating_sub(depois);
+                }
+                Err(e) => erros.push(format!("precisa de administrador: {e}")),
+            }
+        }
+        for c in caminhos {
             let antes = tamanho(c);
             if let Err(e) = executar_caminho(c, i.so_conteudo, d, amb) {
                 erros.push(e);
@@ -227,6 +262,18 @@ mod testes {
         sis: PathBuf,
         fora: PathBuf,
         fake: Fake,
+        elev: Elev,
+    }
+    /// Fake de elevação: guarda o que foi pedido e devolve o resultado combinado.
+    struct Elev {
+        pedidas: RefCell<Vec<AcaoAdmin>>,
+        resp: RefCell<Result<(), String>>,
+    }
+    impl Elevacao for Elev {
+        fn rodar(&self, a: AcaoAdmin) -> Result<(), String> {
+            self.pedidas.borrow_mut().push(a);
+            self.resp.borrow().clone()
+        }
     }
     fn cena() -> Cena {
         let d = tempfile::tempdir().unwrap();
@@ -250,6 +297,10 @@ mod testes {
             sis,
             fora,
             fake,
+            elev: Elev {
+                pedidas: RefCell::new(vec![]),
+                resp: RefCell::new(Ok(())),
+            },
         }
     }
     impl Cena {
@@ -259,6 +310,7 @@ mod testes {
                 raizes: &raizes,
                 usuario: Some(&self.home),
                 rem: &self.fake,
+                elevar: &self.elev,
             };
             executar(itens, conf, &amb)
         }
@@ -268,6 +320,8 @@ mod testes {
             id: id.into(),
             nome: id.into(),
             so_comando: caminhos.is_empty(),
+            admin: false,
+            acao_admin: None,
             caminhos,
             destino,
             tamanho: None,
@@ -426,5 +480,45 @@ mod testes {
         assert!(!ok1.exists() && !ok2.exists() && ruim.exists());
         assert!(r.itens[2].erro.as_ref().unwrap().contains("só comando"));
         assert_eq!(r.recuperado, 2);
+    }
+
+    #[test]
+    fn acao_admin_eleva_so_o_enum_e_erro_fica_no_item() {
+        let c = cena();
+        let (a, b, d) = (c.home.join("a"), c.home.join("b"), c.home.join("d"));
+        fs::write(&a, "x").unwrap();
+        fs::write(&b, "x").unwrap();
+        fs::write(&d, "x").unwrap();
+        let mut j = plano("j", vec![], Destino::Lixeira, false);
+        j.acao_admin = Some(AcaoAdmin::VacuumJournal);
+        j.so_comando = false;
+        let mut k = plano("k", vec![d.clone()], Destino::Lixeira, false);
+        k.acao_admin = Some(AcaoAdmin::DesativarHibernacao); // caminhos ignorados
+        k.so_comando = false;
+        let r = c.run(
+            &[
+                j.clone(),
+                plano("a", vec![a.clone()], Destino::Lixeira, false),
+            ],
+            false,
+        );
+        assert!(r.itens.iter().all(|i| i.ok), "{r:?}");
+        assert_eq!(*c.elev.pedidas.borrow(), [AcaoAdmin::VacuumJournal]);
+        assert!(!a.exists());
+        // cancelamento: erro só daquele item, os outros seguem; caminhos do item admin intactos
+        *c.elev.resp.borrow_mut() = Err("UAC cancelado".into());
+        let r = c.run(
+            &[k, j, plano("b", vec![b.clone()], Destino::Lixeira, false)],
+            false,
+        );
+        let oks: Vec<_> = r.itens.iter().map(|i| i.ok).collect();
+        assert_eq!(oks, [false, false, true]);
+        assert!(r.itens[0].erro.as_ref().unwrap().contains("administrador"));
+        assert!(r.itens[0].erro.as_ref().unwrap().contains("UAC cancelado"));
+        assert!(d.exists() && !b.exists());
+        // item sem acao_admin e sem caminhos (Docker, desinstalar) nunca eleva
+        let n = c.elev.pedidas.borrow().len();
+        c.run(&[plano("docker", vec![], Destino::Lixeira, false)], false);
+        assert_eq!(c.elev.pedidas.borrow().len(), n);
     }
 }

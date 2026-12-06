@@ -2,6 +2,7 @@
 //! e os comandos PowerShell do script de limpeza. É o ÚNICO lugar com código de Windows.
 
 use super::Plataforma;
+use crate::admin::AcaoAdmin;
 use crate::espaco::add;
 use crate::model::{Item, Risco, Secao};
 use crate::programas::{AppLoja, ProgramaInstalado};
@@ -9,6 +10,7 @@ use serde::Deserialize;
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
+use std::time::Duration;
 
 pub struct Windows;
 
@@ -689,6 +691,7 @@ fn varrer_sistema() -> Vec<Item> {
             "cleanmgr /d C:   # marque \"Instalações anteriores do Windows\"".into(),
         ]),
     );
+    let n = it.len();
     add(
         &Windows,
         &mut it,
@@ -699,6 +702,9 @@ fn varrer_sistema() -> Vec<Item> {
         "Desativa hibernar e a Inicialização Rápida. No notebook, decida se usa.",
         Some(vec!["powercfg -h off".into()]),
     );
+    if let Some(i) = it.get_mut(n) {
+        i.acao_admin = Some(AcaoAdmin::DesativarHibernacao);
+    }
 
     it.push(Item {
         secao: s,
@@ -710,6 +716,7 @@ fn varrer_sistema() -> Vec<Item> {
         comandos: vec!["Dism.exe /Online /Cleanup-Image /StartComponentCleanup".into()],
         caminhos: Vec::new(),
         so_conteudo: false,
+        acao_admin: Some(AcaoAdmin::DismCleanup),
     });
     it.push(Item {
         secao: s,
@@ -721,6 +728,7 @@ fn varrer_sistema() -> Vec<Item> {
         comandos: vec!["Dism.exe /Online /Cleanup-Image /StartComponentCleanup /ResetBase".into()],
         caminhos: Vec::new(),
         so_conteudo: false,
+        acao_admin: Some(AcaoAdmin::DismResetBase),
     });
     it
 }
@@ -801,6 +809,30 @@ impl Plataforma for Windows {
 
     fn docker_df(&self) -> Option<String> {
         super::docker_df_real()
+    }
+
+    /// UAC só para este programa: `Start-Process -Verb RunAs`. Programa e args são fixos
+    /// (`AcaoAdmin`), sem espaços nem aspas, então a lista de argumentos é segura.
+    fn elevar(&self, programa: &str, args: &[&str], limite: Duration) -> Result<(), String> {
+        if !cfg!(windows) {
+            return Err("elevação só no Windows".into());
+        }
+        let lista = args.iter().map(|a| ps_str(a)).collect::<Vec<_>>().join(",");
+        let script = format!(
+            "try {{ $p = Start-Process -FilePath {} -ArgumentList {} -Verb RunAs -Wait -PassThru -WindowStyle Hidden; exit $p.ExitCode }} catch {{ exit 1223 }}",
+            ps_str(programa),
+            lista
+        );
+        match super::codigo_com_timeout(
+            "powershell.exe",
+            &["-NoProfile", "-NonInteractive", "-Command", &script],
+            limite,
+        )? {
+            Some(0) | Some(3010) => Ok(()),
+            Some(1223) => Err("UAC cancelado ou recusado".into()),
+            Some(c) => Err(format!("{programa} falhou (código {c})")),
+            None => Err(format!("{programa} foi interrompido")),
+        }
     }
 
     fn raizes_limpeza(&self) -> Vec<PathBuf> {
