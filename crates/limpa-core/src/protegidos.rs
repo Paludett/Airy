@@ -2,34 +2,22 @@
 //! em `<pasta do usuário>/.limpa-pc/config.json`:
 //! `{ "protegidos": ["meu programa", "c:\\tools\\x"] }` (texto em minúsculas, "contém").
 
+use crate::config::Config;
 use crate::listas::{APPX_MANTER, WIN32_MANTER};
 use crate::model::{Item, Secao};
 use crate::platform::Plataforma;
-use serde::Deserialize;
-use std::path::PathBuf;
-
-#[derive(Deserialize, Default)]
-struct Config {
-    #[serde(default)]
-    protegidos: Vec<String>,
-}
 
 pub struct Protegidos {
     extras: Vec<String>,
 }
 
-pub fn caminho_config(plat: &dyn Plataforma) -> Option<PathBuf> {
-    plat.pasta_usuario()
-        .map(|p| p.join(".limpa-pc").join("config.json"))
-}
-
 impl Protegidos {
     /// Config ausente ou inválida = só a lista embutida (nunca falha a varredura).
     pub fn carregar(plat: &dyn Plataforma) -> Self {
-        let cfg: Config = caminho_config(plat)
-            .and_then(|c| std::fs::read_to_string(c).ok())
-            .and_then(|s| serde_json::from_str(&s).ok())
-            .unwrap_or_default();
+        Self::de(&Config::carregar(plat))
+    }
+
+    pub fn de(cfg: &Config) -> Self {
         Self {
             extras: cfg
                 .protegidos

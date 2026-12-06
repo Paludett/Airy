@@ -1,6 +1,7 @@
 //! API de varredura da interface: `escanear(opcoes)` devolve os itens e emite
 //! eventos de progresso por um canal. Não imprime nada.
 
+use crate::config::Config;
 use crate::model::Item;
 use crate::platform::{self, Plataforma};
 use crate::protegidos::Protegidos;
@@ -128,7 +129,9 @@ pub fn escanear_com(
     }
 
     // Protegidos nunca saem (invariante): filtra antes de emitir eventos e de devolver.
-    let prot = Protegidos::carregar(plat);
+    let cfg = Config::carregar(plat);
+    let prot = Protegidos::de(&cfg);
+    let oculto = |i: &Item| prot.protegido(i) || cfg.ignorado(i);
     let emitir = |e: Evento| {
         if let Some(tx) = eventos {
             let _ = tx.send(e);
@@ -149,7 +152,7 @@ pub fn escanear_com(
             // Itens achados durante a etapa saem na hora (protegidos filtrados antes).
             let achados = Mutex::new(Vec::new());
             let ao_achar = |i: &Item| {
-                if !prot.protegido(i) {
+                if !oculto(i) {
                     emitir(Evento::ItemEncontrado(i.clone()));
                     achados.lock().unwrap().push(i.clone());
                 }
@@ -157,7 +160,7 @@ pub fn escanear_com(
             let resto = f(token, &ao_achar);
             let mut v = achados.into_inner().unwrap();
             for i in resto {
-                if !prot.protegido(&i) {
+                if !oculto(&i) {
                     emitir(Evento::ItemEncontrado(i.clone()));
                     v.push(i);
                 }
@@ -372,6 +375,54 @@ mod testes {
         let itens = escanear_com(&Falsa(d.path().into()), &opcoes(), None, &Token::novo());
         assert!(!itens.iter().any(|i| i.nome == "cache falso"));
         assert!(itens.iter().any(|i| i.secao == Secao::Projetos));
+    }
+
+    #[test]
+    fn pastas_ignoradas_valem_para_toda_a_varredura() {
+        let d = perfil();
+        fs::write(d.path().join("outro.bin"), vec![0u8; 3 * 1024 * 1024]).unwrap();
+        fs::write(d.path().join("gigante.bin"), vec![0u8; 3 * 1024 * 1024]).unwrap();
+        let o = Opcoes {
+            min_gigante: 2 * 1024 * 1024,
+            ..opcoes()
+        };
+        let plat = Falsa(d.path().into());
+        let tem = |itens: &[Item], s: Secao| itens.iter().any(|i| i.secao == s);
+        let antes = escanear_com(&plat, &o, None, &Token::novo());
+        assert!(tem(&antes, Secao::Projetos) && tem(&antes, Secao::Gigantes));
+
+        let cfg = d.path().join(".limpa-pc");
+        fs::create_dir_all(&cfg).unwrap();
+        let json = format!(
+            r#"{{"pastas_ignoradas":[{:?},{:?}]}}"#,
+            d.path().join("PROJ").to_string_lossy(),
+            d.path().join("gigante.bin").to_string_lossy()
+        );
+        fs::write(cfg.join("config.json"), json).unwrap();
+        let depois = escanear_com(&plat, &o, None, &Token::novo());
+        assert!(!tem(&depois, Secao::Projetos), "projeto ignorado");
+        assert!(!depois.iter().any(|i| i.nome == "gigante.bin"));
+        assert!(depois.iter().any(|i| i.nome == "outro.bin"));
+        assert!(depois.iter().any(|i| i.nome == "cache falso"));
+    }
+
+    #[test]
+    fn config_antiga_le_com_defaults_e_salva() {
+        let d = tempfile::tempdir().unwrap();
+        let plat = Falsa(d.path().into());
+        let cfg = d.path().join(".limpa-pc");
+        fs::create_dir_all(&cfg).unwrap();
+        fs::write(cfg.join("config.json"), r#"{"protegidos":["x"]}"#).unwrap();
+        let mut c = Config::carregar(&plat);
+        assert_eq!(
+            (c.protegidos.len(), c.tema.as_str(), c.modo_seguro),
+            (1, "auto", false)
+        );
+        c.tema = "escuro".into();
+        c.min_gigante = Some(5);
+        c.salvar(&plat).unwrap();
+        assert_eq!(Config::carregar(&plat), c);
+        assert_eq!(c.opcoes().min_gigante, 5);
     }
 
     #[test]
