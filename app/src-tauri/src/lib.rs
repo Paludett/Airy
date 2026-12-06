@@ -1,9 +1,16 @@
+use limpa_core::model::Secao;
 use limpa_core::scan::{escanear as core_escanear, Evento, Opcoes, Token};
 use tauri::ipc::Channel;
 
 #[tauri::command]
 fn opcoes_padrao() -> Opcoes {
     Opcoes::default()
+}
+
+/// Seções na ordem do core, com o título do core.
+#[tauri::command]
+fn secoes() -> Vec<(Secao, &'static str)> {
+    Secao::TODAS.iter().map(|s| (*s, s.titulo())).collect()
 }
 
 /// Varre a máquina no core, fora da thread da UI, e repassa cada evento ao `canal`.
@@ -27,7 +34,7 @@ async fn escanear(opcoes: Opcoes, canal: Channel<Evento>) -> Result<(), String> 
 
 pub fn run() {
     tauri::Builder::default()
-        .invoke_handler(tauri::generate_handler![opcoes_padrao, escanear])
+        .invoke_handler(tauri::generate_handler![opcoes_padrao, secoes, escanear])
         .run(tauri::generate_context!())
         .expect("erro ao iniciar o app");
 }
