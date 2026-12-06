@@ -14,8 +14,28 @@ const TAG: Record<Risco, { texto: string; cor: string }> = {
 const mb = (b: number) =>
   b >= 1073741824 ? `${(b / 1073741824).toFixed(1)} GB` : `${(b / 1048576).toFixed(0)} MB`;
 
+// Chave estável do item (não há id): reaproveitável por dry-run/limpeza.
+export const chaveItem = (i: Item) => `${i.secao}|${i.nome}|${i.detalhe}`;
+
+const RISCOS: Risco[] = ["Seguro", "Revisar", "Cuidado", "Info"];
+
 export default function Resultados({ itens }: { itens: Item[] }) {
   const [secoes, setSecoes] = useState<[Secao, string][]>([]);
+  const [sel, setSel] = useState<Set<string>>(new Set());
+  const [risco, setRisco] = useState<Risco | "">("");
+  const [busca, setBusca] = useState("");
+  const termo = busca.trim().toLowerCase();
+  const visiveis = itens.filter(
+    (i) => (!risco || i.risco === risco) && (!termo || i.nome.toLowerCase().includes(termo)),
+  );
+  const marcados = itens.filter((i) => sel.has(chaveItem(i)));
+  const totalSel = marcados.reduce((t, i) => t + (i.tamanho ?? 0), 0);
+  const alternar = (lista: Item[], ligar: boolean) =>
+    setSel((v) => {
+      const n = new Set(v);
+      lista.forEach((i) => (ligar ? n.add(chaveItem(i)) : n.delete(chaveItem(i))));
+      return n;
+    });
   useEffect(() => {
     invoke<[Secao, string][]>("secoes").then(setSecoes);
   }, []);
@@ -23,8 +43,25 @@ export default function Resultados({ itens }: { itens: Item[] }) {
 
   return (
     <div>
+      <div style={{ margin: "12px 0" }}>
+        <input
+          type="search"
+          placeholder="Buscar por nome"
+          value={busca}
+          onChange={(e) => setBusca(e.target.value)}
+        />{" "}
+        <select value={risco} onChange={(e) => setRisco(e.target.value as Risco | "")}>
+          <option value="">Todos os riscos</option>
+          {RISCOS.map((r) => (
+            <option key={r} value={r}>
+              {TAG[r].texto}
+            </option>
+          ))}
+        </select>
+      </div>
+      {!visiveis.length && <p>Nenhum item para esse filtro.</p>}
       {secoes.map(([secao, titulo]) => {
-        const lista = itens
+        const lista = visiveis
           .filter((i) => i.secao === secao)
           .sort((a, b) => (b.tamanho ?? -1) - (a.tamanho ?? -1));
         if (!lista.length) return null;
@@ -32,18 +69,31 @@ export default function Resultados({ itens }: { itens: Item[] }) {
         return (
           <section key={secao}>
             <h2>
+              <input
+                type="checkbox"
+                aria-label={`Selecionar seção ${titulo}`}
+                checked={lista.every((i) => sel.has(chaveItem(i)))}
+                onChange={(e) => alternar(lista, e.target.checked)}
+              />{" "}
               {titulo} — {lista.length} {lista.length === 1 ? "item" : "itens"}, {mb(total)}
             </h2>
-            {lista.map((i, n) => {
+            {lista.map((i) => {
               const tag = TAG[i.risco];
               return (
-                <div key={n} style={{ marginBottom: 8 }}>
+                <div key={chaveItem(i)} style={{ marginBottom: 8 }}>
                   <span
                     style={{ background: tag.cor, color: "#fff", borderRadius: 4, padding: "0 6px", marginRight: 8, fontSize: 12 }}
                   >
                     {tag.texto}
                   </span>
-                  {i.nome}
+                  <label>
+                    <input
+                      type="checkbox"
+                      checked={sel.has(chaveItem(i))}
+                      onChange={(e) => alternar([i], e.target.checked)}
+                    />{" "}
+                    {i.nome}
+                  </label>
                   {i.tamanho != null && ` (${mb(i.tamanho)})`}
                   <div style={{ background: "#eee", height: 6, borderRadius: 3 }}>
                     <div
@@ -56,6 +106,9 @@ export default function Resultados({ itens }: { itens: Item[] }) {
           </section>
         );
       })}
+      <footer style={{ position: "sticky", bottom: 0, background: "#fff", borderTop: "1px solid #ddd", padding: 8 }}>
+        {marcados.length} {marcados.length === 1 ? "item selecionado" : "itens selecionados"} — {mb(totalSel)}
+      </footer>
     </div>
   );
 }
