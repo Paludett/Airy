@@ -168,7 +168,9 @@ impl Linux {
             subs.sort_by_key(|e| e.file_name());
             for e in subs {
                 let nome = e.file_name().to_string_lossy().into_owned();
-                let shader = nome.to_lowercase().contains("shader");
+                let min = nome.to_lowercase();
+                let shader = min.contains("shader")
+                    || ["nvidia", "radv", "dxvk"].iter().any(|g| min.contains(g));
                 add(
                     self,
                     &mut it,
@@ -451,6 +453,7 @@ mod testes {
         for r in [
             ".cache/firefox",
             ".cache/mesa_shader_cache",
+            ".cache/nvidia",
             ".cache/thumbnails",
             ".cache/pip",
             ".local/share/Trash/files",
@@ -480,8 +483,10 @@ mod testes {
         }
         // thumbnails/pip não duplicam na lista genérica
         assert!(!n.contains(&"Cache de thumbnails") && !n.contains(&"Cache de pip"));
-        let shader = it.iter().find(|i| i.nome.contains("shader")).unwrap();
-        assert_eq!(shader.risco, Risco::Cuidado);
+        for nome in ["Cache de mesa_shader_cache", "Cache de nvidia"] {
+            let i = it.iter().find(|i| i.nome == nome).expect(nome);
+            assert_eq!(i.risco, Risco::Cuidado, "{nome}");
+        }
         assert!(it
             .iter()
             .all(|i| i.detalhe.starts_with(d.path().to_str().unwrap())));
