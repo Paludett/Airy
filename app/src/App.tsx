@@ -79,7 +79,10 @@ export default function App() {
         ))}
       </ul>
       {(carregando || fim) && <p>{itens.length} itens encontrados{fim && " (concluído)"}.</p>}
-      {fim && <Resultados itens={itens} />}
+      {fim && <Resultados
+          itens={itens}
+          onRemovidos={(ok) => setItens((v) => v.filter((i) => !ok.includes(`${i.secao}|${i.nome}|${i.detalhe}`)))}
+        />}
         </>
       )}
     </main>

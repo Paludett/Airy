@@ -4,6 +4,7 @@
 pub mod config;
 pub mod docker;
 pub mod espaco;
+pub mod limpar;
 pub mod listas;
 pub mod model;
 pub mod planejar;

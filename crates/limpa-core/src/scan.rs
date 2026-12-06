@@ -222,6 +222,9 @@ mod testes {
         fn pastas_protegidas(&self) -> &'static [&'static str] {
             &[]
         }
+        fn raizes_limpeza(&self) -> Vec<PathBuf> {
+            vec![self.0.clone()]
+        }
         fn programas_instalados(&self) -> Vec<ProgramaInstalado> {
             Vec::new()
         }

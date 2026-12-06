@@ -803,6 +803,22 @@ impl Plataforma for Windows {
         super::docker_df_real()
     }
 
+    fn raizes_limpeza(&self) -> Vec<PathBuf> {
+        let ctx = Ctx::novo();
+        let w = &ctx.windir;
+        let mut r: Vec<PathBuf> = ctx.perfil.into_iter().collect();
+        r.extend([
+            w.join("Temp"),
+            w.join(r"SoftwareDistribution\Download"),
+            w.join(r"ServiceProfiles\NetworkService\AppData\Local\Microsoft\Windows\DeliveryOptimization\Cache"),
+            w.join("Minidump"),
+            w.join("LiveKernelReports"),
+            PathBuf::from(r"C:\ProgramData\Microsoft\Windows\WER\ReportArchive"),
+            PathBuf::from(r"C:\ProgramData\Microsoft\Windows\WER\ReportQueue"),
+        ]);
+        r
+    }
+
     fn cmd_remover_app_loja(&self, nome: &str) -> String {
         format!(
             "Get-AppxPackage -Name {} | Remove-AppxPackage",

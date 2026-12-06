@@ -427,6 +427,15 @@ impl Plataforma for Linux {
             .collect()
     }
 
+    fn raizes_limpeza(&self) -> Vec<PathBuf> {
+        // /var/cache só para os itens de pacotes (dnf/apt/pacman); o resto é a pasta do usuário.
+        self.home
+            .iter()
+            .cloned()
+            .chain(["dnf", "apt", "pacman"].map(|s| self.var_cache.join(s)))
+            .collect()
+    }
+
     fn cmd_remover_app_loja(&self, _: &str) -> String {
         String::new()
     }

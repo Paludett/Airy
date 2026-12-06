@@ -10,6 +10,7 @@ serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 rayon = "1"
 ts-rs = { version = "12", optional = true }
+trash = "5.4.0"
 
 [features]
 # Gera os tipos TypeScript do app (TS_RS_EXPORT_DIR) ao rodar os testes.

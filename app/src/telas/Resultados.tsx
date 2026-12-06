@@ -20,7 +20,13 @@ export const chaveItem = (i: Item) => `${i.secao}|${i.nome}|${i.detalhe}`;
 
 const RISCOS: Risco[] = ["Seguro", "Revisar", "Cuidado", "Info"];
 
-export default function Resultados({ itens }: { itens: Item[] }) {
+export default function Resultados({
+  itens,
+  onRemovidos,
+}: {
+  itens: Item[];
+  onRemovidos: (ids: string[]) => void;
+}) {
   const [secoes, setSecoes] = useState<[Secao, string][]>([]);
   const [sel, setSel] = useState<Set<string>>(new Set());
   const [risco, setRisco] = useState<Risco | "">("");
@@ -44,7 +50,16 @@ export default function Resultados({ itens }: { itens: Item[] }) {
   const maior = Math.max(1, ...itens.map((i) => i.tamanho ?? 0));
 
   if (revisando)
-    return <Confirmacao ids={marcados.map(chaveItem)} onVoltar={() => setRevisando(false)} />;
+    return (
+      <Confirmacao
+        ids={marcados.map(chaveItem)}
+        onVoltar={() => setRevisando(false)}
+        onExecutado={(ok) => {
+          setSel((v) => new Set([...v].filter((k) => !ok.includes(k))));
+          onRemovidos(ok);
+        }}
+      />
+    );
 
   return (
     <div>
