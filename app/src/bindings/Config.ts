@@ -18,7 +18,7 @@ min_programa: number | null,
  */
 min_gigante: number | null, 
 /**
- * Só a opção persistida; o comportamento é da #34.
+ * Só varredura e relatório: executar limpeza é recusado (`exigir_modo_normal`).
  */
 modo_seguro: boolean, 
 /**

@@ -86,7 +86,12 @@ async fn executar_limpeza(
     };
     let mut s = sessao.lock().map_err(|e| e.to_string())?;
     s.definir_historico(historico::caminho_historico(&*plat));
-    s.executar_limpeza(&ids, confirmou_definitivo, &amb)
+    s.executar_limpeza(
+        &ids,
+        confirmou_definitivo,
+        &amb,
+        limpa_core::config::caminho_config(&*plat).as_deref(),
+    )
 }
 
 /// Lista o histórico (#36). A interface só manda o filtro; o caminho do arquivo é do backend.
