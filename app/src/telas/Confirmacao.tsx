@@ -52,6 +52,7 @@ export default function Confirmacao({
           Espaço retirado do lugar de origem: <strong>{mb(resumo.recuperado)}</strong>. O que foi para a Lixeira
           só libera espaço no disco quando você esvaziá-la.
         </p>
+        {resumo.aviso && <p role="alert">⚠ {resumo.aviso} A limpeza foi feita normalmente.</p>}
         <ul>
           {resumo.itens.map((r) => (
             <li key={r.id}>
