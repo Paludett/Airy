@@ -2,6 +2,7 @@
 
 use crate::model::Item;
 use crate::programas::{AppLoja, ProgramaInstalado};
+use crate::script::FormatoScript;
 use std::io::Read;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
@@ -45,6 +46,10 @@ pub trait Plataforma: Sync {
     /// `Err` com mensagem clara em recusa/cancelamento, falha do comando ou timeout.
     /// Só `admin::ElevacaoReal` chama isto, com programa/args vindos de `AcaoAdmin`.
     fn elevar(&self, programa: &str, args: &[&str], limite: Duration) -> Result<(), String>;
+    /// Formato do script de comandos comentados (padrão: bash; o Windows usa PowerShell).
+    fn formato_script(&self) -> FormatoScript {
+        FormatoScript::bash()
+    }
 }
 
 /// Procura `nome` só nestes diretórios (nunca no PATH), na ordem; o primeiro arquivo que

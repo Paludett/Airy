@@ -1,6 +1,6 @@
-//! Plataforma Linux (só leitura): mede caches e sugere comandos em texto. Nada é apagado
-//! nem executado aqui; só `journalctl --disk-usage` e `flatpak list` são consultados.
-//! Execução da limpeza (script .sh, pkexec, allowlist) fica para a #39.
+//! Plataforma Linux: mede caches e sugere comandos em texto. A varredura só lê (`journalctl
+//! --disk-usage` e `flatpak list`). Executar é só via `elevar` (pkexec, programa e argumentos
+//! fixos vindos de `AcaoAdmin`, por ação); o app nunca roda `snap`, só sugere o comando.
 
 use super::Plataforma;
 use crate::admin::{AcaoAdmin, Gerenciador};
@@ -19,6 +19,8 @@ pub struct Linux {
     home: Option<PathBuf>,
     var_cache: PathBuf,
     externo: bool,
+    /// Raiz do snapd (`/snap`); no teste aponta para o perfil falso.
+    raiz_snap: PathBuf,
 }
 
 impl Linux {
@@ -29,6 +31,7 @@ impl Linux {
                 .filter(|p| !p.as_os_str().is_empty()),
             var_cache: PathBuf::from("/var/cache"),
             externo: true,
+            raiz_snap: PathBuf::from("/snap"),
         }
     }
 
@@ -334,6 +337,23 @@ impl Linux {
                 });
             }
         }
+        // Só comando (sem ação nem caminho): o app nunca executa `snap`.
+        if self.raiz_snap.is_dir() {
+            it.push(Item {
+                secao: s,
+                nome: "Revisões antigas de snaps".into(),
+                detalhe: "snap list --all (as marcadas como disabled)".into(),
+                tamanho: None,
+                risco: Risco::Revisar,
+                nota: "Remove só revisões desativadas; as em uso ficam. Precisa de sudo.".into(),
+                comandos: vec![
+                    "snap list --all | awk '/disabled/{print $1, $3}' | while read -r nome rev; do sudo snap remove \"$nome\" --revision=\"$rev\"; done".into(),
+                ],
+                caminhos: Vec::new(),
+                so_conteudo: false,
+                acao_admin: None,
+            });
+        }
         for (nome, sub, cmd, ger) in [
             (
                 "Cache de pacotes do DNF",
@@ -500,6 +520,7 @@ mod testes {
             home: Some(d.join("home")),
             var_cache: d.join("var-cache"),
             externo: false,
+            raiz_snap: d.join("sem-snap"),
         }
     }
 
@@ -578,6 +599,59 @@ mod testes {
         assert!(falso(d.path())
             .elevar("dnf", &["clean", "all"], Duration::from_secs(1))
             .is_err());
+    }
+
+    #[test]
+    fn snap_so_comando_e_so_se_existir() {
+        let d = tempfile::tempdir().unwrap();
+        assert!(falso(d.path()).limpezas_sistema().is_empty());
+        let mut l = falso(d.path());
+        l.raiz_snap = d.path().join("snap");
+        fs::create_dir_all(&l.raiz_snap).unwrap();
+        let it = l.limpezas_sistema();
+        assert_eq!(it.len(), 1);
+        assert!(it[0].comandos[0].contains("disabled"));
+        assert!(it[0].acao_admin.is_none() && it[0].caminhos.is_empty());
+    }
+
+    #[test]
+    fn pacotes_e_kernel_nunca_sugeridos() {
+        let d = tempfile::tempdir().unwrap();
+        encher(d.path().join("var-cache/dnf"));
+        encher(d.path().join("var-cache/apt"));
+        encher(d.path().join("home/.cache/firefox"));
+        let mut l = falso(d.path());
+        l.raiz_snap = d.path().join("snap");
+        fs::create_dir_all(&l.raiz_snap).unwrap();
+        let mut todos = l.limpezas_sistema();
+        todos.extend(l.caches_conhecidos());
+        let proibido = [
+            "autoremove",
+            "purge",
+            "remove kernel",
+            "dnf remove",
+            "apt remove",
+            "apt-get remove",
+            "pacman -R",
+            "rpm -e",
+            "oldinstallonly",
+            "/boot",
+            "/lib/modules",
+            "/usr/lib",
+        ];
+        for i in &todos {
+            for c in &i.comandos {
+                assert!(!proibido.iter().any(|p| c.contains(p)), "{c}");
+            }
+            for p in &i.caminhos {
+                assert!(p.starts_with(d.path()), "{p:?}");
+            }
+        }
+        let r = l.raizes_limpeza();
+        assert!(r.iter().all(|p| p.starts_with(d.path())));
+        assert!(!r
+            .iter()
+            .any(|p| ["/boot", "/usr", "/lib"].iter().any(|x| p.starts_with(x))));
     }
 
     #[test]

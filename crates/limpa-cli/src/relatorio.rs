@@ -1,4 +1,4 @@
-//! Saídas: terminal colorido, relatório HTML e script PowerShell (tudo comentado).
+//! Saídas: terminal colorido, relatório HTML e (o script comentado vem do core).
 
 use colored::{ColoredString, Colorize};
 use limpa_core::model::{Item, Risco, Secao};
@@ -98,73 +98,6 @@ pub fn terminal(itens: &[Item], admin: bool) {
     }
 }
 
-// ---------------------------------------------------------------- script .ps1
-
-pub fn ps1(itens: &[Item], destino: &Path) -> io::Result<()> {
-    let mut l: Vec<String> = vec![
-        "# =====================================================================".into(),
-        "#  Script de limpeza gerado pelo limpa-pc".into(),
-        "#".into(),
-        "#  NADA aqui roda sozinho: todos os comandos estão comentados.".into(),
-        "#  Tire o '#' do começo SÓ das linhas que você quer executar.".into(),
-        "#".into(),
-        "#  Como rodar (PowerShell como administrador):".into(),
-        "#    powershell -ExecutionPolicy Bypass -File .\\comandos-limpeza.ps1".into(),
-        "# =====================================================================".into(),
-        "#Requires -RunAsAdministrator".into(),
-        String::new(),
-        "# Recomendado antes de qualquer coisa: ponto de restauração".into(),
-        "# Checkpoint-Computer -Description 'Antes do limpa-pc' -RestorePointType MODIFY_SETTINGS"
-            .into(),
-        String::new(),
-    ];
-
-    for (secao, lista) in por_secao(itens) {
-        let com_cmd: Vec<_> = lista
-            .into_iter()
-            .filter(|i| !i.comandos.is_empty())
-            .collect();
-        if com_cmd.is_empty() {
-            continue;
-        }
-        l.push(String::new());
-        l.push(format!("# ===== {} =====", secao.titulo()));
-        for i in com_cmd {
-            l.push(String::new());
-            l.push(format!(
-                "# [{}] {}  {}",
-                i.risco.rotulo(),
-                humano_opt(i.tamanho),
-                i.nome
-            ));
-            if !i.detalhe.is_empty() {
-                l.push(format!("#   {}", i.detalhe));
-            }
-            if !i.nota.is_empty() {
-                l.push(format!("#   Obs: {}", i.nota));
-            }
-            for c in &i.comandos {
-                // comandos que já começam com '#' são só dicas
-                if c.starts_with('#') {
-                    l.push(c.clone());
-                } else {
-                    l.push(format!("# {}", c));
-                }
-            }
-        }
-    }
-    l.push(String::new());
-    l.push(
-        "Write-Host 'Pronto. Reinicie o PC se removeu programas ou mexeu no Windows Update.'"
-            .into(),
-    );
-
-    // BOM UTF-8: sem ele o Windows PowerShell 5.1 estraga os acentos.
-    let mut bytes = vec![0xEF, 0xBB, 0xBF];
-    bytes.extend_from_slice(l.join("\r\n").as_bytes());
-    fs::write(destino, bytes)
-}
-
 // ---------------------------------------------------------------- HTML
 
 fn classe(r: Risco) -> &'static str {
@@ -191,6 +124,7 @@ pub fn html(
     admin: bool,
     maquina: &str,
     quando: &str,
+    script: &str,
 ) -> io::Result<()> {
     let t = totais(itens);
     let soma: u64 = t.values().sum::<u64>().max(1);
@@ -342,11 +276,12 @@ code {{ font: .84rem/1.45 "Cascadia Mono", Consolas, monospace; }}
 <div class="medidor" role="img" aria-label="Distribuição do espaço por risco">{medidor}</div>
 <ul class="chaves">{chaves}</ul>
 {aviso}
-<p class="dica">Nada foi apagado. Os comandos de cada item também estão no arquivo comandos-limpeza.ps1, todos comentados: tire o # só do que você quer rodar.</p>
+<p class="dica">Nada foi apagado. Os comandos de cada item também estão no arquivo {script}, todos comentados: tire o # só do que você quer rodar.</p>
 {corpo}
 </main>
 </body>
 </html>"#,
+        script = e(script),
         maquina = e(maquina),
         quando = e(quando),
         total = humano(t[&Risco::Seguro] + t[&Risco::Revisar] + t[&Risco::Cuidado]),

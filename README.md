@@ -2,7 +2,7 @@
 
 Varre o Windows atrás de bloatware e de coisas que ocupam espaço à toa.
 **Não apaga nada**: mostra no terminal, gera `relatorio-limpeza.html` e
-`comandos-limpeza.ps1` com todos os comandos comentados.
+`comandos-limpeza.ps1` (Windows) ou `comandos-limpeza.sh` (Linux) com todos os comandos comentados.
 
 ## O que ele procura
 
@@ -30,7 +30,7 @@ Opções: `--saida <pasta>`, `--sem-projetos`, `--min-programa <MB>`, `--min-gig
 
 ## Rodar os comandos
 
-Abra `comandos-limpeza.ps1`, tire o `#` só das linhas que quiser e rode:
+Abra `comandos-limpeza.ps1` (Windows) ou `comandos-limpeza.sh` (Linux), tire o `#` só das linhas que quiser e rode:
 
 ```
 powershell -ExecutionPolicy Bypass -File .\comandos-limpeza.ps1
