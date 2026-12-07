@@ -1,6 +1,7 @@
-//! Plataforma Linux (só leitura): mede caches e sugere comandos em texto. Nada é apagado
-//! nem executado aqui; só `journalctl --disk-usage` e `flatpak list` são consultados.
-//!
+//! Plataforma Linux: mede caches e sugere comandos em texto. A varredura só lê (`journalctl
+//! --disk-usage` e `flatpak list`). Executar é só via `elevar` (pkexec, programa e argumentos
+//! fixos vindos de `AcaoAdmin`, por ação); o app nunca roda `snap`, só sugere o comando.
+
 use super::Plataforma;
 use crate::admin::{AcaoAdmin, Gerenciador};
 use crate::espaco::add;

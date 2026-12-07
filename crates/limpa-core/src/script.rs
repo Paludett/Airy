@@ -49,6 +49,21 @@ pub fn gerar(itens: &[Item], plat: &dyn Plataforma, destino: &Path) -> io::Resul
     std::fs::write(destino, montar(itens, &plat.formato_script()))
 }
 
+/// Texto vem do disco (nome de arquivo pode ter quebra de linha): cada linha vira comentário,
+/// senão `x\nrm -rf ~` viraria linha ativa no script.
+fn comentar(l: &mut Vec<String>, texto: &str) {
+    for p in texto.split(['\n', '\r', '\u{85}', '\u{2028}', '\u{2029}']) {
+        if p.is_empty() {
+            continue;
+        }
+        l.push(if p.starts_with('#') {
+            p.to_string()
+        } else {
+            format!("# {p}")
+        });
+    }
+}
+
 fn montar(itens: &[Item], f: &FormatoScript) -> Vec<u8> {
     let mut l: Vec<String> = f.cabecalho.clone();
     let mut mapa: BTreeMap<Secao, Vec<&Item>> = BTreeMap::new();
@@ -61,25 +76,24 @@ fn montar(itens: &[Item], f: &FormatoScript) -> Vec<u8> {
         l.push(format!("# ===== {} =====", secao.titulo()));
         for i in lista {
             l.push(String::new());
-            l.push(format!(
-                "# [{}] {}  {}",
-                i.risco.rotulo(),
-                humano_opt(i.tamanho),
-                i.nome
-            ));
+            comentar(
+                &mut l,
+                &format!(
+                    "# [{}] {}  {}",
+                    i.risco.rotulo(),
+                    humano_opt(i.tamanho),
+                    i.nome
+                ),
+            );
             if !i.detalhe.is_empty() {
-                l.push(format!("#   {}", i.detalhe));
+                comentar(&mut l, &format!("#   {}", i.detalhe));
             }
             if !i.nota.is_empty() {
-                l.push(format!("#   Obs: {}", i.nota));
+                comentar(&mut l, &format!("#   Obs: {}", i.nota));
             }
             for c in &i.comandos {
                 // comandos que já começam com '#' são só dicas
-                if c.starts_with('#') {
-                    l.push(c.clone());
-                } else {
-                    l.push(format!("# {c}"));
-                }
+                comentar(&mut l, &format!("# {c}"));
             }
         }
     }
@@ -129,5 +143,31 @@ mod testes {
             .filter(|l| !l.is_empty() && !l.starts_with('#'))
             .collect();
         assert_eq!(ativas, vec!["echo 'Pronto.'"]);
+    }
+
+    #[test]
+    fn quebras_de_linha_nunca_viram_linha_ativa() {
+        let mut it = item("rm -rf /x\nrm -rf ~\r# ok\rid");
+        it.nome = "x\nrm -rf ~".into();
+        it.detalhe = "d\rrm -rf ~".into();
+        it.nota = "n\r\nrm -rf ~".into();
+        let win = FormatoScript {
+            arquivo: "x.ps1",
+            cabecalho: vec!["# cab".into()],
+            rodape: "Write-Host 'ok'",
+            bom_crlf: true,
+        };
+        for (f, rodape) in [
+            (FormatoScript::bash(), "echo 'Pronto.'"),
+            (win, "Write-Host 'ok'"),
+        ] {
+            let s = String::from_utf8(montar(std::slice::from_ref(&it), &f)).unwrap();
+            let s = s.trim_start_matches('\u{feff}');
+            let ativas: Vec<_> = s
+                .split(['\n', '\r'])
+                .filter(|l| !l.is_empty() && !l.starts_with('#'))
+                .collect();
+            assert_eq!(ativas, vec![rodape]);
+        }
     }
 }
