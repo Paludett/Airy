@@ -123,7 +123,10 @@ impl Sessao {
         ids: &[String],
         confirmou_definitivo: bool,
         amb: &crate::limpar::Ambiente,
+        config: Option<&std::path::Path>,
     ) -> Result<crate::limpar::Resumo, String> {
+        // Modo seguro (#34): relê a config do disco antes de tocar a sessão.
+        crate::config::exigir_modo_normal_em(config)?;
         if !self.plano_cobre(ids) {
             return Err("recusado: faça o dry-run (planejar_limpeza) destes itens antes".into());
         }
@@ -253,12 +256,15 @@ mod testes {
             rem: &RemocaoReal,
             elevar: &Recusa,
         };
-        assert!(s.executar_limpeza(&id, true, &amb).is_err(), "sem dry-run");
+        assert!(
+            s.executar_limpeza(&id, true, &amb, None).is_err(),
+            "sem dry-run"
+        );
         s.planejar(&id).unwrap();
-        let r = s.executar_limpeza(&id, true, &amb).unwrap();
+        let r = s.executar_limpeza(&id, true, &amb, None).unwrap();
         assert!(!r.itens[0].ok && arq.exists());
         assert!(
-            s.executar_limpeza(&id, true, &amb).is_err(),
+            s.executar_limpeza(&id, true, &amb, None).is_err(),
             "plano consumido"
         );
     }
@@ -297,10 +303,60 @@ mod testes {
             rem: &Rem,
             elevar: &Recusa,
         };
-        let res = s.executar_limpeza(&ids, false, &amb).unwrap();
+        let res = s.executar_limpeza(&ids, false, &amb, None).unwrap();
         assert!(res.itens[0].ok && !res.itens[1].ok && !bom.exists() && ruim.exists());
         assert!(s.planejar(&ids[..1]).is_err(), "item ok saiu da sessão");
         assert!(s.planejar(&ids[1..]).is_ok(), "item com erro continua");
+    }
+
+    #[test]
+    fn modo_seguro_recusa_executar_mesmo_com_dry_run_e_nada_some() {
+        use crate::limpar::{Ambiente, Recusa, Remocao};
+        use std::cell::Cell;
+        use std::path::Path;
+        struct Rem(Cell<u32>);
+        impl Remocao for Rem {
+            fn lixeira(&self, _: &Path) -> Result<(), String> {
+                self.0.set(self.0.get() + 1);
+                Ok(())
+            }
+            fn definitivo(&self, p: &Path) -> Result<(), String> {
+                self.lixeira(p)
+            }
+        }
+        let d = tempfile::tempdir().unwrap();
+        let r = d.path().canonicalize().unwrap();
+        let arq = r.join("a.bin");
+        fs::write(&arq, b"x").unwrap();
+        let cfg = r.join("config.json");
+        let a = item(Secao::Caches, "a", Risco::Seguro, vec![arq.clone()]);
+        let id = vec![chave(&a)];
+        let mut s = Sessao::default();
+        s.substituir(&[a]);
+        s.planejar(&id).unwrap(); // dry-run segue valendo
+        let rem = Rem(Cell::new(0));
+        let raizes = [r.clone()];
+        let amb = Ambiente {
+            raizes: &raizes,
+            usuario: None,
+            rem: &rem,
+            elevar: &Recusa,
+        };
+        fs::write(&cfg, r#"{"modo_seguro": true}"#).unwrap();
+        let e = s.executar_limpeza(&id, true, &amb, Some(&cfg)).unwrap_err();
+        assert!(e.contains("modo seguro"), "{e}");
+        assert_eq!(rem.0.get(), 0);
+        assert!(arq.exists());
+        assert!(s.plano_cobre(&id), "sessão intocada");
+        // config inválida: falha fechada
+        fs::write(&cfg, "{lixo").unwrap();
+        assert!(s.executar_limpeza(&id, true, &amb, Some(&cfg)).is_err());
+        assert_eq!(rem.0.get(), 0);
+        // desligado no disco (relido): executa
+        fs::write(&cfg, r#"{"modo_seguro": false}"#).unwrap();
+        let res = s.executar_limpeza(&id, true, &amb, Some(&cfg)).unwrap();
+        assert!(res.itens[0].ok);
+        assert_eq!(rem.0.get(), 1);
     }
 
     #[test]
@@ -345,12 +401,12 @@ mod testes {
             rem: &RemocaoReal,
             elevar: &e,
         };
-        assert!(s.executar_limpeza(&id, false, &amb).is_err());
+        assert!(s.executar_limpeza(&id, false, &amb, None).is_err());
         assert_eq!(e.0.get(), 0, "sem dry-run nunca eleva");
         let p = s.planejar(&id).unwrap();
         assert!(p.itens[0].admin && !p.itens[0].so_comando);
         assert!(!serde_json::to_string(&p).unwrap().contains("VacuumJournal"));
-        let r = s.executar_limpeza(&id, false, &amb).unwrap();
+        let r = s.executar_limpeza(&id, false, &amb, None).unwrap();
         assert!(r.itens[0].ok && r.itens[0].admin && e.0.get() == 1);
     }
 }

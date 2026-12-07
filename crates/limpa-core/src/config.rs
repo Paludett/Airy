@@ -21,7 +21,7 @@ pub struct Config {
     /// Limiar (bytes) de arquivo gigante; `None` = padrão do core.
     #[cfg_attr(feature = "ts", ts(type = "number | null"))]
     pub min_gigante: Option<u64>,
-    /// Só a opção persistida; o comportamento é da #34.
+    /// Só varredura e relatório: executar limpeza é recusado (`exigir_modo_normal`).
     pub modo_seguro: bool,
     /// "auto" (segue o sistema), "claro" ou "escuro".
     pub tema: String,
@@ -43,6 +43,30 @@ impl Default for Config {
 pub fn caminho_config(plat: &dyn Plataforma) -> Option<PathBuf> {
     plat.pasta_usuario()
         .map(|p| p.join(".limpa-pc").join("config.json"))
+}
+
+/// Guarda de qualquer comando que apague ou eleve (#34). Relê o disco a cada chamada.
+/// Falha fechada: config existente mas ilegível/inválida recusa. Ausente = modo normal.
+pub fn exigir_modo_normal(plat: &dyn Plataforma) -> Result<(), String> {
+    exigir_modo_normal_em(caminho_config(plat).as_deref())
+}
+
+pub fn exigir_modo_normal_em(arquivo: Option<&Path>) -> Result<(), String> {
+    let Some(c) = arquivo else { return Ok(()) };
+    let txt = match std::fs::read_to_string(c) {
+        Ok(t) => t,
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(()),
+        Err(e) => {
+            return Err(format!(
+                "recusado: não foi possível ler a configuração ({e})"
+            ))
+        }
+    };
+    match serde_json::from_str::<Config>(&txt) {
+        Ok(cfg) if !cfg.modo_seguro => Ok(()),
+        Ok(_) => Err("recusado: modo seguro ativo (só varredura e relatório). Desative em Configurações para limpar".into()),
+        Err(_) => Err("recusado: configuração inválida; não dá para confirmar que o modo seguro está desligado".into()),
+    }
 }
 
 impl Config {
