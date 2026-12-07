@@ -734,6 +734,30 @@ fn varrer_sistema() -> Vec<Item> {
 }
 
 impl Plataforma for Windows {
+    fn formato_script(&self) -> crate::script::FormatoScript {
+        let c = |s: &str| s.to_string();
+        crate::script::FormatoScript {
+            arquivo: "comandos-limpeza.ps1",
+            cabecalho: vec![
+                c("# ====================================================================="),
+                c("#  Script de limpeza gerado pelo limpa-pc"),
+                c("#"),
+                c("#  NADA aqui roda sozinho: todos os comandos estão comentados."),
+                c("#  Tire o '#' do começo SÓ das linhas que você quer executar."),
+                c("#"),
+                c("#  Como rodar (PowerShell como administrador):"),
+                c("#    powershell -ExecutionPolicy Bypass -File .\\comandos-limpeza.ps1"),
+                c("# ====================================================================="),
+                c("#Requires -RunAsAdministrator"),
+                String::new(),
+                c("# Recomendado antes de qualquer coisa: ponto de restauração"),
+                c("# Checkpoint-Computer -Description 'Antes do limpa-pc' -RestorePointType MODIFY_SETTINGS"),
+            ],
+            rodape: "Write-Host 'Pronto. Reinicie o PC se removeu programas ou mexeu no Windows Update.'",
+            bom_crlf: true,
+        }
+    }
+
     fn nome(&self) -> &'static str {
         "windows"
     }

@@ -27,7 +27,7 @@ USO:
   limpa-pc [opções]
 
 OPÇÕES:
-  --saida <pasta>        Onde salvar relatorio-limpeza.html e comandos-limpeza.ps1 (padrão: pasta atual)
+  --saida <pasta>        Onde salvar relatorio-limpeza.html e comandos-limpeza.ps1/.sh (padrão: pasta atual)
   --sem-projetos         Não varre a pasta do usuário atrás de node_modules/target/arquivos gigantes (mais rápido)
   --min-programa <MB>    Tamanho mínimo pra listar um programa como \"grande\" (padrão: 500)
   --min-gigante <MB>     Tamanho mínimo pra listar um arquivo como gigante (padrão: 1024)
@@ -120,17 +120,25 @@ fn main() -> std::io::Result<()> {
 
     std::fs::create_dir_all(&args.saida)?;
     let html = args.saida.join("relatorio-limpeza.html");
-    let ps1 = args.saida.join("comandos-limpeza.ps1");
+    let formato = plat.formato_script();
+    let ps1 = args.saida.join(formato.arquivo);
     let maquina = plat.nome_maquina();
-    relatorio::html(&itens, &html, admin, &maquina, &plat.data_hora())?;
-    relatorio::ps1(&itens, &ps1)?;
+    relatorio::html(
+        &itens,
+        &html,
+        admin,
+        &maquina,
+        &plat.data_hora(),
+        formato.arquivo,
+    )?;
+    limpa_core::script::gerar(&itens, &*plat, &ps1)?;
 
     println!();
     println!("{} {}", "Relatório:".bold(), html.display());
     println!("{} {}", "Comandos: ".bold(), ps1.display());
     println!(
         "{}",
-        "Abra o .ps1, tire o # só do que quiser rodar e execute como admin.".dimmed()
+        "Abra o script, tire o # só do que quiser rodar e execute.".dimmed()
     );
     Ok(())
 }

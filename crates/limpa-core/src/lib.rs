@@ -14,4 +14,5 @@ pub mod programas;
 pub mod projetos;
 pub mod protegidos;
 pub mod scan;
+pub mod script;
 pub mod util;
