@@ -47,12 +47,12 @@ pub trait Plataforma: Sync {
     /// `Err` com mensagem clara em recusa/cancelamento, falha do comando ou timeout.
     /// Só `admin::ElevacaoReal` chama isto, com programa/args vindos de `AcaoAdmin`.
     fn elevar(&self, programa: &str, args: &[&str], limite: Duration) -> Result<(), String>;
-    /// Formato do script de comandos comentados (padrão: bash; o Windows usa PowerShell).
     /// Texto de orientação quando falta uma permissão do sistema para varrer tudo (macOS:
     /// Full Disk Access). `None` = nada a avisar.
     fn orientacao_permissao(&self) -> Option<String> {
         None
     }
+    /// Formato do script de comandos comentados (padrão: bash; o Windows usa PowerShell).
     fn formato_script(&self) -> FormatoScript {
         FormatoScript::bash()
     }
