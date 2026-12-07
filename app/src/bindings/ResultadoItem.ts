@@ -6,4 +6,8 @@ export type ResultadoItem = { id: string, nome: string, ok: boolean, erro: strin
  * Bytes que saíram do lugar de origem (medido antes e conferido depois).
  * Na Lixeira o espaço só volta ao disco quando ela for esvaziada.
  */
-recuperado: number, destino: Destino, };
+recuperado: number, destino: Destino, 
+/**
+ * Rodou (ou tentou) como ação de administrador.
+ */
+admin: boolean, };

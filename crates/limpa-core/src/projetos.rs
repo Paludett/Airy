@@ -105,6 +105,7 @@ pub fn varrer_com(
                         comandos: vec![plat.cmd_remover(caminho)],
                         caminhos: vec![caminho.to_path_buf()],
                         so_conteudo: false,
+                        acao_admin: None,
                     };
                     ao_achar_projeto(&item);
                     projetos.push(item);
@@ -138,6 +139,7 @@ pub fn varrer_com(
                     comandos: vec![plat.cmd_remover(caminho)],
                     caminhos: vec![caminho.to_path_buf()],
                     so_conteudo: false,
+                    acao_admin: None,
                 });
             }
         }

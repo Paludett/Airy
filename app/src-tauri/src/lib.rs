@@ -1,3 +1,4 @@
+use limpa_core::admin::ElevacaoReal;
 use limpa_core::config::Config;
 use limpa_core::limpar::{Ambiente, RemocaoReal, Resumo};
 use limpa_core::model::Secao;
@@ -80,6 +81,7 @@ async fn executar_limpeza(
         raizes: &raizes,
         usuario: usuario.as_deref(),
         rem: &RemocaoReal,
+        elevar: &ElevacaoReal(&*plat),
     };
     sessao
         .lock()

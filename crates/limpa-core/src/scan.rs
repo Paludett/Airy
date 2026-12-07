@@ -242,6 +242,7 @@ mod testes {
                 comandos: vec![],
                 caminhos: vec![],
                 so_conteudo: false,
+                acao_admin: None,
             }]
         }
         fn limpezas_sistema(&self) -> Vec<Item> {
@@ -258,6 +259,9 @@ mod testes {
         }
         fn docker_df(&self) -> Option<String> {
             None
+        }
+        fn elevar(&self, _: &str, _: &[&str], _: std::time::Duration) -> Result<(), String> {
+            Err("fake".into())
         }
         fn cmd_remover_app_loja(&self, _: &str) -> String {
             String::new()
@@ -360,6 +364,7 @@ mod testes {
             comandos: vec![],
             caminhos: vec![],
             so_conteudo: false,
+            acao_admin: None,
         }
     }
 

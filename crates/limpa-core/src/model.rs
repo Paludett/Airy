@@ -100,4 +100,9 @@ pub struct Item {
     /// `false`: o próprio caminho é removido (projetos, downloads, gigantes).
     #[serde(default)]
     pub so_conteudo: bool,
+    /// Ação de administrador que o app sabe executar (elevando só nela). Preenchida pela
+    /// plataforma. `None`: item só de comando (desinstalar programa, Docker...).
+    #[cfg_attr(feature = "ts", ts(skip))]
+    #[serde(default)]
+    pub acao_admin: Option<crate::admin::AcaoAdmin>,
 }

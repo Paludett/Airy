@@ -3,6 +3,7 @@
 //! Execução da limpeza (script .sh, pkexec, allowlist) fica para a #39.
 
 use super::Plataforma;
+use crate::admin::{AcaoAdmin, Gerenciador};
 use crate::espaco::add;
 use crate::model::{Item, Risco, Secao};
 use crate::programas::{AppLoja, ProgramaInstalado};
@@ -10,6 +11,7 @@ use crate::util::tamanho;
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
+use std::time::Duration;
 
 /// `home`, `var_cache` e `externo` existem para os testes usarem um perfil falso
 /// (sem tocar o disco real nem chamar journalctl/flatpak).
@@ -328,15 +330,32 @@ impl Linux {
                     comandos: vec!["sudo journalctl --vacuum-size=200M".into()],
                     caminhos: Vec::new(),
                     so_conteudo: false,
+                    acao_admin: Some(AcaoAdmin::VacuumJournal),
                 });
             }
         }
-        for (nome, sub, cmd) in [
-            ("Cache de pacotes do DNF", "dnf", "sudo dnf clean all"),
-            ("Cache de pacotes do APT", "apt", "sudo apt clean"),
-            ("Cache de pacotes do Pacman", "pacman", "sudo pacman -Sc"),
+        for (nome, sub, cmd, ger) in [
+            (
+                "Cache de pacotes do DNF",
+                "dnf",
+                "sudo dnf clean all",
+                Gerenciador::Dnf,
+            ),
+            (
+                "Cache de pacotes do APT",
+                "apt",
+                "sudo apt clean",
+                Gerenciador::Apt,
+            ),
+            (
+                "Cache de pacotes do Pacman",
+                "pacman",
+                "sudo pacman -Sc",
+                Gerenciador::Pacman,
+            ),
         ] {
             let p = self.var_cache.join(sub);
+            let n = it.len();
             add(
                 self,
                 &mut it,
@@ -347,10 +366,16 @@ impl Linux {
                 "Só pacotes baixados; os instalados e os kernels não são tocados. Precisa de sudo.",
                 Some(vec![cmd.into()]),
             );
+            if let Some(i) = it.get_mut(n) {
+                i.acao_admin = Some(AcaoAdmin::LimparCachePacotes(ger));
+            }
         }
         it
     }
 }
+
+/// Onde os programas elevados são procurados (nunca o PATH do usuário).
+const DIRS_SISTEMA: [&str; 4] = ["/usr/bin", "/usr/sbin", "/bin", "/sbin"];
 
 impl Plataforma for Linux {
     fn nome(&self) -> &'static str {
@@ -440,6 +465,26 @@ impl Plataforma for Linux {
         String::new()
     }
 
+    fn elevar(&self, programa: &str, args: &[&str], limite: Duration) -> Result<(), String> {
+        // perfil falso (testes) nunca eleva
+        if !self.externo {
+            return Err("elevação desligada no perfil falso".into());
+        }
+        let dirs = DIRS_SISTEMA.map(Path::new);
+        let abs = super::resolver_em(&dirs, programa)?;
+        let abs = abs.to_string_lossy();
+        // o lançador também vem de dir do sistema (um pkexec falso no PATH roubaria a senha)
+        let pkexec = super::resolver_em(&dirs, "pkexec")?;
+        let pkexec = pkexec.to_string_lossy();
+        match super::codigo_com_timeout(&pkexec, &[&[&*abs], args].concat(), limite)? {
+            Some(0) => Ok(()),
+            Some(126) => Err("autenticação cancelada ou recusada".into()),
+            Some(127) => Err("sem autorização (pkexec recusou ou não está instalado)".into()),
+            Some(c) => Err(format!("{programa} falhou (código {c})")),
+            None => Err(format!("{programa} foi interrompido")),
+        }
+    }
+
     fn docker_df(&self) -> Option<String> {
         // perfil falso (testes) nunca chama programa externo
         self.externo.then(super::docker_df_real).flatten()
@@ -525,6 +570,14 @@ mod testes {
         let it = falso(d.path()).limpezas_sistema();
         assert_eq!(it.len(), 1);
         assert_eq!(it[0].comandos, vec!["sudo dnf clean all"]);
+        assert_eq!(
+            it[0].acao_admin,
+            Some(AcaoAdmin::LimparCachePacotes(Gerenciador::Dnf))
+        );
+        // perfil falso nunca eleva
+        assert!(falso(d.path())
+            .elevar("dnf", &["clean", "all"], Duration::from_secs(1))
+            .is_err());
     }
 
     #[test]
@@ -546,6 +599,20 @@ mod testes {
         assert_eq!(v.len(), 1);
         assert_eq!(v[0].nome, "Meu App");
         assert_eq!(v[0].tamanho, None);
+    }
+
+    #[test]
+    fn resolucao_so_nos_diretorios_dados() {
+        let d = tempfile::tempdir().unwrap();
+        let (a, b) = (d.path().join("a"), d.path().join("b"));
+        fs::create_dir(&a).unwrap();
+        fs::create_dir(&b).unwrap();
+        fs::write(b.join("dnf"), "").unwrap();
+        fs::write(a.join("dnf"), "").unwrap();
+        let r = super::super::resolver_em(&[&a, &b], "dnf").unwrap();
+        assert_eq!(r, a.join("dnf"), "primeiro da ordem vence");
+        assert!(super::super::resolver_em(&[&a, &b], "nada").is_err());
+        assert!(super::super::resolver_em(&[&a], "../b/dnf").is_err());
     }
 
     #[test]
