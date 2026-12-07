@@ -9,6 +9,7 @@ use std::process::{Command, Stdio};
 use std::time::{Duration, Instant};
 
 pub mod linux;
+pub mod macos;
 pub mod windows;
 
 /// `Sync` porque as etapas da varredura rodam em paralelo (rayon).
@@ -47,6 +48,11 @@ pub trait Plataforma: Sync {
     /// Só `admin::ElevacaoReal` chama isto, com programa/args vindos de `AcaoAdmin`.
     fn elevar(&self, programa: &str, args: &[&str], limite: Duration) -> Result<(), String>;
     /// Formato do script de comandos comentados (padrão: bash; o Windows usa PowerShell).
+    /// Texto de orientação quando falta uma permissão do sistema para varrer tudo (macOS:
+    /// Full Disk Access). `None` = nada a avisar.
+    fn orientacao_permissao(&self) -> Option<String> {
+        None
+    }
     fn formato_script(&self) -> FormatoScript {
         FormatoScript::bash()
     }
@@ -192,6 +198,8 @@ pub fn atual() -> Box<dyn Plataforma> {
         Box::new(windows::Windows)
     } else if cfg!(target_os = "linux") {
         Box::new(linux::Linux::new())
+    } else if cfg!(target_os = "macos") {
+        Box::new(macos::MacOs::new())
     } else {
         Box::new(SemSuporte)
     }

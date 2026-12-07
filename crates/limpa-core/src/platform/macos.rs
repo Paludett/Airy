@@ -1,0 +1,460 @@
+//! Plataforma macOS: mede caches e Xcode na pasta do usuário e sugere comandos em texto.
+//! Compila em qualquer SO (só `cfg` em `platform::atual`). O app nunca roda `brew`/`xcrun`:
+//! são itens só-comando. Nada de apps da Apple, `/System`, `/Library` nem dados de apps
+//! (Containers, Application Support): nunca medidos nem na allowlist.
+
+use super::linux::{saida, sh_path};
+use super::Plataforma;
+use crate::espaco::{add, so_comando};
+use crate::model::{Item, Risco, Secao};
+use crate::programas::{AppLoja, ProgramaInstalado};
+use std::fs;
+use std::path::{Path, PathBuf};
+use std::time::Duration;
+
+/// `home` e `externo` existem para os testes usarem perfil falso (sem tocar o disco real
+/// nem chamar xcrun/brew/tccutil).
+pub struct MacOs {
+    home: Option<PathBuf>,
+    externo: bool,
+}
+
+impl MacOs {
+    pub fn new() -> Self {
+        MacOs {
+            home: std::env::var_os("HOME")
+                .map(PathBuf::from)
+                .filter(|p| !p.as_os_str().is_empty()),
+            externo: true,
+        }
+    }
+
+    fn home(&self, rel: &str) -> Option<PathBuf> {
+        self.home.as_ref().map(|h| h.join(rel))
+    }
+}
+
+impl Default for MacOs {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+const PROTEGIDAS: &[&str] = &["library", "applications", "go", "miniconda3", "anaconda3"];
+
+/// Única allowlist da limpeza (relativa ao home): os itens só usam estes caminhos.
+const RAIZES: &[&str] = &[
+    "Library/Caches",
+    "Library/Logs",
+    "Library/Developer/Xcode/DerivedData",
+    "Library/Developer/Xcode/Archives",
+    "Library/Developer/Xcode/iOS DeviceSupport",
+    ".npm/_cacache",
+    ".cargo/registry",
+    ".cargo/git/checkouts",
+    ".gradle/caches",
+    ".m2/repository",
+    "go/pkg/mod",
+];
+
+/// Caches com item próprio (Homebrew) ou que não se sugere apagar à mão.
+const CACHE_PROPRIO: &[&str] = &["homebrew"];
+
+/// Sem Full Disk Access, ler pastas protegidas (TCC.db, Mail) falha com permissão negada.
+fn sem_acesso_total(home: &Path) -> bool {
+    let negado =
+        |r: std::io::Result<()>| r.is_err_and(|e| e.kind() == std::io::ErrorKind::PermissionDenied);
+    negado(fs::File::open(home.join("Library/Application Support/com.apple.TCC/TCC.db")).map(drop))
+        || negado(fs::read_dir(home.join("Library/Mail")).map(drop))
+}
+
+impl MacOs {
+    fn varrer_caches(&self) -> Vec<Item> {
+        let mut it = Vec::new();
+        let c = Secao::Caches;
+        let d = "Recriado quando o programa precisar.";
+
+        // Uma entrada por app em ~/Library/Caches; os da Apple (com.apple.*) ficam de fora.
+        if let Some(cache) = self.home("Library/Caches") {
+            let mut subs: Vec<_> = fs::read_dir(&cache)
+                .into_iter()
+                .flatten()
+                .flatten()
+                .filter(|e| e.path().is_dir())
+                .filter(|e| {
+                    let n = e.file_name().to_string_lossy().to_lowercase();
+                    !n.starts_with("com.apple.") && !CACHE_PROPRIO.contains(&n.as_str())
+                })
+                .collect();
+            subs.sort_by_key(|e| e.file_name());
+            for e in subs {
+                let nome = e.file_name().to_string_lossy().into_owned();
+                add(
+                    self,
+                    &mut it,
+                    c,
+                    &format!("Cache de {nome}"),
+                    vec![Some(e.path())],
+                    Risco::Seguro,
+                    d,
+                    None,
+                );
+            }
+        }
+        add(
+            self,
+            &mut it,
+            c,
+            "Logs de apps",
+            vec![self.home("Library/Logs")],
+            Risco::Seguro,
+            "Só histórico de logs; os apps criam de novo.",
+            None,
+        );
+        add(
+            self,
+            &mut it,
+            c,
+            "Lixeira",
+            vec![self.home(".Trash")],
+            Risco::Revisar,
+            "Confira se não tem nada que você queira recuperar.",
+            Some(vec![
+                r#"osascript -e 'tell application "Finder" to empty the trash'"#.into(),
+            ]),
+        );
+        so_comando(&mut it, "Lixeira");
+        add(
+            self,
+            &mut it,
+            c,
+            "Cache do Homebrew",
+            vec![self.home("Library/Caches/Homebrew")],
+            Risco::Seguro,
+            "Só downloads antigos; os pacotes instalados ficam.",
+            Some(vec!["brew cleanup".into()]),
+        );
+        so_comando(&mut it, "Cache do Homebrew");
+
+        // Xcode.
+        for (nome, rel, risco, nota) in [
+            (
+                "Xcode: DerivedData",
+                "Library/Developer/Xcode/DerivedData",
+                Risco::Seguro,
+                "Artefatos de build; o Xcode recria no próximo build.",
+            ),
+            (
+                "Xcode: Archives",
+                "Library/Developer/Xcode/Archives",
+                Risco::Revisar,
+                "Builds arquivados para publicação: confira antes, não dá para recriar o mesmo.",
+            ),
+            (
+                "Xcode: iOS DeviceSupport",
+                "Library/Developer/Xcode/iOS DeviceSupport",
+                Risco::Seguro,
+                "Símbolos de aparelhos; baixados de novo ao conectar o iPhone.",
+            ),
+        ] {
+            add(
+                self,
+                &mut it,
+                c,
+                nome,
+                vec![self.home(rel)],
+                risco,
+                nota,
+                None,
+            );
+        }
+
+        // Só comando: o app nunca executa `xcrun`.
+        if self
+            .home("Library/Developer/CoreSimulator")
+            .is_some_and(|p| p.is_dir())
+        {
+            it.push(Item {
+                secao: c,
+                nome: "Simuladores indisponíveis do Xcode".into(),
+                detalhe: "xcrun simctl delete unavailable".into(),
+                tamanho: None,
+                risco: Risco::Revisar,
+                nota: "Remove só simuladores de runtimes que não existem mais.".into(),
+                comandos: vec!["xcrun simctl delete unavailable".into()],
+                caminhos: Vec::new(),
+                so_conteudo: false,
+                acao_admin: None,
+            });
+        }
+
+        // Caches de dev.
+        for (nome, rels, risco, nota, cmd) in [
+            (
+                "Cache do npm",
+                vec![".npm/_cacache"],
+                Risco::Seguro,
+                d,
+                Some("npm cache clean --force"),
+            ),
+            (
+                "Cache do Cargo (registry)",
+                vec![
+                    ".cargo/registry/cache",
+                    ".cargo/registry/src",
+                    ".cargo/git/checkouts",
+                ],
+                Risco::Seguro,
+                d,
+                None,
+            ),
+            (
+                "Cache do Gradle",
+                vec![".gradle/caches"],
+                Risco::Revisar,
+                "Próximo build Java/Android vai demorar mais.",
+                None,
+            ),
+            (
+                "Repositório local do Maven",
+                vec![".m2/repository"],
+                Risco::Revisar,
+                "Próximo build Maven baixa tudo de novo.",
+                None,
+            ),
+            (
+                "Módulos do Go",
+                vec!["go/pkg/mod"],
+                Risco::Revisar,
+                "Próximo build Go baixa tudo de novo.",
+                Some("go clean -modcache"),
+            ),
+        ] {
+            add(
+                self,
+                &mut it,
+                c,
+                nome,
+                rels.into_iter().map(|r| self.home(r)).collect(),
+                risco,
+                nota,
+                cmd.map(|c| vec![c.to_string()]),
+            );
+        }
+        it
+    }
+}
+
+impl Plataforma for MacOs {
+    fn nome(&self) -> &'static str {
+        "macos"
+    }
+
+    fn is_admin(&self) -> bool {
+        saida("id", &["-u"]).is_some_and(|o| o.trim() == "0")
+    }
+
+    fn nome_maquina(&self) -> String {
+        saida("scutil", &["--get", "ComputerName"])
+            .map(|s| s.trim().to_string())
+            .filter(|s| !s.is_empty())
+            .unwrap_or_else(|| "este Mac".into())
+    }
+
+    fn data_hora(&self) -> String {
+        saida("date", &["+%d/%m/%Y %H:%M"])
+            .map(|s| s.trim().to_string())
+            .filter(|s| !s.is_empty())
+            .unwrap_or_else(|| "data desconhecida".into())
+    }
+
+    fn pasta_usuario(&self) -> Option<PathBuf> {
+        self.home.clone()
+    }
+
+    fn pastas_protegidas(&self) -> &'static [&'static str] {
+        PROTEGIDAS
+    }
+
+    fn raizes_limpeza(&self) -> Vec<PathBuf> {
+        RAIZES.iter().filter_map(|r| self.home(r)).collect()
+    }
+
+    // Apps (/Applications) ainda não são listados: separar os da Apple pede ler o Info.plist.
+    fn programas_instalados(&self) -> Vec<ProgramaInstalado> {
+        Vec::new()
+    }
+
+    fn apps_loja(&self) -> Vec<AppLoja> {
+        Vec::new()
+    }
+
+    fn caches_conhecidos(&self) -> Vec<Item> {
+        self.varrer_caches()
+    }
+
+    fn limpezas_sistema(&self) -> Vec<Item> {
+        Vec::new()
+    }
+
+    fn cmd_remover(&self, p: &Path) -> String {
+        format!("rm -rf -- {}", sh_path(p))
+    }
+
+    fn cmd_limpar_conteudo(&self, p: &Path) -> String {
+        format!("find {} -mindepth 1 -delete", sh_path(p))
+    }
+
+    fn cmd_desinstalar(&self, _: &ProgramaInstalado) -> Vec<String> {
+        Vec::new()
+    }
+
+    fn cmd_remover_app_loja(&self, _: &str) -> String {
+        String::new()
+    }
+
+    fn docker_df(&self) -> Option<String> {
+        self.externo.then(super::docker_df_real).flatten()
+    }
+
+    fn elevar(&self, _: &str, _: &[&str], _: Duration) -> Result<(), String> {
+        Err("elevação sem suporte neste sistema".into())
+    }
+
+    fn orientacao_permissao(&self) -> Option<String> {
+        let h = self.home.as_ref().filter(|_| self.externo)?;
+        sem_acesso_total(h).then(|| {
+            "Sem Acesso Total ao Disco, parte dos caches e logs não é medida. Para liberar: \
+             Ajustes do Sistema → Privacidade e Segurança → Acesso Total ao Disco → ative o limpa-pc \
+             e reabra o app."
+                .into()
+        })
+    }
+}
+
+#[cfg(test)]
+mod testes {
+    use super::*;
+
+    fn falso(d: &Path) -> MacOs {
+        MacOs {
+            home: Some(d.join("home")),
+            externo: false,
+        }
+    }
+
+    fn encher(p: PathBuf) {
+        fs::create_dir_all(&p).unwrap();
+        fs::write(p.join("x.bin"), vec![0u8; 2 * 1024 * 1024]).unwrap();
+    }
+
+    #[test]
+    fn caches_xcode_e_brew_no_perfil_falso() {
+        let d = tempfile::tempdir().unwrap();
+        let h = d.path().join("home");
+        for r in [
+            "Library/Caches/com.spotify.client",
+            "Library/Caches/Homebrew",
+            "Library/Logs/app",
+            ".Trash",
+            "Library/Developer/Xcode/DerivedData/p",
+            "Library/Developer/Xcode/Archives/a",
+            "Library/Developer/Xcode/iOS DeviceSupport/i",
+            ".npm/_cacache",
+        ] {
+            encher(h.join(r));
+        }
+        fs::create_dir_all(h.join("Library/Developer/CoreSimulator")).unwrap();
+        let it = falso(d.path()).caches_conhecidos();
+        let n: Vec<&str> = it.iter().map(|i| i.nome.as_str()).collect();
+        for esperado in [
+            "Cache de com.spotify.client",
+            "Logs de apps",
+            "Lixeira",
+            "Cache do Homebrew",
+            "Xcode: DerivedData",
+            "Xcode: Archives",
+            "Xcode: iOS DeviceSupport",
+            "Simuladores indisponíveis do Xcode",
+            "Cache do npm",
+        ] {
+            assert!(n.contains(&esperado), "faltou {esperado}: {n:?}");
+        }
+        for (nome, cmd) in [
+            ("Cache do Homebrew", "brew cleanup"),
+            (
+                "Simuladores indisponíveis do Xcode",
+                "xcrun simctl delete unavailable",
+            ),
+        ] {
+            let i = it.iter().find(|i| i.nome == nome).unwrap();
+            assert_eq!(i.comandos, [cmd]);
+            assert!(i.caminhos.is_empty() && i.acao_admin.is_none(), "{nome}");
+        }
+        assert!(it.iter().all(|i| i.acao_admin.is_none()));
+        // Homebrew não duplica na lista genérica
+        assert!(!n.contains(&"Cache de Homebrew"));
+    }
+
+    #[test]
+    fn apple_sistema_e_dados_de_apps_nunca_aparecem() {
+        let d = tempfile::tempdir().unwrap();
+        let h = d.path().join("home");
+        for r in [
+            "Library/Caches/com.apple.Safari",
+            "Library/Containers/com.x.app",
+            "Library/Application Support/Algo",
+            "Library/Mail",
+            "Library/Group Containers/g",
+            "Applications/Safari.app",
+        ] {
+            encher(h.join(r));
+        }
+        let m = falso(d.path());
+        let mut todos = m.caches_conhecidos();
+        todos.extend(m.limpezas_sistema());
+        todos.extend(m.programas_instalados().iter().map(|p| Item {
+            secao: Secao::Bloatware,
+            nome: p.nome.clone(),
+            detalhe: String::new(),
+            tamanho: None,
+            risco: Risco::Seguro,
+            nota: String::new(),
+            comandos: vec![],
+            caminhos: vec![],
+            so_conteudo: false,
+            acao_admin: None,
+        }));
+        assert!(
+            todos.is_empty(),
+            "{:?}",
+            todos.iter().map(|i| &i.nome).collect::<Vec<_>>()
+        );
+        // allowlist: só pastas do usuário que os itens usam, nunca Containers/App Support/sistema
+        let r = m.raizes_limpeza();
+        assert!(r.iter().all(|p| p.starts_with(&h)));
+        for proibido in ["Containers", "Application Support", "Mail", "Applications"] {
+            assert!(
+                !r.iter()
+                    .any(|p| p.components().any(|c| c.as_os_str() == proibido)),
+                "{proibido}"
+            );
+        }
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn full_disk_access_detecta_permissao_negada() {
+        use std::os::unix::fs::PermissionsExt;
+        let d = tempfile::tempdir().unwrap();
+        let mail = d.path().join("Library/Mail");
+        fs::create_dir_all(&mail).unwrap();
+        assert!(!sem_acesso_total(d.path()));
+        fs::set_permissions(&mail, fs::Permissions::from_mode(0o000)).unwrap();
+        let negado = fs::read_dir(&mail).is_err(); // root ignora a permissão
+        assert_eq!(sem_acesso_total(d.path()), negado);
+        fs::set_permissions(&mail, fs::Permissions::from_mode(0o700)).unwrap();
+        // perfil falso nunca consulta o sistema real
+        assert!(falso(d.path()).orientacao_permissao().is_none());
+    }
+}

@@ -53,11 +53,11 @@ const PROTEGIDAS: &[&str] = &["go", "snap", "steam", "miniconda3", "anaconda3"];
 const CACHE_PROPRIO: &[&str] = &["thumbnails", "pip", "yarn", "go-build"];
 
 /// String entre aspas simples no shell (aspas internas viram `'\''`).
-fn sh_str(s: &str) -> String {
+pub(super) fn sh_str(s: &str) -> String {
     format!("'{}'", s.replace('\'', r"'\''"))
 }
 
-fn sh_path(p: &Path) -> String {
+pub(super) fn sh_path(p: &Path) -> String {
     sh_str(&p.display().to_string())
 }
 
@@ -144,7 +144,7 @@ fn listar_desktop(home: &Path) -> Vec<ProgramaInstalado> {
         .collect()
 }
 
-fn saida(cmd: &str, args: &[&str]) -> Option<String> {
+pub(super) fn saida(cmd: &str, args: &[&str]) -> Option<String> {
     let o = Command::new(cmd)
         .args(args)
         .env("LC_ALL", "C")

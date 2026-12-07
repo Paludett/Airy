@@ -18,7 +18,10 @@ export default function App() {
   const [fim, setFim] = useState(false);
   const [tela, setTela] = useState<"varredura" | "historico" | "config">("varredura");
 
+  const [aviso, setAviso] = useState<string | null>(null);
+
   useEffect(() => {
+    invoke<string | null>("aviso_permissao").then(setAviso);
     invoke<Config>("ler_config").then((c) => aplicarTema(c.tema));
   }, []);
 
@@ -55,6 +58,7 @@ export default function App() {
   return (
     <main style={{ fontFamily: "sans-serif", padding: 24 }}>
       <h1>limpa-pc</h1>
+      {aviso && <p role="alert">⚠ {aviso}</p>}
       <nav>
         <button onClick={() => setTela("varredura")} disabled={tela === "varredura"}>
           Varredura

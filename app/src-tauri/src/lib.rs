@@ -96,6 +96,12 @@ fn listar_historico(filtro: Filtro) -> Vec<Registro> {
     historico::listar(arq.as_deref(), &filtro)
 }
 
+/// Orientação quando falta permissão do sistema (macOS: Acesso Total ao Disco); `None` = ok.
+#[tauri::command]
+fn aviso_permissao() -> Option<String> {
+    platform::atual().orientacao_permissao()
+}
+
 pub fn run() {
     tauri::Builder::default()
         .manage(Mutex::new(Sessao::default()))
@@ -107,7 +113,8 @@ pub fn run() {
             escanear,
             planejar_limpeza,
             executar_limpeza,
-            listar_historico
+            listar_historico,
+            aviso_permissao
         ])
         .run(tauri::generate_context!())
         .expect("erro ao iniciar o app");
