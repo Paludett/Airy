@@ -1,5 +1,6 @@
 use limpa_core::admin::ElevacaoReal;
 use limpa_core::config::Config;
+use limpa_core::historico::{self, Filtro, Registro};
 use limpa_core::limpar::{Ambiente, RemocaoReal, Resumo};
 use limpa_core::model::Secao;
 use limpa_core::planejar::{Plano, Sessao};
@@ -83,10 +84,16 @@ async fn executar_limpeza(
         rem: &RemocaoReal,
         elevar: &ElevacaoReal(&*plat),
     };
-    sessao
-        .lock()
-        .map_err(|e| e.to_string())?
-        .executar_limpeza(&ids, confirmou_definitivo, &amb)
+    let mut s = sessao.lock().map_err(|e| e.to_string())?;
+    s.definir_historico(historico::caminho_historico(&*plat));
+    s.executar_limpeza(&ids, confirmou_definitivo, &amb)
+}
+
+/// Lista o histórico (#36). A interface só manda o filtro; o caminho do arquivo é do backend.
+#[tauri::command]
+fn listar_historico(filtro: Filtro) -> Vec<Registro> {
+    let arq = historico::caminho_historico(&*platform::atual());
+    historico::listar(arq.as_deref(), &filtro)
 }
 
 pub fn run() {
@@ -99,7 +106,8 @@ pub fn run() {
             secoes,
             escanear,
             planejar_limpeza,
-            executar_limpeza
+            executar_limpeza,
+            listar_historico
         ])
         .run(tauri::generate_context!())
         .expect("erro ao iniciar o app");

@@ -13,7 +13,7 @@ pub fn chave(i: &Item) -> String {
     format!("{:?}|{}|{}", i.secao, i.nome, i.detalhe)
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, serde::Deserialize)]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
 pub enum Destino {
     Lixeira,
@@ -66,9 +66,15 @@ pub struct Sessao {
     itens: HashMap<String, Item>,
     /// Ids cobertos pelo último dry-run visto. A #32 exige `plano_cobre` antes de executar.
     plano_visto: HashSet<String>,
+    /// Arquivo do histórico (#36), definido pelo backend; `None` = sem pasta do usuário.
+    historico: Option<PathBuf>,
 }
 
 impl Sessao {
+    pub fn definir_historico(&mut self, arquivo: Option<PathBuf>) {
+        self.historico = arquivo;
+    }
+
     /// Nova varredura: troca os itens e invalida qualquer dry-run anterior.
     pub fn substituir(&mut self, itens: &[Item]) {
         self.itens = itens.iter().map(|i| (chave(i), i.clone())).collect();
@@ -123,7 +129,9 @@ impl Sessao {
         }
         let itens = self.montar(ids)?;
         self.plano_visto.clear();
-        let resumo = crate::limpar::executar(&itens, confirmou_definitivo, amb);
+        let mut resumo = crate::limpar::executar(&itens, confirmou_definitivo, amb);
+        resumo.aviso =
+            crate::historico::registrar(self.historico.as_deref(), &itens, &resumo).err();
         // Item limpo some da sessão: não pode mais ser planejado. Com erro, continua.
         for r in resumo.itens.iter().filter(|r| r.ok) {
             self.itens.remove(&r.id);
