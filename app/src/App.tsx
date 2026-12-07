@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Channel, invoke } from "@tauri-apps/api/core";
 import Resultados from "./telas/Resultados";
+import Historico from "./telas/Historico";
 import Configuracoes, { aplicarTema } from "./telas/Configuracoes";
 import type { Config } from "./bindings/Config";
 import type { Evento } from "./bindings/Evento";
@@ -15,7 +16,7 @@ export default function App() {
   const [erro, setErro] = useState<string | null>(null);
   const [carregando, setCarregando] = useState(false);
   const [fim, setFim] = useState(false);
-  const [tela, setTela] = useState<"varredura" | "config">("varredura");
+  const [tela, setTela] = useState<"varredura" | "historico" | "config">("varredura");
 
   useEffect(() => {
     invoke<Config>("ler_config").then((c) => aplicarTema(c.tema));
@@ -58,12 +59,17 @@ export default function App() {
         <button onClick={() => setTela("varredura")} disabled={tela === "varredura"}>
           Varredura
         </button>{" "}
+        <button onClick={() => setTela("historico")} disabled={tela === "historico"}>
+          Histórico
+        </button>{" "}
         <button onClick={() => setTela("config")} disabled={tela === "config"}>
           Configurações
         </button>
       </nav>
       {tela === "config" ? (
         <Configuracoes />
+      ) : tela === "historico" ? (
+        <Historico />
       ) : (
         <>
       <button onClick={varrer} disabled={carregando}>

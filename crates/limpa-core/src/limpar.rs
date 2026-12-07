@@ -81,6 +81,8 @@ pub struct Resumo {
     pub itens: Vec<ResultadoItem>,
     #[cfg_attr(feature = "ts", ts(type = "number"))]
     pub recuperado: u64,
+    /// Problema ao gravar o histórico (#36); a limpeza não é afetada.
+    pub aviso: Option<String>,
 }
 
 /// Canônico do alvo e se ele é um link. Link: canonicaliza só o pai (o link em si não é seguido).
@@ -231,6 +233,7 @@ pub fn executar(itens: &[ItemPlano], confirmou_definitivo: bool, amb: &Ambiente)
     Resumo {
         itens: out,
         recuperado,
+        aviso: None,
     }
 }
 
