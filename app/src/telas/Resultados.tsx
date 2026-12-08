@@ -43,7 +43,11 @@ export default function Resultados({
       try {
         r = await invoke<string[]>("exportar_relatorio", { pasta, sobrescrever: false });
       } catch (e) {
-        if (!String(e).startsWith("ja_existe") || !window.confirm(`${String(e).slice(10)}\n\nSobrescrever?`)) throw e;
+        if (!String(e).startsWith("ja_existe")) throw e;
+        if (!(await invoke<boolean>("confirmar_sobrescrever", { detalhe: String(e).slice(10) }))) {
+          setAviso("Exportação cancelada: nada foi gravado.");
+          return;
+        }
         r = await invoke<string[]>("exportar_relatorio", { pasta, sobrescrever: true });
       }
       setAviso(`Exportado: ${r.join(" e ")}`);

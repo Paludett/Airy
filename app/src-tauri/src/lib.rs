@@ -118,6 +118,26 @@ async fn escolher_pasta(app: tauri::AppHandle) -> Option<String> {
     p.into_path().ok().map(|p| p.display().to_string())
 }
 
+/// Confirmação nativa de sobrescrita (window.confirm não funciona no webview do Tauri).
+/// `true` = o usuário escolheu "Sobrescrever".
+#[tauri::command]
+async fn confirmar_sobrescrever(app: tauri::AppHandle, detalhe: String) -> bool {
+    use tauri_plugin_dialog::{DialogExt, MessageDialogButtons, MessageDialogKind};
+    tauri::async_runtime::spawn_blocking(move || {
+        app.dialog()
+            .message(format!("{detalhe}\n\nSobrescrever?"))
+            .title("Arquivos já existem")
+            .kind(MessageDialogKind::Warning)
+            .buttons(MessageDialogButtons::OkCancelCustom(
+                "Sobrescrever".into(),
+                "Cancelar".into(),
+            ))
+            .blocking_show()
+    })
+    .await
+    .unwrap_or(false)
+}
+
 /// Exporta relatório HTML + script (#35) dos itens da Sessão do backend. Só escreve os dois
 /// nomes fixos numa pasta existente; se já existirem, erro "ja_existe: ..." até a interface
 /// confirmar com `sobrescrever`. Nada é executado. Devolve os caminhos gravados.
@@ -158,6 +178,7 @@ pub fn run() {
             listar_historico,
             aviso_permissao,
             escolher_pasta,
+            confirmar_sobrescrever,
             exportar_relatorio
         ])
         .run(tauri::generate_context!())
