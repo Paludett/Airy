@@ -24,4 +24,8 @@ modo_seguro: boolean,
 /**
  * "auto" (segue o sistema), "claro" ou "escuro".
  */
-tema: string, };
+tema: string, 
+/**
+ * "auto" (idioma do sistema), "pt-BR" ou "en".
+ */
+idioma: string, };

@@ -5,12 +5,13 @@ import type { Config } from "../bindings/Config";
 import type { Item } from "../bindings/Item";
 import type { Risco } from "../bindings/Risco";
 import type { Secao } from "../bindings/Secao";
+import { useT, type Chave } from "../i18n";
 
-const TAG: Record<Risco, { texto: string; cor: string }> = {
-  Seguro: { texto: "seguro", cor: "#1a7f37" },
-  Revisar: { texto: "atenção", cor: "#9a6700" },
-  Cuidado: { texto: "cuidado", cor: "#cf222e" },
-  Info: { texto: "info", cor: "#57606a" },
+const TAG: Record<Risco, { texto: Chave; cor: string }> = {
+  Seguro: { texto: "res.seguro", cor: "#1a7f37" },
+  Revisar: { texto: "res.revisar", cor: "#9a6700" },
+  Cuidado: { texto: "res.cuidado", cor: "#cf222e" },
+  Info: { texto: "res.info", cor: "#57606a" },
 };
 
 const mb = (b: number) =>
@@ -28,6 +29,7 @@ export default function Resultados({
   itens: Item[];
   onRemovidos: (ids: string[]) => void;
 }) {
+  const { t } = useT();
   const [secoes, setSecoes] = useState<[Secao, string][]>([]);
   const [sel, setSel] = useState<Set<string>>(new Set());
   const [risco, setRisco] = useState<Risco | "">("");
@@ -45,14 +47,14 @@ export default function Resultados({
       } catch (e) {
         if (!String(e).startsWith("ja_existe")) throw e;
         if (!(await invoke<boolean>("confirmar_sobrescrever", { detalhe: String(e).slice(10) }))) {
-          setAviso("Exportação cancelada: nada foi gravado.");
+          setAviso(t("res.cancelada"));
           return;
         }
         r = await invoke<string[]>("exportar_relatorio", { pasta, sobrescrever: true });
       }
-      setAviso(`Exportado: ${r.join(" e ")}`);
+      setAviso(t("res.exportado", { r: r.join(" / ") }));
     } catch (e) {
-      setAviso(`Não exportou: ${String(e)}`);
+      setAviso(t("res.naoExportou", { e: String(e) }));
     }
   };
   const termo = busca.trim().toLowerCase();
@@ -90,20 +92,20 @@ export default function Resultados({
       <div style={{ margin: "12px 0" }}>
         <input
           type="search"
-          placeholder="Buscar por nome"
+          placeholder={t("res.buscar")}
           value={busca}
           onChange={(e) => setBusca(e.target.value)}
         />{" "}
         <select value={risco} onChange={(e) => setRisco(e.target.value as Risco | "")}>
-          <option value="">Todos os riscos</option>
+          <option value="">{t("res.todosRiscos")}</option>
           {RISCOS.map((r) => (
             <option key={r} value={r}>
-              {TAG[r].texto}
+              {t(TAG[r].texto)}
             </option>
           ))}
         </select>
       </div>
-      {!visiveis.length && <p>Nenhum item para esse filtro.</p>}
+      {!visiveis.length && <p>{t("res.nenhum")}</p>}
       {secoes.map(([secao, titulo]) => {
         const lista = visiveis
           .filter((i) => i.secao === secao)
@@ -115,11 +117,11 @@ export default function Resultados({
             <h2>
               <input
                 type="checkbox"
-                aria-label={`Selecionar seção ${titulo}`}
+                aria-label={t("res.selSecao", { t: titulo })}
                 checked={lista.every((i) => sel.has(chaveItem(i)))}
                 onChange={(e) => alternar(lista, e.target.checked)}
               />{" "}
-              {titulo} — {lista.length} {lista.length === 1 ? "item" : "itens"}, {mb(total)}
+              {titulo} — {lista.length} {lista.length === 1 ? t("res.item") : t("res.itens")}, {mb(total)}
             </h2>
             {lista.map((i) => {
               const tag = TAG[i.risco];
@@ -128,7 +130,7 @@ export default function Resultados({
                   <span
                     style={{ background: tag.cor, color: "#fff", borderRadius: 4, padding: "0 6px", marginRight: 8, fontSize: 12 }}
                   >
-                    {tag.texto}
+                    {t(tag.texto)}
                   </span>
                   <label>
                     <input
@@ -151,14 +153,14 @@ export default function Resultados({
         );
       })}
       <footer style={{ position: "sticky", bottom: 0, background: "var(--fundo)", borderTop: "1px solid var(--borda)", padding: 8 }}>
-        {marcados.length} {marcados.length === 1 ? "item selecionado" : "itens selecionados"} — {mb(totalSel)}{" "}
-        <button onClick={exportar}>Exportar relatório e script</button>{" "}
+        {marcados.length} {marcados.length === 1 ? t("res.selecionado") : t("res.selecionados")} — {mb(totalSel)}{" "}
+        <button onClick={exportar}>{t("res.exportar")}</button>{" "}
         {aviso && <span role="status">{aviso}</span>}{" "}
         {modoSeguro ? (
-          <strong role="status">Modo seguro: só varredura e relatório</strong>
+          <strong role="status">{t("res.seguroMsg")}</strong>
         ) : (
           <button disabled={!marcados.length} onClick={() => setRevisando(true)}>
-            Revisar limpeza
+            {t("res.revisar.btn")}
           </button>
         )}
       </footer>
