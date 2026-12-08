@@ -28,6 +28,16 @@ e nunca aparecem como sugestão. As listas estão em `crates/limpa-core/src/list
 
 Opções: `--saida <pasta>`, `--sem-projetos`, `--min-programa <MB>`, `--min-gigante <MB>`, `--help`.
 
+## Instaladores (Releases)
+
+Tag `v*` gera um Release **em rascunho** com `.msi`/`.exe` (Windows), `.AppImage`/`.deb` (Linux) e `.dmg` (macOS); publicar é manual. O workflow `Release` também roda por `workflow_dispatch` (sem tag): só builda e sobe os instaladores como artifacts.
+
+Os instaladores **não são assinados** ainda, então o sistema avisa na primeira abertura:
+
+- **Windows (SmartScreen):** "O Windows protegeu seu computador" → **Mais informações** → **Executar assim mesmo**.
+- **macOS (Gatekeeper):** "não pode ser aberto porque o desenvolvedor não pode ser verificado" → clique com o botão direito no app → **Abrir** → **Abrir**. Ou em Ajustes do Sistema → Privacidade e Segurança → **Abrir Mesmo Assim**. Se disser que o app está "danificado": `xattr -cr /Applications/limpa-pc.app`.
+- **Linux:** `chmod +x limpa-pc*.AppImage` e execute, ou `sudo apt install ./limpa-pc*.deb`.
+
 ## Rodar os comandos
 
 Abra `comandos-limpeza.ps1` (Windows) ou `comandos-limpeza.sh` (Linux), tire o `#` só das linhas que quiser e rode:
