@@ -34,6 +34,23 @@ export default function Resultados({
   const [busca, setBusca] = useState("");
   const [revisando, setRevisando] = useState(false);
   const [modoSeguro, setModoSeguro] = useState(false);
+  const [aviso, setAviso] = useState("");
+  const exportar = async () => {
+    const pasta = await invoke<string | null>("escolher_pasta");
+    if (!pasta) return;
+    try {
+      let r: string[];
+      try {
+        r = await invoke<string[]>("exportar_relatorio", { pasta, sobrescrever: false });
+      } catch (e) {
+        if (!String(e).startsWith("ja_existe") || !window.confirm(`${String(e).slice(10)}\n\nSobrescrever?`)) throw e;
+        r = await invoke<string[]>("exportar_relatorio", { pasta, sobrescrever: true });
+      }
+      setAviso(`Exportado: ${r.join(" e ")}`);
+    } catch (e) {
+      setAviso(`Não exportou: ${String(e)}`);
+    }
+  };
   const termo = busca.trim().toLowerCase();
   const visiveis = itens.filter(
     (i) => (!risco || i.risco === risco) && (!termo || i.nome.toLowerCase().includes(termo)),
@@ -131,6 +148,8 @@ export default function Resultados({
       })}
       <footer style={{ position: "sticky", bottom: 0, background: "var(--fundo)", borderTop: "1px solid var(--borda)", padding: 8 }}>
         {marcados.length} {marcados.length === 1 ? "item selecionado" : "itens selecionados"} — {mb(totalSel)}{" "}
+        <button onClick={exportar}>Exportar relatório e script</button>{" "}
+        {aviso && <span role="status">{aviso}</span>}{" "}
         {modoSeguro ? (
           <strong role="status">Modo seguro: só varredura e relatório</strong>
         ) : (

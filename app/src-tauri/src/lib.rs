@@ -107,8 +107,45 @@ fn aviso_permissao() -> Option<String> {
     platform::atual().orientacao_permissao()
 }
 
+/// Diálogo nativo de pasta; `None` = cancelado.
+#[tauri::command]
+async fn escolher_pasta(app: tauri::AppHandle) -> Option<String> {
+    use tauri_plugin_dialog::DialogExt;
+    let p =
+        tauri::async_runtime::spawn_blocking(move || app.dialog().file().blocking_pick_folder())
+            .await
+            .ok()??;
+    p.into_path().ok().map(|p| p.display().to_string())
+}
+
+/// Exporta relatório HTML + script (#35) dos itens da Sessão do backend. Só escreve os dois
+/// nomes fixos numa pasta existente; se já existirem, erro "ja_existe: ..." até a interface
+/// confirmar com `sobrescrever`. Nada é executado. Devolve os caminhos gravados.
+#[tauri::command]
+fn exportar_relatorio(
+    pasta: String,
+    sobrescrever: bool,
+    sessao: State<'_, Mutex<Sessao>>,
+) -> Result<Vec<String>, String> {
+    let itens = sessao.lock().map_err(|e| e.to_string())?.itens();
+    let plat = platform::atual();
+    limpa_core::relatorio::exportar(
+        &itens,
+        &*plat,
+        std::path::Path::new(&pasta),
+        plat.is_admin(),
+        sobrescrever,
+    )
+    .map(|v| v.iter().map(|p| p.display().to_string()).collect())
+    .map_err(|e| match e.kind() {
+        std::io::ErrorKind::AlreadyExists => format!("ja_existe: {e}"),
+        _ => e.to_string(),
+    })
+}
+
 pub fn run() {
     tauri::Builder::default()
+        .plugin(tauri_plugin_dialog::init())
         .manage(Mutex::new(Sessao::default()))
         .invoke_handler(tauri::generate_handler![
             opcoes_atuais,
@@ -119,7 +156,9 @@ pub fn run() {
             planejar_limpeza,
             executar_limpeza,
             listar_historico,
-            aviso_permissao
+            aviso_permissao,
+            escolher_pasta,
+            exportar_relatorio
         ])
         .run(tauri::generate_context!())
         .expect("erro ao iniciar o app");

@@ -123,7 +123,7 @@ fn main() -> std::io::Result<()> {
     let formato = plat.formato_script();
     let ps1 = args.saida.join(formato.arquivo);
     let maquina = plat.nome_maquina();
-    relatorio::html(
+    limpa_core::relatorio::html_para(
         &itens,
         &html,
         admin,
