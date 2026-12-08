@@ -129,6 +129,7 @@ export default function Confirmacao({
               vão para a Lixeira.
             </label>
           )}
+          {rodando && <button onClick={() => invoke("cancelar_limpeza")}>Cancelar</button>}{" "}
           <button onClick={executar} disabled={rodando || executaveis === 0}>
             {rodando ? "Executando…" : "Executar limpeza"}
           </button>

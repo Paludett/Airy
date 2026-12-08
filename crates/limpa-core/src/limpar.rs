@@ -14,6 +14,7 @@
 
 use crate::admin::{AcaoAdmin, Elevacao};
 use crate::planejar::{Destino, ItemPlano};
+use crate::scan::Token;
 use crate::util::tamanho;
 use serde::Serialize;
 use std::fs;
@@ -174,8 +175,32 @@ fn executar_caminho(p: &Path, so_conteudo: bool, d: Destino, amb: &Ambiente) -> 
 
 /// Executa os itens do plano. `confirmou_definitivo=false`: itens Definitivo vão para a Lixeira.
 pub fn executar(itens: &[ItemPlano], confirmou_definitivo: bool, amb: &Ambiente) -> Resumo {
+    executar_cancelavel(itens, confirmou_definitivo, amb, &Token::novo())
+}
+
+/// Como `executar`, com cancelamento (#38). O token só é checado ENTRE itens: o item em
+/// andamento (inclusive ação de administrador) termina; os não iniciados voltam `ok=false`
+/// com erro "cancelado" e nada é tocado neles.
+pub fn executar_cancelavel(
+    itens: &[ItemPlano],
+    confirmou_definitivo: bool,
+    amb: &Ambiente,
+    token: &Token,
+) -> Resumo {
     let mut out = Vec::new();
     for i in itens {
+        if token.cancelado() {
+            out.push(ResultadoItem {
+                id: i.id.clone(),
+                nome: i.nome.clone(),
+                ok: false,
+                erro: Some("cancelado".into()),
+                recuperado: 0,
+                destino: i.destino,
+                admin: i.acao_admin.is_some(),
+            });
+            continue;
+        }
         let d = if i.destino == Destino::Definitivo && confirmou_definitivo {
             Destino::Definitivo
         } else {
@@ -523,5 +548,46 @@ mod testes {
         let n = c.elev.pedidas.borrow().len();
         c.run(&[plano("docker", vec![], Destino::Lixeira, false)], false);
         assert_eq!(c.elev.pedidas.borrow().len(), n);
+    }
+
+    #[test]
+    fn cancelar_entre_itens_deixa_o_resto_intacto() {
+        let c = cena();
+        let (a, b, d) = (c.home.join("a"), c.home.join("b"), c.home.join("d"));
+        for p in [&a, &b, &d] {
+            fs::write(p, "x").unwrap();
+        }
+        /// Remoção que cancela o token logo após concluir o 1º item.
+        struct Cancela<'a>(&'a Fake, Token);
+        impl Remocao for Cancela<'_> {
+            fn lixeira(&self, p: &Path) -> Result<(), String> {
+                let r = self.0.lixeira(p);
+                self.1.cancelar();
+                r
+            }
+            fn definitivo(&self, p: &Path) -> Result<(), String> {
+                self.0.definitivo(p)
+            }
+        }
+        let t = Token::novo();
+        let rem = Cancela(&c.fake, t.clone());
+        let raizes = [c.home.clone(), c.sis.clone()];
+        let amb = Ambiente {
+            raizes: &raizes,
+            usuario: Some(&c.home),
+            rem: &rem,
+            elevar: &c.elev,
+        };
+        let itens: Vec<_> = [("a", &a), ("b", &b), ("d", &d)]
+            .iter()
+            .map(|(n, p)| plano(n, vec![(*p).clone()], Destino::Lixeira, false))
+            .collect();
+        let r = executar_cancelavel(&itens, false, &amb, &t);
+        let oks: Vec<_> = r.itens.iter().map(|i| i.ok).collect();
+        assert_eq!(oks, [true, false, false]);
+        assert_eq!(r.itens[1].erro.as_deref(), Some("cancelado"));
+        assert_eq!(r.itens[2].erro.as_deref(), Some("cancelado"));
+        assert!(!a.exists() && b.exists() && d.exists());
+        assert_eq!(c.fake.chamadas.borrow().len(), 1);
     }
 }
