@@ -81,6 +81,13 @@ impl Sessao {
         self.plano_visto.clear();
     }
 
+    /// Itens da última varredura (a exportação usa estes, nunca itens vindos da interface).
+    pub fn itens(&self) -> Vec<Item> {
+        let mut v: Vec<Item> = self.itens.values().cloned().collect();
+        v.sort_by_key(chave); // ordem estável: mesmo relatório a cada exportação
+        v
+    }
+
     fn montar(&self, ids: &[String]) -> Result<Vec<ItemPlano>, String> {
         let mut vistos = HashSet::new();
         let mut itens = Vec::new();

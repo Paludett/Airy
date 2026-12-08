@@ -14,6 +14,7 @@ pub mod platform;
 pub mod programas;
 pub mod projetos;
 pub mod protegidos;
+pub mod relatorio;
 pub mod scan;
 pub mod script;
 pub mod util;
