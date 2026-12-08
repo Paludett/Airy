@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import type { Filtro } from "../bindings/Filtro";
 import type { Registro } from "../bindings/Registro";
+import { useT } from "../i18n";
 
 const mb = (b: number) =>
   b >= 1073741824 ? `${(b / 1073741824).toFixed(1)} GB` : `${(b / 1048576).toFixed(0)} MB`;
@@ -11,6 +12,7 @@ const seg = (d: string, fim: boolean) =>
 
 // Histórico (#36): só manda o filtro; o arquivo é lido pelo backend.
 export default function Historico() {
+  const { t, idioma } = useT();
   const [de, setDe] = useState("");
   const [ate, setAte] = useState("");
   const [texto, setTexto] = useState("");
@@ -31,46 +33,46 @@ export default function Historico() {
   const filtrando = de !== "" || ate !== "" || texto.trim() !== "";
   return (
     <div>
-      <h2>Histórico</h2>
+      <h2>{t("hist.titulo")}</h2>
       <p>
         <label>
-          De <input type="date" value={de} onChange={(e) => setDe(e.target.value)} />
+          {t("hist.de")} <input type="date" value={de} onChange={(e) => setDe(e.target.value)} />
         </label>{" "}
         <label>
-          Até <input type="date" value={ate} onChange={(e) => setAte(e.target.value)} />
+          {t("hist.ate")} <input type="date" value={ate} onChange={(e) => setAte(e.target.value)} />
         </label>{" "}
         <input
           type="search"
-          placeholder="Texto no caminho"
+          placeholder={t("hist.texto")}
           value={texto}
           onChange={(e) => setTexto(e.target.value)}
         />
       </p>
-      {erro && <p role="alert">Erro: {erro}</p>}
+      {erro && <p role="alert">{t("app.erro", { e: erro })}</p>}
       {regs && regs.length === 0 && (
         <p>
           {filtrando
-            ? "Nada no histórico com esses filtros."
-            : "Nenhuma limpeza registrada ainda. Os itens removidos aparecem aqui."}
+            ? t("hist.nadaFiltro")
+            : t("hist.nada")}
         </p>
       )}
       {regs && regs.length > 0 && (
         <table>
           <thead>
             <tr>
-              <th>Data</th>
-              <th>Item</th>
-              <th>Caminho(s)</th>
-              <th>Destino</th>
-              <th>Recuperado</th>
+              <th>{t("hist.data")}</th>
+              <th>{t("hist.item")}</th>
+              <th>{t("hist.caminhos")}</th>
+              <th>{t("hist.destino")}</th>
+              <th>{t("hist.recuperado")}</th>
             </tr>
           </thead>
           <tbody>
             {regs.map((r, i) => (
               <tr key={i}>
-                <td>{new Date(r.quando * 1000).toLocaleString()}</td>
+                <td>{new Date(r.quando * 1000).toLocaleString(idioma)}</td>
                 <td>
-                  {r.admin && <span title="Executado como administrador">🔒 </span>}
+                  {r.admin && <span title={t("hist.adminTitulo")}>🔒 </span>}
                   {r.nome}
                 </td>
                 <td>
@@ -82,7 +84,7 @@ export default function Historico() {
                         </div>
                       ))}
                 </td>
-                <td>{r.destino === "Lixeira" ? "Lixeira" : "Excluído de vez"}</td>
+                <td>{r.destino === "Lixeira" ? t("conf.lixeira") : t("hist.excluido")}</td>
                 <td>{mb(r.recuperado)}</td>
               </tr>
             ))}

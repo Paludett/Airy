@@ -25,6 +25,8 @@ pub struct Config {
     pub modo_seguro: bool,
     /// "auto" (segue o sistema), "claro" ou "escuro".
     pub tema: String,
+    /// "auto" (idioma do sistema), "pt-BR" ou "en".
+    pub idioma: String,
 }
 
 impl Default for Config {
@@ -36,6 +38,7 @@ impl Default for Config {
             min_gigante: None,
             modo_seguro: false,
             tema: "auto".into(),
+            idioma: "auto".into(),
         }
     }
 }
@@ -112,5 +115,16 @@ impl Config {
                 _ => p.to_string(),
             })
             .any(|p| Path::new(&det).starts_with(p.to_lowercase()))
+    }
+}
+
+#[cfg(test)]
+mod testes_idioma {
+    use super::Config;
+
+    #[test]
+    fn config_antiga_sem_idioma_vira_auto() {
+        let c: Config = serde_json::from_str(r#"{"protegidos":["x"]}"#).unwrap();
+        assert_eq!(c.idioma, "auto");
     }
 }
