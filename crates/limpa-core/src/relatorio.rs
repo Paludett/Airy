@@ -241,18 +241,30 @@ pub fn exportar(
     let formato = plat.formato_script();
     let html = pasta.join(NOME_HTML);
     let script = pasta.join(formato.arquivo);
-    if !sobrescrever {
-        let existentes: Vec<_> = [&html, &script]
-            .into_iter()
-            .filter(|p| p.exists())
-            .collect();
-        if !existentes.is_empty() {
-            let nomes: Vec<_> = existentes.iter().map(|p| p.display().to_string()).collect();
-            return Err(io::Error::new(
-                io::ErrorKind::AlreadyExists,
-                format!("já existe: {}", nomes.join(", ")),
-            ));
+    // symlink_metadata não segue links: link (até pendurado) no nome fixo é sempre recusado,
+    // senão o write escreveria no alvo, fora da pasta.
+    let mut existentes = Vec::new();
+    for p in [&html, &script] {
+        match fs::symlink_metadata(p) {
+            Ok(m) if m.file_type().is_symlink() => {
+                return Err(io::Error::new(
+                    io::ErrorKind::InvalidInput,
+                    format!(
+                        "{} é um link simbólico; remova-o antes de exportar",
+                        p.display()
+                    ),
+                ))
+            }
+            Ok(_) => existentes.push(p.display().to_string()),
+            Err(e) if e.kind() == io::ErrorKind::NotFound => {}
+            Err(e) => return Err(e),
         }
+    }
+    if !sobrescrever && !existentes.is_empty() {
+        return Err(io::Error::new(
+            io::ErrorKind::AlreadyExists,
+            format!("já existe: {}", existentes.join(", ")),
+        ));
     }
     html_para(
         itens,
@@ -283,6 +295,23 @@ mod testes {
         assert_eq!(e.kind(), io::ErrorKind::AlreadyExists);
         assert!(exportar(&[], &*plat, &d, true, true).is_ok());
         assert!(exportar(&[], &*plat, &d.join("nao-existe"), true, true).is_err());
+        let _ = std::fs::remove_dir_all(&d);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn recusa_link_simbolico_pendurado_mesmo_sobrescrevendo() {
+        let d = std::env::temp_dir().join(format!("limpa-exp-link-{}", std::process::id()));
+        let fora = d.join("fora.txt");
+        let pasta = d.join("pasta");
+        std::fs::create_dir_all(&pasta).unwrap();
+        std::os::unix::fs::symlink(&fora, pasta.join(NOME_HTML)).unwrap();
+        let plat = platform::atual();
+        for sobrescrever in [false, true] {
+            let e = exportar(&[], &*plat, &pasta, true, sobrescrever).unwrap_err();
+            assert_eq!(e.kind(), io::ErrorKind::InvalidInput);
+        }
+        assert!(!fora.exists());
         let _ = std::fs::remove_dir_all(&d);
     }
 }
