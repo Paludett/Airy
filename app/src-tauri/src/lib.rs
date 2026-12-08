@@ -10,6 +10,13 @@ use std::sync::Mutex;
 use tauri::ipc::Channel;
 use tauri::State;
 
+/// Tokens de cancelamento (#38) da varredura e da limpeza em andamento.
+#[derive(Default)]
+struct Cancelamento {
+    varredura: Mutex<Token>,
+    limpeza: Mutex<Token>,
+}
+
 /// Opções de varredura com os limiares da config salva.
 #[tauri::command]
 fn opcoes_atuais() -> Opcoes {
@@ -33,13 +40,16 @@ fn secoes() -> Vec<(Secao, &'static str)> {
 }
 
 /// Varre a máquina no core, fora da thread da UI, e repassa cada evento ao `canal`.
-/// O `Token` do core já existe; o cancelamento (#38) é só guardá-lo e chamar `cancelar()`.
+/// O token fica guardado em `Cancelamento` para `cancelar_varredura`.
 #[tauri::command]
 async fn escanear(
     opcoes: Opcoes,
     canal: Channel<Evento>,
     sessao: State<'_, Mutex<Sessao>>,
+    canc: State<'_, Cancelamento>,
 ) -> Result<(), String> {
+    let token = Token::novo();
+    *canc.varredura.lock().map_err(|e| e.to_string())? = token.clone();
     let itens = tauri::async_runtime::spawn_blocking(move || {
         let (tx, rx) = std::sync::mpsc::channel();
         let repassa = std::thread::spawn(move || {
@@ -47,7 +57,7 @@ async fn escanear(
                 let _ = canal.send(e);
             }
         });
-        let itens = core_escanear(&opcoes, Some(&tx), &Token::novo());
+        let itens = core_escanear(&opcoes, Some(&tx), &token);
         drop(tx);
         let _ = repassa.join();
         itens
@@ -57,6 +67,22 @@ async fn escanear(
     // O backend guarda os itens: a interface só manda ids depois.
     sessao.lock().map_err(|e| e.to_string())?.substituir(&itens);
     Ok(())
+}
+
+/// Cancela a varredura em andamento (no-op se não houver).
+#[tauri::command]
+fn cancelar_varredura(canc: State<'_, Cancelamento>) {
+    if let Ok(t) = canc.varredura.lock() {
+        t.cancelar();
+    }
+}
+
+/// Cancela a limpeza em andamento: vale só entre itens; o item atual termina.
+#[tauri::command]
+fn cancelar_limpeza(canc: State<'_, Cancelamento>) {
+    if let Ok(t) = canc.limpeza.lock() {
+        t.cancelar();
+    }
 }
 
 /// Dry-run (RF-06): só leitura. Resolve os ids nos itens da última varredura; id
@@ -74,7 +100,10 @@ async fn executar_limpeza(
     ids: Vec<String>,
     confirmou_definitivo: bool,
     sessao: State<'_, Mutex<Sessao>>,
+    canc: State<'_, Cancelamento>,
 ) -> Result<Resumo, String> {
+    let token = Token::novo();
+    *canc.limpeza.lock().map_err(|e| e.to_string())? = token.clone();
     let plat = platform::atual();
     let raizes = plat.raizes_limpeza();
     let usuario = plat.pasta_usuario();
@@ -86,11 +115,12 @@ async fn executar_limpeza(
     };
     let mut s = sessao.lock().map_err(|e| e.to_string())?;
     s.definir_historico(historico::caminho_historico(&*plat));
-    s.executar_limpeza(
+    s.executar_limpeza_cancelavel(
         &ids,
         confirmou_definitivo,
         &amb,
         limpa_core::config::caminho_config(&*plat).as_deref(),
+        &token,
     )
 }
 
@@ -110,6 +140,7 @@ fn aviso_permissao() -> Option<String> {
 pub fn run() {
     tauri::Builder::default()
         .manage(Mutex::new(Sessao::default()))
+        .manage(Cancelamento::default())
         .invoke_handler(tauri::generate_handler![
             opcoes_atuais,
             ler_config,
@@ -118,6 +149,8 @@ pub fn run() {
             escanear,
             planejar_limpeza,
             executar_limpeza,
+            cancelar_varredura,
+            cancelar_limpeza,
             listar_historico,
             aviso_permissao
         ])

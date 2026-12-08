@@ -78,7 +78,8 @@ export default function App() {
         <>
       <button onClick={varrer} disabled={carregando}>
         {carregando ? "Varrendo…" : "Varrer"}
-      </button>
+      </button>{" "}
+      {carregando && <button onClick={() => invoke("cancelar_varredura")}>Cancelar</button>}
       {erro && <p role="alert">Erro: {erro}</p>}
       <ul>
         {etapas.map((x) => (

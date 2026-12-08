@@ -125,6 +125,24 @@ impl Sessao {
         amb: &crate::limpar::Ambiente,
         config: Option<&std::path::Path>,
     ) -> Result<crate::limpar::Resumo, String> {
+        self.executar_limpeza_cancelavel(
+            ids,
+            confirmou_definitivo,
+            amb,
+            config,
+            &crate::scan::Token::novo(),
+        )
+    }
+
+    /// Como `executar_limpeza`, cancelável (#38). O histórico grava só o que foi feito.
+    pub fn executar_limpeza_cancelavel(
+        &mut self,
+        ids: &[String],
+        confirmou_definitivo: bool,
+        amb: &crate::limpar::Ambiente,
+        config: Option<&std::path::Path>,
+        token: &crate::scan::Token,
+    ) -> Result<crate::limpar::Resumo, String> {
         // Modo seguro (#34): relê a config do disco antes de tocar a sessão.
         crate::config::exigir_modo_normal_em(config)?;
         if !self.plano_cobre(ids) {
@@ -132,7 +150,8 @@ impl Sessao {
         }
         let itens = self.montar(ids)?;
         self.plano_visto.clear();
-        let mut resumo = crate::limpar::executar(&itens, confirmou_definitivo, amb);
+        let mut resumo =
+            crate::limpar::executar_cancelavel(&itens, confirmou_definitivo, amb, token);
         resumo.aviso =
             crate::historico::registrar(self.historico.as_deref(), &itens, &resumo).err();
         // Item limpo some da sessão: não pode mais ser planejado. Com erro, continua.
