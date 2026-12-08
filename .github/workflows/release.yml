@@ -39,14 +39,15 @@ jobs:
       - name: Build dos instaladores
         run: npm run tauri build
         working-directory: app
-      - name: Reunir instaladores e conferir tamanho (< 15 MB)
+      - name: Reunir instaladores e conferir tamanho (< 15 MB, exceto AppImage)
         shell: bash
         run: |
           mkdir out
-          find target/release/bundle -type f \( -name '*.msi' -o -name '*.exe' -o -name '*.AppImage' -o -name '*.deb' -o -name '*.dmg' \) -exec cp {} out/ \;
+          find target/release/bundle -type f -name 'limpa-pc*' \( -name '*.msi' -o -name '*.exe' -o -name '*.AppImage' -o -name '*.deb' -o -name '*.dmg' \) -exec cp {} out/ \;
           ls -l out
           test -n "$(ls out)" || { echo "nenhum instalador gerado"; exit 1; }
           for f in out/*; do
+            case "$f" in *.AppImage) continue;; esac # leva o WebKitGTK (~86 MB)
             size=$(wc -c < "$f")
             [ "$size" -lt 15728640 ] || { echo "$f passa de 15 MB ($size bytes)"; exit 1; }
           done

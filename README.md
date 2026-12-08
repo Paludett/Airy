@@ -30,7 +30,7 @@ Opções: `--saida <pasta>`, `--sem-projetos`, `--min-programa <MB>`, `--min-gig
 
 ## Instaladores (Releases)
 
-Tag `v*` gera um Release **em rascunho** com `.msi`/`.exe` (Windows), `.AppImage`/`.deb` (Linux) e `.dmg` (macOS); publicar é manual. O workflow `Release` também roda por `workflow_dispatch` (sem tag): só builda e sobe os instaladores como artifacts.
+Tag `v*` gera um Release **em rascunho** com `.msi`/`.exe` (Windows), `.AppImage`/`.deb` (Linux) e `.dmg` (macOS); publicar é manual. O `.AppImage` é bem maior (~86 MB) porque já vem com o WebKitGTK embutido; os demais instaladores ficam em poucos MB. O workflow `Release` também roda por `workflow_dispatch` (sem tag): só builda e sobe os instaladores como artifacts.
 
 Os instaladores **não são assinados** ainda, então o sistema avisa na primeira abertura:
 
