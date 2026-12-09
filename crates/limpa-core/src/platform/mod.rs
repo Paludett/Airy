@@ -8,6 +8,7 @@ use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 use std::time::{Duration, Instant};
 
+pub mod arquivo;
 pub mod linux;
 pub mod macos;
 pub mod windows;
