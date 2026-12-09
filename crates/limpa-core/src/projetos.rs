@@ -2,9 +2,10 @@
 //! (node_modules, target, build...) e de arquivos gigantes.
 
 use crate::model::{Item, Risco, Secao};
+use crate::platform::arquivo;
 use crate::platform::Plataforma;
 use crate::scan::Token;
-use crate::util::tamanho;
+use crate::util::{pular_dir, tamanho};
 use std::path::{Path, PathBuf};
 use walkdir::WalkDir;
 
@@ -84,6 +85,10 @@ pub fn varrer_com(
             if e.depth() == 0 {
                 continue;
             }
+            if pular_dir(&e) {
+                it.skip_current_dir();
+                continue;
+            }
             if let Some((tipo, nota)) = detectar(caminho) {
                 let tam = tamanho(caminho);
                 if tam >= 10 * 1024 * 1024 {
@@ -127,7 +132,7 @@ pub fn varrer_com(
 
         if e.file_type().is_file() {
             let Ok(meta) = e.metadata() else { continue };
-            if meta.len() >= min_gigante {
+            if !arquivo::placeholder_nuvem(&meta) && meta.len() >= min_gigante {
                 gigantes.push(Item {
                     secao: Secao::Gigantes,
                     nome: e.file_name().to_string_lossy().into_owned(),
