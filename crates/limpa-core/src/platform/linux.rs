@@ -225,16 +225,18 @@ fn parse_apt_kernels(plano: &str, em_uso: &str) -> Option<usize> {
 const LIMITE_SONDAGEM: Duration = Duration::from_secs(5);
 
 fn plano_rpm_kernels(saida: &str, em_uso: &str) -> Option<(usize, String)> {
-    let pacotes: Vec<_> = saida
+    let mut versoes = saida
         .lines()
         .filter_map(|linha| linha.strip_prefix("kernel-core "))
         .filter(|versao| {
-            *versao != em_uso
-                && versao.starts_with(|c: char| c.is_ascii_digit())
+            versao.starts_with(|c: char| c.is_ascii_digit())
                 && versao
                     .chars()
                     .all(|c| c.is_ascii_alphanumeric() || matches!(c, '.' | '_' | '-' | '+'))
-        })
+        });
+    let ultima_instalada = versoes.next_back()?;
+    let pacotes: Vec<_> = versoes
+        .filter(|versao| *versao != em_uso && *versao != ultima_instalada)
         .map(|versao| format!("kernel-core-{versao}"))
         .collect();
     (!pacotes.is_empty()).then(|| {
@@ -758,6 +760,19 @@ mod testes {
             "6.19.10-200.fc43.x86_64"
         )
         .is_none());
+    }
+
+    #[test]
+    fn comando_dnf_preserva_o_ultimo_kernel_quando_o_mais_antigo_esta_em_uso() {
+        let instalados = "kernel-core 6.18.1-200.fc43.x86_64\n\
+                          kernel-core 6.19.1-200.fc43.x86_64\n\
+                          kernel-core 6.19.10-200.fc43.x86_64\n";
+        let (total, comando) = plano_rpm_kernels(instalados, "6.18.1-200.fc43.x86_64").unwrap();
+        assert_eq!(total, 1);
+        assert_eq!(
+            comando,
+            "sudo dnf --setopt=protect_running_kernel=True remove kernel-core-6.19.1-200.fc43.x86_64"
+        );
     }
 
     #[test]
