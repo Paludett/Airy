@@ -85,11 +85,15 @@ pub fn varrer_com(
             if e.depth() == 0 {
                 continue;
             }
-            if pular_dir(&e) {
+            if pular_dir(&e) || crate::denylist::casa(caminho).is_some() {
                 it.skip_current_dir();
                 continue;
             }
             if let Some((tipo, nota)) = detectar(caminho) {
+                if crate::denylist::casa_fundo(caminho).is_some() {
+                    it.skip_current_dir();
+                    continue;
+                }
                 let tam = tamanho(caminho);
                 if tam >= 10 * 1024 * 1024 {
                     let item = Item {
@@ -132,7 +136,10 @@ pub fn varrer_com(
 
         if e.file_type().is_file() {
             let Ok(meta) = e.metadata() else { continue };
-            if !arquivo::placeholder_nuvem(&meta) && meta.len() >= min_gigante {
+            if !arquivo::placeholder_nuvem(&meta)
+                && meta.len() >= min_gigante
+                && crate::denylist::casa(caminho).is_none()
+            {
                 gigantes.push(Item {
                     secao: Secao::Gigantes,
                     nome: e.file_name().to_string_lossy().into_owned(),

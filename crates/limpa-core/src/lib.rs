@@ -3,6 +3,7 @@
 
 pub mod admin;
 pub mod config;
+pub mod denylist;
 pub mod docker;
 pub mod espaco;
 pub mod historico;
