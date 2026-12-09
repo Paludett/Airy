@@ -3,7 +3,7 @@
 
 use crate::listas::EXT_DOWNLOAD;
 use crate::model::{Item, Risco, Secao};
-use crate::platform::Plataforma;
+use crate::platform::{arquivo, Plataforma};
 use crate::scan::Token;
 use crate::util::*;
 use std::path::PathBuf;
@@ -96,6 +96,7 @@ pub fn varrer_downloads_com(
     for e in WalkDir::new(&dir)
         .max_depth(2)
         .into_iter()
+        .filter_entry(|e| !pular_dir(e))
         .filter_map(Result::ok)
     {
         if token.cancelado() {
@@ -105,6 +106,9 @@ pub fn varrer_downloads_com(
             continue;
         }
         let Ok(meta) = e.metadata() else { continue };
+        if arquivo::placeholder_nuvem(&meta) {
+            continue;
+        }
         let tam = meta.len();
         let ext = e
             .path()
