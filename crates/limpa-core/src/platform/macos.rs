@@ -198,6 +198,13 @@ impl MacOs {
                 Some("npm cache clean --force"),
             ),
             (
+                "Store do pnpm",
+                vec!["Library/pnpm/store"],
+                Risco::Seguro,
+                "O comando `pnpm store prune` remove só os pacotes que nenhum projeto usa; apagar a pasta quebraria os node_modules (hardlinks).",
+                Some("pnpm store prune"),
+            ),
+            (
                 "Cache do Cargo (registry)",
                 vec![
                     ".cargo/registry/cache",
@@ -241,6 +248,8 @@ impl MacOs {
                 cmd.map(|c| vec![c.to_string()]),
             );
         }
+        so_comando(&mut it, "Store do pnpm");
+        so_comando(&mut it, "Módulos do Go");
         it
     }
 }
