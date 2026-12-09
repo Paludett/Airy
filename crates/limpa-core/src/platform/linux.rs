@@ -247,9 +247,10 @@ impl Linux {
             "Store do pnpm",
             vec![self.home(".local/share/pnpm/store")],
             Risco::Seguro,
-            "Remove só pacotes que nenhum projeto usa.",
+            "O comando `pnpm store prune` remove só os pacotes que nenhum projeto usa; apagar a pasta quebraria os node_modules (hardlinks).",
             Some(vec!["pnpm store prune".into()]),
         );
+        crate::espaco::so_comando(&mut it, "Store do pnpm");
         add(
             self,
             &mut it,
@@ -294,6 +295,7 @@ impl Linux {
             "Próximo build Go baixa tudo de novo.",
             Some(vec!["go clean -modcache".into()]),
         );
+        crate::espaco::so_comando(&mut it, "Módulos do Go");
         add(
             self,
             &mut it,
@@ -582,6 +584,26 @@ mod testes {
             .all(|i| i.detalhe.starts_with(d.path().to_str().unwrap())));
         // arquivos continuam lá (só leitura)
         assert!(h.join(".cache/firefox/x.bin").exists());
+    }
+
+    #[test]
+    fn pnpm_e_go_mod_so_comando_e_pasta_intacta() {
+        let d = tempfile::tempdir().unwrap();
+        let h = d.path().join("home");
+        encher(h.join(".local/share/pnpm/store"));
+        encher(h.join("go/pkg/mod"));
+        let it = falso(d.path()).caches_conhecidos();
+        for (nome, cmd) in [
+            ("Store do pnpm", "pnpm store prune"),
+            ("Módulos do Go", "go clean -modcache"),
+        ] {
+            let i = it.iter().find(|i| i.nome == nome).expect(nome);
+            assert!(i.caminhos.is_empty() && !i.so_conteudo, "{nome}");
+            assert!(i.tamanho.is_some(), "{nome}: tamanho medido");
+            assert_eq!(i.comandos, [cmd]);
+        }
+        assert!(h.join(".local/share/pnpm/store/x.bin").exists());
+        assert!(h.join("go/pkg/mod/x.bin").exists());
     }
 
     #[test]

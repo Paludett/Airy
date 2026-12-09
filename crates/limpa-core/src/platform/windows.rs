@@ -573,9 +573,10 @@ fn varrer_caches(steam: Option<PathBuf>) -> Vec<Item> {
         "Store do pnpm",
         vec![ctx.local(r"pnpm\store")],
         Risco::Seguro,
-        "Remove só pacotes que nenhum projeto usa.",
+        "O comando `pnpm store prune` remove só os pacotes que nenhum projeto usa; apagar a pasta quebraria os node_modules (hardlinks).",
         Some(vec!["pnpm store prune".into()]),
     );
+    crate::espaco::so_comando(&mut it, "Store do pnpm");
     add(
         &Windows,
         &mut it,
@@ -620,6 +621,7 @@ fn varrer_caches(steam: Option<PathBuf>) -> Vec<Item> {
         d,
         Some(vec!["go clean -modcache".into()]),
     );
+    crate::espaco::so_comando(&mut it, "Módulos do Go");
     add(
         &Windows,
         &mut it,
