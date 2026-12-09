@@ -418,6 +418,20 @@ mod testes {
     }
 
     #[test]
+    fn projeto_com_pacote_cookies_e_limpo() {
+        let c = cena();
+        let nm = c.home.join("proj/node_modules");
+        fs::create_dir_all(nm.join("cookies")).unwrap();
+        fs::write(nm.join("cookies/index.js"), "x").unwrap();
+        let r = c.run(
+            &[plano("p", vec![nm.clone()], Destino::Definitivo, false)],
+            true,
+        );
+        assert!(r.itens[0].ok, "{:?}", r.itens[0].erro);
+        assert!(!nm.exists());
+    }
+
+    #[test]
     fn denylist_recusa_mesmo_dentro_da_raiz() {
         let c = cena();
         // o próprio item, e item que contém um protegido

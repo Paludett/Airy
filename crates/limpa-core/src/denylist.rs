@@ -71,14 +71,25 @@ pub fn casa(p: &Path) -> Option<String> {
     None
 }
 
+/// Código de pacote (npm/pip) nunca é dado sensível: `node_modules/cookies` é só uma dependência.
+fn pacotes(n: &std::ffi::OsStr) -> bool {
+    let n = n.to_string_lossy().to_lowercase();
+    n == "node_modules" || n == "site-packages"
+}
+
 /// Como `casa`, mas também olha tudo que está dentro de `p` (sem seguir links).
 /// ponytail: percorre a árvore inteira; indexar/cachear só se ficar lento em pastas enormes.
 pub fn casa_fundo(p: &Path) -> Option<String> {
     casa(p).or_else(|| {
+        // o filter_entry não vê a própria raiz (min_depth 1): `node_modules` direto também vale
+        if p.file_name().is_some_and(pacotes) {
+            return None;
+        }
         WalkDir::new(p)
             .follow_links(false)
             .min_depth(1)
             .into_iter()
+            .filter_entry(|e| !e.file_type().is_dir() || !pacotes(e.file_name()))
             .filter_map(Result::ok)
             .find_map(|e| casa(e.path()))
     })
@@ -139,5 +150,16 @@ mod testes {
         assert_eq!(casa_fundo(&d.path().join("perfil")), None);
         fs::write(sub.join("Cookies"), "x").unwrap();
         assert!(casa_fundo(&d.path().join("perfil")).is_some());
+    }
+
+    #[test]
+    fn fundo_nao_desce_em_pacotes() {
+        let d = tempfile::tempdir().unwrap();
+        for s in ["node_modules/cookies", "venv/lib/site-packages/cookies"] {
+            fs::create_dir_all(d.path().join("proj").join(s)).unwrap();
+        }
+        assert_eq!(casa_fundo(&d.path().join("proj")), None);
+        // o caminho direto continua recusado
+        assert!(casa(&d.path().join("proj/node_modules/cookies")).is_some());
     }
 }
