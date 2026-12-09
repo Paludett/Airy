@@ -372,7 +372,6 @@ fn varrer_caches(steam: Option<PathBuf>) -> Vec<Item> {
     let ctx = Ctx::novo();
     let mut it = Vec::new();
     let c = Secao::Caches;
-    let feche = |app: &str| format!("Feche o {} antes de limpar.", app);
 
     // --- Windows ---
     add(
@@ -488,7 +487,8 @@ fn varrer_caches(steam: Option<PathBuf>) -> Vec<Item> {
 
     // --- Steam ---
     if let Some(s) = &steam {
-        add(
+        let bloqueio = crate::processos::Bloqueio::new("Steam", &["steam", "steamwebhelper"]);
+        if let Some(item) = add(
             &Windows,
             &mut it,
             c,
@@ -499,10 +499,12 @@ fn varrer_caches(steam: Option<PathBuf>) -> Vec<Item> {
                 Some(s.join("dumps")),
             ],
             Risco::Seguro,
-            &feche("Steam"),
+            "Feche o Steam antes de limpar.",
             None,
-        );
-        add(
+        ) {
+            item.bloqueio = Some(bloqueio);
+        }
+        if let Some(item) = add(
             &Windows,
             &mut it,
             c,
@@ -511,8 +513,10 @@ fn varrer_caches(steam: Option<PathBuf>) -> Vec<Item> {
             Risco::Cuidado,
             shader_nota,
             None,
-        );
-        add(
+        ) {
+            item.bloqueio = Some(bloqueio);
+        }
+        if let Some(item) = add(
             &Windows,
             &mut it,
             c,
@@ -521,41 +525,49 @@ fn varrer_caches(steam: Option<PathBuf>) -> Vec<Item> {
             Risco::Revisar,
             "Downloads pausados/cancelados. Se tem algo baixando, espere terminar.",
             None,
-        );
+        ) {
+            item.bloqueio = Some(bloqueio);
+        }
     }
 
     // --- Navegadores e apps ---
-    add(
+    if let Some(item) = add(
         &Windows,
         &mut it,
         c,
         "Cache do Chrome",
         caches_chromium(ctx.local(r"Google\Chrome\User Data")),
         Risco::Seguro,
-        &feche("Chrome"),
+        "Feche o Chrome antes de limpar.",
         None,
-    );
-    add(
+    ) {
+        item.bloqueio = Some(crate::processos::Bloqueio::new("Chrome", &["chrome"]));
+    }
+    if let Some(item) = add(
         &Windows,
         &mut it,
         c,
         "Cache do Edge",
         caches_chromium(ctx.local(r"Microsoft\Edge\User Data")),
         Risco::Seguro,
-        &feche("Edge"),
+        "Feche o Edge antes de limpar.",
         None,
-    );
-    add(
+    ) {
+        item.bloqueio = Some(crate::processos::Bloqueio::new("Edge", &["msedge"]));
+    }
+    if let Some(item) = add(
         &Windows,
         &mut it,
         c,
         "Cache do Brave",
         caches_chromium(ctx.local(r"BraveSoftware\Brave-Browser\User Data")),
         Risco::Seguro,
-        &feche("Brave"),
+        "Feche o Brave antes de limpar.",
         None,
-    );
-    add(
+    ) {
+        item.bloqueio = Some(crate::processos::Bloqueio::new("Brave", &["brave"]));
+    }
+    if let Some(item) = add(
         &Windows,
         &mut it,
         c,
@@ -565,20 +577,27 @@ fn varrer_caches(steam: Option<PathBuf>) -> Vec<Item> {
             ctx.local(r"Opera Software\Opera GX Stable\Cache"),
         ],
         Risco::Seguro,
-        &feche("Opera GX"),
+        "Feche o Opera GX antes de limpar.",
         None,
-    );
-    add(
+    ) {
+        item.bloqueio = Some(crate::processos::Bloqueio::new(
+            "Opera GX",
+            &["opera", "opera_gx"],
+        ));
+    }
+    if let Some(item) = add(
         &Windows,
         &mut it,
         c,
         "Cache do Firefox",
         caches_firefox(&ctx),
         Risco::Seguro,
-        &feche("Firefox"),
+        "Feche o Firefox antes de limpar.",
         None,
-    );
-    add(
+    ) {
+        item.bloqueio = Some(crate::processos::Bloqueio::new("Firefox", &["firefox"]));
+    }
+    if let Some(item) = add(
         &Windows,
         &mut it,
         c,
@@ -589,10 +608,12 @@ fn varrer_caches(steam: Option<PathBuf>) -> Vec<Item> {
             ctx.roaming(r"discord\GPUCache"),
         ],
         Risco::Seguro,
-        &feche("Discord (inclusive na bandeja)"),
+        "Feche o Discord (inclusive na bandeja) antes de limpar.",
         None,
-    );
-    add(
+    ) {
+        item.bloqueio = Some(crate::processos::Bloqueio::new("Discord", &["discord"]));
+    }
+    if let Some(item) = add(
         &Windows,
         &mut it,
         c,
@@ -601,8 +622,10 @@ fn varrer_caches(steam: Option<PathBuf>) -> Vec<Item> {
         Risco::Seguro,
         "Músicas em cache são baixadas de novo.",
         None,
-    );
-    add(
+    ) {
+        item.bloqueio = Some(crate::processos::Bloqueio::new("Spotify", &["spotify"]));
+    }
+    if let Some(item) = add(
         &Windows,
         &mut it,
         c,
@@ -613,9 +636,11 @@ fn varrer_caches(steam: Option<PathBuf>) -> Vec<Item> {
             ctx.roaming(r"Code\CachedExtensionVSIXs"),
         ],
         Risco::Seguro,
-        &feche("VS Code"),
+        "Feche o VS Code antes de limpar.",
         None,
-    );
+    ) {
+        item.bloqueio = Some(crate::processos::Bloqueio::new("VS Code", &["code"]));
+    }
 
     // --- Caches de desenvolvimento ---
     let d = "Baixa de novo quando um projeto precisar.";
@@ -792,6 +817,8 @@ fn varrer_sistema() -> Vec<Item> {
         caminhos: Vec::new(),
         so_conteudo: false,
         acao_admin: Some(AcaoAdmin::DismCleanup),
+        bloqueado: None,
+        bloqueio: None,
     });
     it.push(Item {
         secao: s,
@@ -804,6 +831,8 @@ fn varrer_sistema() -> Vec<Item> {
         caminhos: Vec::new(),
         so_conteudo: false,
         acao_admin: Some(AcaoAdmin::DismResetBase),
+        bloqueado: None,
+        bloqueio: None,
     });
     it
 }
@@ -886,6 +915,9 @@ impl Plataforma for Windows {
         listar_appx()
     }
 
+    fn processos(&self) -> Result<Vec<String>, String> {
+        super::processos::listar()
+    }
     fn caches_conhecidos(&self) -> Vec<Item> {
         varrer_caches(pasta_steam())
     }

@@ -40,6 +40,9 @@ pub fn terminal(itens: &[Item], admin: bool) {
                 humano_opt(i.tamanho),
                 truncar(&i.nome, 70)
             );
+            if let Some(aviso) = &i.bloqueado {
+                println!("  {:20}{}", "", aviso.yellow());
+            }
             if !i.nota.is_empty() {
                 println!("  {:20}{}", "", truncar(&i.nota, 90).dimmed());
             }

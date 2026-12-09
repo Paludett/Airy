@@ -116,12 +116,13 @@ pub fn html_para(
             corpo.push_str(&format!(
                 r#"<li class="item"><div class="barra {c}" style="width:{pct:.2}%"></div>
 <div class="linha"><span class="selo {c}">{rot}</span><span class="tam">{tam}</span><span class="nome">{nome}</span></div>
-<div class="meta">{det}{nota}</div>{cmds}</li>"#,
+<div class="meta">{det}{nota}{bloqueio}</div>{cmds}</li>"#,
                 c = classe(i.risco),
                 rot = i.risco.rotulo().to_lowercase(),
                 tam = humano_opt(i.tamanho),
                 nome = e(&i.nome),
                 det = if i.detalhe.is_empty() { String::new() } else { format!(r#"<span class="det">{}</span>"#, e(&i.detalhe)) },
+                bloqueio = i.bloqueado.as_ref().map_or_else(String::new, |aviso| format!(r#"<span class="nota">{}</span>"#, e(aviso))),
                 nota = if i.nota.is_empty() { String::new() } else { format!(r#"<span class="nota">{}</span>"#, e(&i.nota)) },
             ));
         }

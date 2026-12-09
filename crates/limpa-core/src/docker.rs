@@ -77,6 +77,8 @@ pub fn itens(saida: Option<&str>) -> Vec<Item> {
             caminhos: Vec::new(),
             so_conteudo: false,
             acao_admin: None,
+            bloqueio: None,
+            bloqueado: None,
         });
     }
     it

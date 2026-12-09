@@ -91,6 +91,9 @@ fn montar(itens: &[Item], f: &FormatoScript) -> Vec<u8> {
             if !i.nota.is_empty() {
                 comentar(&mut l, &format!("#   Obs: {}", i.nota));
             }
+            if let Some(aviso) = &i.bloqueado {
+                comentar(&mut l, aviso);
+            }
             for c in &i.comandos {
                 // comandos que já começam com '#' são só dicas
                 comentar(&mut l, &format!("# {c}"));
@@ -127,6 +130,8 @@ mod testes {
             caminhos: Vec::new(),
             so_conteudo: false,
             acao_admin: None,
+            bloqueio: None,
+            bloqueado: None,
         }
     }
 

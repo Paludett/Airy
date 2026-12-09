@@ -12,6 +12,7 @@ pub mod listas;
 pub mod model;
 pub mod planejar;
 pub mod platform;
+pub mod processos;
 pub mod programas;
 pub mod projetos;
 pub mod protegidos;

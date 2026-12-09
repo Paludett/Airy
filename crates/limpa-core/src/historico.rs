@@ -140,6 +140,7 @@ mod testes {
             so_comando: false,
             admin: caminho.is_empty(),
             acao_admin: None,
+            bloqueio: None,
             so_conteudo: false,
             comandos: vec![],
         }

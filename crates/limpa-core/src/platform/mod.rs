@@ -11,6 +11,7 @@ use std::time::{Duration, Instant};
 pub mod arquivo;
 pub mod linux;
 pub mod macos;
+mod processos;
 pub mod vhdx;
 pub mod windows;
 
@@ -34,6 +35,10 @@ pub trait Plataforma: Sync {
     fn programas_instalados(&self) -> Vec<ProgramaInstalado>;
     fn apps_loja(&self) -> Vec<AppLoja>;
     fn caches_conhecidos(&self) -> Vec<Item>;
+    /// Nomes dos processos ativos. A implementação padrão não consulta o sistema.
+    fn processos(&self) -> Result<Vec<String>, String> {
+        Err("listagem sem suporte".into())
+    }
     fn limpezas_sistema(&self) -> Vec<Item>;
     /// Comando (texto do script de limpeza) que apaga o caminho inteiro.
     fn cmd_remover(&self, p: &Path) -> String;

@@ -115,6 +115,8 @@ pub fn varrer_com(
                         caminhos: vec![caminho.to_path_buf()],
                         so_conteudo: false,
                         acao_admin: None,
+                        bloqueio: None,
+                        bloqueado: None,
                     };
                     ao_achar_projeto(&item);
                     projetos.push(item);
@@ -152,6 +154,8 @@ pub fn varrer_com(
                     caminhos: vec![caminho.to_path_buf()],
                     so_conteudo: false,
                     acao_admin: None,
+                    bloqueio: None,
+                    bloqueado: None,
                 });
             }
         }

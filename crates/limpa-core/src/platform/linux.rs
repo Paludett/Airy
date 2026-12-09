@@ -6,6 +6,7 @@ use super::Plataforma;
 use crate::admin::{AcaoAdmin, Gerenciador};
 use crate::espaco::add;
 use crate::model::{Item, Risco, Secao};
+use crate::processos::Bloqueio;
 use crate::programas::{AppLoja, ProgramaInstalado};
 use crate::util::tamanho;
 use std::fs;
@@ -176,7 +177,7 @@ impl Linux {
                 let min = nome.to_lowercase();
                 let shader = min.contains("shader")
                     || ["nvidia", "radv", "dxvk"].iter().any(|g| min.contains(g));
-                add(
+                if let Some(item) = add(
                     self,
                     &mut it,
                     c,
@@ -193,7 +194,33 @@ impl Linux {
                         d
                     },
                     None,
-                );
+                ) {
+                    item.bloqueio = match min.as_str() {
+                        "google-chrome" | "google-chrome-beta" | "google-chrome-unstable" => {
+                            Some(Bloqueio::new("Chrome", &["chrome", "google-chrome"]))
+                        }
+                        "chromium" => {
+                            Some(Bloqueio::new("Chromium", &["chromium", "chromium-browser"]))
+                        }
+                        "microsoft-edge" | "microsoft-edge-beta" | "microsoft-edge-dev" => {
+                            Some(Bloqueio::new("Edge", &["msedge", "microsoft-edge"]))
+                        }
+                        "bravesoftware" | "brave" => {
+                            Some(Bloqueio::new("Brave", &["brave", "brave-browser"]))
+                        }
+                        "mozilla" | "firefox" => {
+                            Some(Bloqueio::new("Firefox", &["firefox", "firefox-bin"]))
+                        }
+                        "discord" => Some(Bloqueio::new("Discord", &["discord"])),
+                        "spotify" => Some(Bloqueio::new("Spotify", &["spotify"])),
+                        "steam" => Some(Bloqueio::new(
+                            "Steam",
+                            &["steam", "steamwebhelper", "steamwebhelper.sh"],
+                        )),
+                        "code" | "vscode" => Some(Bloqueio::new("VS Code", &["code"])),
+                        _ => None,
+                    };
+                }
             }
         }
 
@@ -336,6 +363,8 @@ impl Linux {
                     caminhos: Vec::new(),
                     so_conteudo: false,
                     acao_admin: Some(AcaoAdmin::VacuumJournal),
+                    bloqueado: None,
+                    bloqueio: None,
                 });
             }
         }
@@ -354,6 +383,8 @@ impl Linux {
                 caminhos: Vec::new(),
                 so_conteudo: false,
                 acao_admin: None,
+                bloqueio: None,
+                bloqueado: None,
             });
         }
         for (nome, sub, cmd, ger) in [
@@ -451,6 +482,9 @@ impl Plataforma for Linux {
         Vec::new()
     }
 
+    fn processos(&self) -> Result<Vec<String>, String> {
+        super::processos::listar()
+    }
     fn caches_conhecidos(&self) -> Vec<Item> {
         self.varrer_caches()
     }
