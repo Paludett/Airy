@@ -403,6 +403,33 @@ mod testes {
     }
 
     #[test]
+    fn varredura_nunca_sugere_caminho_da_denylist() {
+        let d = perfil();
+        let mb3 = || vec![0u8; 3 * 1024 * 1024];
+        fs::write(d.path().join("places.sqlite"), mb3()).unwrap();
+        fs::create_dir_all(d.path().join(".ssh")).unwrap();
+        fs::write(d.path().join(".ssh/grande.bin"), mb3()).unwrap();
+        let chrome = d.path().join("app/node_modules");
+        fs::create_dir_all(&chrome).unwrap();
+        fs::write(chrome.join("a.bin"), vec![0u8; 11 * 1024 * 1024]).unwrap();
+        fs::create_dir_all(chrome.join("IndexedDB")).unwrap();
+        fs::write(d.path().join("ok.bin"), mb3()).unwrap();
+        let o = Opcoes {
+            min_gigante: 2 * 1024 * 1024,
+            ..opcoes()
+        };
+        let itens = escanear_com(&Falsa(d.path().into()), &o, None, &Token::novo());
+        assert!(itens.iter().any(|i| i.nome == "ok.bin"));
+        assert!(!itens
+            .iter()
+            .any(|i| i.nome == "places.sqlite" || i.nome == "grande.bin"));
+        // projeto que contém pasta protegida não é sugerido
+        assert!(!itens
+            .iter()
+            .any(|i| i.detalhe.ends_with("app/node_modules")));
+    }
+
+    #[test]
     fn pastas_ignoradas_valem_para_toda_a_varredura() {
         let d = perfil();
         fs::write(d.path().join("outro.bin"), vec![0u8; 3 * 1024 * 1024]).unwrap();

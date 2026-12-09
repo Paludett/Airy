@@ -3,6 +3,7 @@
 //! Regras (a interface nunca é confiável; ela só manda ids, ver `planejar::Sessao`):
 //! - o caminho canônico tem que estar DENTRO de uma raiz da allowlist (`Plataforma::raizes_limpeza`);
 //! - nunca remove a pasta do usuário (nem um ancestral dela);
+//! - denylist (`denylist`): nunca remove (nem algo que contenha) sessão de navegador, chaves, Steam etc.;
 //! - a própria raiz só é aceita em item `so_conteudo` (o conteúdo sai, a pasta fica);
 //! - link simbólico nunca é seguido: remove-se o link, nunca o alvo; conteúdo é listado sem atravessar links;
 //! - destino: Lixeira, ou exclusão definitiva só com `Destino::Definitivo` E confirmação extra;
@@ -125,10 +126,27 @@ fn validar(p: &Path, so_conteudo: bool, amb: &Ambiente) -> Result<(PathBuf, bool
         .filter_map(|r| r.canonicalize().ok())
         .find(|r| a.starts_with(r))
         .ok_or_else(|| format!("recusado: {} está fora da allowlist", a.display()))?;
-    if a == raiz && !(so_conteudo && !link && a.is_dir()) {
+    let so_filhos = so_conteudo && !link && a.is_dir();
+    if a == raiz && !so_filhos {
         return Err(format!("recusado: {} é a própria raiz", a.display()));
     }
+    // "só conteúdo": a pasta fica, cada filho é checado (fundo) em `executar_caminho`.
+    let proibido = if so_filhos {
+        crate::denylist::casa(&a)
+    } else {
+        crate::denylist::casa_fundo(&a)
+    };
+    if let Some(m) = proibido {
+        return Err(negado(&a, &m));
+    }
     Ok((a, link))
+}
+
+fn negado(p: &Path, m: &str) -> String {
+    format!(
+        "recusado: {} é ou contém um caminho protegido ({m})",
+        p.display()
+    )
 }
 
 /// Remove uma entrada já validada. Link: some só o link.
@@ -153,6 +171,9 @@ fn executar_caminho(p: &Path, so_conteudo: bool, d: Destino, amb: &Ambiente) -> 
     for e in fs::read_dir(&a).map_err(|e| e.to_string())? {
         let r = e.map_err(|e| e.to_string()).and_then(|e| {
             let c = e.path();
+            if let Some(m) = crate::denylist::casa_fundo(&c) {
+                return Err(negado(&c, &m));
+            }
             let link = fs::symlink_metadata(&c)
                 .map_err(|e| e.to_string())?
                 .file_type()
@@ -394,6 +415,40 @@ mod testes {
         assert!(!r.itens[0].ok);
         assert!(c.home.join("a").exists() && c.sis.join("b").exists());
         assert!(c.fake.chamadas.borrow().is_empty());
+    }
+
+    #[test]
+    fn denylist_recusa_mesmo_dentro_da_raiz() {
+        let c = cena();
+        // o próprio item, e item que contém um protegido
+        let ssh = c.home.join(".ssh");
+        fs::create_dir(&ssh).unwrap();
+        fs::write(ssh.join("id"), "k").unwrap();
+        let perfil = c.home.join("chrome/Default");
+        fs::create_dir_all(&perfil).unwrap();
+        fs::write(perfil.join("Cookies"), "x").unwrap();
+        fs::write(perfil.join("Cache"), "x").unwrap();
+        for p in [ssh.clone(), c.home.join("chrome")] {
+            let r = c.run(&[plano("d", vec![p], Destino::Definitivo, false)], true);
+            assert!(!r.itens[0].ok);
+            assert!(r.itens[0].erro.as_ref().unwrap().contains("protegido"));
+        }
+        assert!(ssh.join("id").exists() && perfil.join("Cookies").exists());
+        // "só conteúdo": filho protegido fica, os outros saem
+        fs::write(c.sis.join("lixo.tmp"), "x").unwrap();
+        fs::create_dir(c.sis.join("IndexedDB")).unwrap();
+        let r = c.run(
+            &[plano("t", vec![c.sis.clone()], Destino::Definitivo, true)],
+            true,
+        );
+        assert!(!r.itens[0].ok);
+        assert!(c.sis.join("IndexedDB").exists() && !c.sis.join("lixo.tmp").exists());
+        assert!(c
+            .fake
+            .chamadas
+            .borrow()
+            .iter()
+            .all(|(_, p)| !p.ends_with("IndexedDB")));
     }
 
     #[test]

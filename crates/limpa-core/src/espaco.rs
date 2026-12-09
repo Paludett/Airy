@@ -101,7 +101,7 @@ pub fn varrer_downloads_com(
         if token.cancelado() {
             break;
         }
-        if !e.file_type().is_file() {
+        if !e.file_type().is_file() || crate::denylist::casa(e.path()).is_some() {
             continue;
         }
         let Ok(meta) = e.metadata() else { continue };
