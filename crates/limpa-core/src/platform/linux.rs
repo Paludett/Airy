@@ -224,8 +224,8 @@ fn parse_apt_kernels(plano: &str, em_uso: &str) -> Option<usize> {
 
 const LIMITE_SONDAGEM: Duration = Duration::from_secs(5);
 
-fn parse_rpm_kernels(saida: &str, em_uso: &str) -> usize {
-    saida
+fn plano_rpm_kernels(saida: &str, em_uso: &str) -> Option<(usize, String)> {
+    let pacotes: Vec<_> = saida
         .lines()
         .filter_map(|linha| linha.strip_prefix("kernel-core "))
         .filter(|versao| {
@@ -235,7 +235,15 @@ fn parse_rpm_kernels(saida: &str, em_uso: &str) -> usize {
                     .chars()
                     .all(|c| c.is_ascii_alphanumeric() || matches!(c, '.' | '_' | '-' | '+'))
         })
-        .count()
+        .map(|versao| format!("kernel-core-{versao}"))
+        .collect();
+    (!pacotes.is_empty()).then(|| {
+        let comando = format!(
+            "sudo dnf --setopt=protect_running_kernel=True remove {}",
+            pacotes.join(" ")
+        );
+        (pacotes.len(), comando)
+    })
 }
 
 fn item_kernels_antigos() -> Option<Item> {
@@ -260,7 +268,7 @@ fn item_kernels_antigos() -> Option<Item> {
     ) {
         (
             parse_apt_kernels(&plano, em_uso)?,
-            "sudo apt -o APT::Protect-Kernels=true autoremove --purge",
+            "sudo apt -o APT::Protect-Kernels=true autoremove --purge".into(),
         )
     } else {
         let instalados = super::saida_com_timeout(
@@ -274,10 +282,7 @@ fn item_kernels_antigos() -> Option<Item> {
             ],
             LIMITE_SONDAGEM,
         )?;
-        (
-            parse_rpm_kernels(&instalados, em_uso),
-            "sudo dnf remove --oldinstallonly --setopt=protect_running_kernel=True",
-        )
+        plano_rpm_kernels(&instalados, em_uso)?
     };
 
     (total > 0).then(|| {
@@ -287,7 +292,7 @@ fn item_kernels_antigos() -> Option<Item> {
             None,
             Risco::Revisar,
             "Revise a transação antes de confirmar. Precisa de sudo.",
-            comando.into(),
+            comando,
         )
     })
 }
@@ -736,12 +741,23 @@ mod testes {
     }
 
     #[test]
-    fn rpm_exclui_versao_exata_em_uso_e_pacotes_auxiliares() {
-        let candidatos = "kernel-core 6.19.1-200.fc43.x86_64\n\
+    fn comando_dnf_inclui_apenas_kernels_antigos_com_versoes_seguras() {
+        let instalados = "kernel-core 6.18.1-200.fc43.x86_64\n\
+                          kernel-core 6.19.1-200.fc43.x86_64\n\
                           kernel-core 6.19.10-200.fc43.x86_64\n\
                           kernel-modules-core 6.19.1-200.fc43.x86_64\n\
-                          kernel-core *";
-        assert_eq!(parse_rpm_kernels(candidatos, "6.19.10-200.fc43.x86_64"), 1);
+                          kernel-core 6.19.2;echo";
+        let (total, comando) = plano_rpm_kernels(instalados, "6.19.10-200.fc43.x86_64").unwrap();
+        assert_eq!(total, 2);
+        assert_eq!(
+            comando,
+            "sudo dnf --setopt=protect_running_kernel=True remove kernel-core-6.18.1-200.fc43.x86_64 kernel-core-6.19.1-200.fc43.x86_64"
+        );
+        assert!(plano_rpm_kernels(
+            "kernel-core 6.19.10-200.fc43.x86_64",
+            "6.19.10-200.fc43.x86_64"
+        )
+        .is_none());
     }
 
     #[test]
