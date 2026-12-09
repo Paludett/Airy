@@ -136,6 +136,79 @@ fn listar_win32() -> Vec<ProgramaInstalado> {
     Vec::new()
 }
 
+/// `(DistributionName, BasePath)` de `HKCU\Software\Microsoft\Windows\CurrentVersion\Lxss\*`.
+#[cfg(windows)]
+fn ler_lxss() -> Vec<(String, String)> {
+    use winreg::enums::{HKEY_CURRENT_USER, KEY_READ};
+    use winreg::RegKey;
+    let Ok(lxss) = RegKey::predef(HKEY_CURRENT_USER)
+        .open_subkey_with_flags(r"Software\Microsoft\Windows\CurrentVersion\Lxss", KEY_READ)
+    else {
+        return Vec::new();
+    };
+    lxss.enum_keys()
+        .filter_map(Result::ok)
+        .filter_map(|k| {
+            let k = lxss.open_subkey_with_flags(k, KEY_READ).ok()?;
+            Some((
+                k.get_value("DistributionName").ok()?,
+                k.get_value("BasePath").ok()?,
+            ))
+        })
+        .collect()
+}
+
+#[cfg(not(windows))]
+fn ler_lxss() -> Vec<(String, String)> {
+    Vec::new()
+}
+
+/// Tamanho do arquivo e se é esparso (FILE_ATTRIBUTE_SPARSE_FILE); `None` se não existe.
+fn medir_vhdx(p: &Path) -> Option<(u64, bool)> {
+    let m = fs::metadata(p).ok().filter(|m| m.is_file())?;
+    #[cfg(windows)]
+    let esparso = std::os::windows::fs::MetadataExt::file_attributes(&m) & 0x200 != 0;
+    #[cfg(not(windows))]
+    let esparso = false;
+    Some((m.len(), esparso))
+}
+
+fn listar_vhdx() -> Vec<super::vhdx::DiscoVhdx> {
+    use super::vhdx::{parse_lxss, DiscoVhdx};
+    let mut v: Vec<DiscoVhdx> = parse_lxss(&ler_lxss())
+        .into_iter()
+        .filter_map(|(distro, arq)| {
+            let arquivo = PathBuf::from(arq);
+            let (tamanho, esparso) = medir_vhdx(&arquivo)?;
+            Some(DiscoVhdx {
+                distro: Some(distro),
+                arquivo,
+                tamanho,
+                esparso,
+            })
+        })
+        .collect();
+    if let Some(local) = env_dir("LOCALAPPDATA") {
+        // Docker Desktop atual; versões antigas usavam wsl\data\ext4.vhdx
+        for rel in [
+            r"Docker\wsl\disk\docker_data.vhdx",
+            r"Docker\wsl\data\ext4.vhdx",
+        ] {
+            let arquivo = local.join(rel);
+            if let Some((tamanho, esparso)) = medir_vhdx(&arquivo) {
+                v.push(DiscoVhdx {
+                    distro: None,
+                    arquivo,
+                    tamanho,
+                    esparso,
+                });
+                break;
+            }
+        }
+    }
+    v
+}
+
 /// Monta o comando de desinstalação. Prefere a versão "silenciosa" quando existe.
 fn comando_desinstalar(p: &ProgramaInstalado) -> Vec<String> {
     let base = if !p.quiet_uninstall.trim().is_empty() {
@@ -833,6 +906,10 @@ impl Plataforma for Windows {
 
     fn docker_df(&self) -> Option<String> {
         super::docker_df_real()
+    }
+
+    fn discos_vhdx(&self) -> Vec<super::vhdx::DiscoVhdx> {
+        listar_vhdx()
     }
 
     /// UAC só para este programa: `Start-Process -Verb RunAs`. Programa e args são fixos

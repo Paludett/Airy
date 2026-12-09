@@ -11,6 +11,7 @@ use std::time::{Duration, Instant};
 pub mod arquivo;
 pub mod linux;
 pub mod macos;
+pub mod vhdx;
 pub mod windows;
 
 /// `Sync` porque as etapas da varredura rodam em paralelo (rayon).
@@ -44,6 +45,11 @@ pub trait Plataforma: Sync {
     /// sem permissão ou lento. Único comando do Docker que o app executa.
     /// Sem implementação padrão: cada plataforma declara (fakes de teste devolvem `None`).
     fn docker_df(&self) -> Option<String>;
+    /// VHDX do WSL e do Docker Desktop já medidos. Só leitura (registro/arquivos); sem
+    /// implementação real = nenhum disco.
+    fn discos_vhdx(&self) -> Vec<vhdx::DiscoVhdx> {
+        Vec::new()
+    }
     /// Roda UM programa com argumentos fixos elevado (UAC / pkexec), só nesta chamada.
     /// `Err` com mensagem clara em recusa/cancelamento, falha do comando ou timeout.
     /// Só `admin::ElevacaoReal` chama isto, com programa/args vindos de `AcaoAdmin`.

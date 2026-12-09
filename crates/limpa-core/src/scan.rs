@@ -3,6 +3,7 @@
 
 use crate::config::Config;
 use crate::model::Item;
+use crate::platform::vhdx;
 use crate::platform::{self, Plataforma};
 use crate::protegidos::Protegidos;
 use crate::{docker, espaco, programas, projetos};
@@ -111,6 +112,12 @@ pub fn escanear_com(
                     v.retain(|i| i.nome != docker::NOME_DESKTOP);
                 }
                 v.extend(d);
+                let vh = plat.discos_vhdx();
+                if vh.iter().any(|x| x.distro.is_none()) {
+                    // o VHDX do Docker vira item próprio: não contar a pasta em dobro
+                    v.retain(|i| i.nome != vhdx::NOME_DOCKER);
+                }
+                v.extend(vhdx::itens(&vh));
                 v
             }),
         ),
