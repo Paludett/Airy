@@ -413,6 +413,11 @@ mod testes {
         let ok = d.path().join("web/node_modules");
         fs::create_dir_all(ok.join("cookies")).unwrap();
         fs::write(ok.join("cookies/a.bin"), vec![0u8; 11 * 1024 * 1024]).unwrap();
+        // projeto com pasta protegida fora de node_modules: não é sugerido
+        let alvo = d.path().join("app/target");
+        fs::create_dir_all(alvo.join("IndexedDB")).unwrap();
+        fs::write(d.path().join("app/Cargo.toml"), "").unwrap();
+        fs::write(alvo.join("a.bin"), vec![0u8; 11 * 1024 * 1024]).unwrap();
         fs::write(d.path().join("ok.bin"), mb3()).unwrap();
         let o = Opcoes {
             min_gigante: 2 * 1024 * 1024,
@@ -423,10 +428,10 @@ mod testes {
         assert!(!itens
             .iter()
             .any(|i| i.nome == "places.sqlite" || i.nome == "grande.bin"));
-        // projeto que contém pasta protegida não é sugerido
-        assert!(!itens
+        assert!(!itens.iter().any(|i| i.detalhe.ends_with("app/target")));
+        assert!(itens
             .iter()
-            .any(|i| i.detalhe.ends_with("app/node_modules")));
+            .any(|i| i.detalhe.ends_with("web/node_modules")));
     }
 
     #[test]
