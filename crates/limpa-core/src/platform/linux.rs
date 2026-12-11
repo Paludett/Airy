@@ -176,6 +176,7 @@ fn item_comando_sistema(
         acao_admin: None,
         bloqueio: None,
         bloqueado: None,
+        mantido: None,
     }
 }
 
