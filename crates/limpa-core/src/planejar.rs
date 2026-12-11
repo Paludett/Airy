@@ -124,7 +124,11 @@ impl Sessao {
         // Seleção cruzada: apagar a cópia que outro item selecionado precisa manter.
         for a in &itens {
             for b in itens.iter().filter(|b| b.id != a.id) {
-                if let Some(m) = b.mantido.as_ref().filter(|m| a.caminhos.contains(m)) {
+                if let Some(m) = b
+                    .mantido
+                    .as_ref()
+                    .filter(|m| a.caminhos.iter().any(|c| m.starts_with(c)))
+                {
                     return Err(format!(
                         "recusado: \"{}\" apagaria {}, a cópia que \"{}\" mantém",
                         a.nome,
@@ -290,6 +294,12 @@ mod testes {
         let e = s.planejar(&ids).unwrap_err();
         assert!(e.contains("recusado"), "{e}");
         assert!(s.planejar(&ids[..1]).is_ok());
+        // pasta que contém a cópia mantida também é recusada
+        let mut pasta = item(Secao::Downloads, "pasta", Risco::Revisar, vec!["/x".into()]);
+        pasta.detalhe = "pasta".into();
+        let ids = [chave(&dup), chave(&pasta)];
+        s.substituir(&[dup, pasta]);
+        assert!(s.planejar(&ids).unwrap_err().contains("recusado"));
     }
 
     #[test]
