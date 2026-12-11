@@ -435,10 +435,12 @@ mod testes {
         assert!(!itens
             .iter()
             .any(|i| i.nome == "places.sqlite" || i.nome == "grande.bin"));
-        assert!(!itens.iter().any(|i| i.detalhe.ends_with("app/target")));
+        assert!(!itens
+            .iter()
+            .any(|i| Path::new(&i.detalhe).ends_with(Path::new("app").join("target"))));
         assert!(itens
             .iter()
-            .any(|i| i.detalhe.ends_with("web/node_modules")));
+            .any(|i| Path::new(&i.detalhe).ends_with(Path::new("web").join("node_modules"))));
     }
 
     #[test]
