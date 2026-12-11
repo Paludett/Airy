@@ -71,6 +71,8 @@ pub fn itens_win32(
             caminhos: Vec::new(),
             so_conteudo: false,
             acao_admin: None,
+            bloqueio: None,
+            bloqueado: None,
         });
     }
     itens
@@ -116,6 +118,8 @@ pub fn itens_appx(plat: &dyn Plataforma) -> Vec<Item> {
             caminhos: Vec::new(),
             so_conteudo: false,
             acao_admin: None,
+            bloqueio: None,
+            bloqueado: None,
         });
     }
     itens

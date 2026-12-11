@@ -112,6 +112,7 @@ async fn executar_limpeza(
         usuario: usuario.as_deref(),
         rem: &RemocaoReal,
         elevar: &ElevacaoReal(&*plat),
+        processos: &|| plat.processos(),
     };
     let mut s = sessao.lock().map_err(|e| e.to_string())?;
     s.definir_historico(historico::caminho_historico(&*plat));

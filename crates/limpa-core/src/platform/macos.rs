@@ -7,6 +7,7 @@ use super::linux::{saida, sh_path};
 use super::Plataforma;
 use crate::espaco::{add, so_comando};
 use crate::model::{Item, Risco, Secao};
+use crate::processos::Bloqueio;
 use crate::programas::{AppLoja, ProgramaInstalado};
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -89,7 +90,7 @@ impl MacOs {
             subs.sort_by_key(|e| e.file_name());
             for e in subs {
                 let nome = e.file_name().to_string_lossy().into_owned();
-                add(
+                if let Some(item) = add(
                     self,
                     &mut it,
                     c,
@@ -98,7 +99,43 @@ impl MacOs {
                     Risco::Seguro,
                     d,
                     None,
-                );
+                ) {
+                    item.bloqueio = match nome.to_ascii_lowercase().as_str() {
+                        "com.google.chrome" | "google" => Some(Bloqueio::new(
+                            "Chrome",
+                            &["google chrome", "google chrome helper"],
+                        )),
+                        "com.microsoft.edgemac" => Some(Bloqueio::new(
+                            "Edge",
+                            &["microsoft edge", "microsoft edge helper"],
+                        )),
+                        "com.brave.browser" | "bravesoftware" => Some(Bloqueio::new(
+                            "Brave",
+                            &["brave browser", "brave browser helper"],
+                        )),
+                        "org.mozilla.firefox" | "firefox" => {
+                            Some(Bloqueio::new("Firefox", &["firefox", "firefox-bin"]))
+                        }
+                        "com.hnc.discord" | "discord" => {
+                            Some(Bloqueio::new("Discord", &["discord", "discord helper"]))
+                        }
+                        "com.spotify.client" | "spotify" => {
+                            Some(Bloqueio::new("Spotify", &["spotify", "spotify helper"]))
+                        }
+                        "com.valvesoftware.steam" | "steam" => Some(Bloqueio::new(
+                            "Steam",
+                            &["steam", "steam_osx", "steamwebhelper"],
+                        )),
+                        "com.microsoft.vscode" | "code" => Some(Bloqueio::new(
+                            "VS Code",
+                            &["code", "code helper", "visual studio code"],
+                        )),
+                        "com.operasoftware.operagx" => {
+                            Some(Bloqueio::new("Opera GX", &["opera gx", "opera gx helper"]))
+                        }
+                        _ => None,
+                    };
+                }
             }
         }
         add(
@@ -185,6 +222,8 @@ impl MacOs {
                 caminhos: Vec::new(),
                 so_conteudo: false,
                 acao_admin: None,
+                bloqueio: None,
+                bloqueado: None,
             });
         }
 
@@ -298,6 +337,9 @@ impl Plataforma for MacOs {
         Vec::new()
     }
 
+    fn processos(&self) -> Result<Vec<String>, String> {
+        super::processos::listar()
+    }
     fn caches_conhecidos(&self) -> Vec<Item> {
         self.varrer_caches()
     }
@@ -433,6 +475,8 @@ mod testes {
             caminhos: vec![],
             so_conteudo: false,
             acao_admin: None,
+            bloqueio: None,
+            bloqueado: None,
         }));
         assert!(
             todos.is_empty(),

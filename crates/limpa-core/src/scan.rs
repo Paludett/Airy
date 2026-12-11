@@ -108,6 +108,12 @@ pub fn escanear_com(
             "Medindo caches e temporários",
             Box::new(move |_, _| {
                 let mut v = plat.caches_conhecidos();
+                if v.iter().any(|i| i.bloqueio.is_some()) {
+                    let processos = plat.processos();
+                    for i in &mut v {
+                        i.bloqueado = i.bloqueio.and_then(|b| b.aviso(&processos));
+                    }
+                }
                 let d = docker::itens(plat.docker_df().as_deref());
                 if !d.is_empty() {
                     // o Docker respondeu: evita contar a pasta do Desktop em dobro
@@ -248,10 +254,17 @@ mod testes {
         fn apps_loja(&self) -> Vec<AppLoja> {
             Vec::new()
         }
+        fn processos(&self) -> Result<Vec<String>, String> {
+            Ok(vec!["firefox-bin".into()])
+        }
         fn caches_conhecidos(&self) -> Vec<Item> {
             vec![Item {
                 secao: Secao::Caches,
                 nome: "cache falso".into(),
+                bloqueio: Some(crate::processos::Bloqueio::new(
+                    "Firefox",
+                    &["firefox", "firefox-bin"],
+                )),
                 detalhe: String::new(),
                 tamanho: Some(1),
                 risco: Risco::Seguro,
@@ -260,6 +273,7 @@ mod testes {
                 caminhos: vec![],
                 so_conteudo: false,
                 acao_admin: None,
+                bloqueado: None,
             }]
         }
         fn limpezas_sistema(&self) -> Vec<Item> {
@@ -299,6 +313,31 @@ mod testes {
 
     fn opcoes() -> Opcoes {
         Opcoes::default()
+    }
+
+    #[test]
+    fn varredura_avisa_qual_app_fechar_no_evento() {
+        let d = tempfile::tempdir().unwrap();
+        let (tx, rx) = std::sync::mpsc::channel();
+        let itens = escanear_com(
+            &Falsa(d.path().into()),
+            &opcoes(),
+            Some(&tx),
+            &Token::novo(),
+        );
+        let aviso = Some("Feche Firefox para limpar");
+        assert_eq!(
+            itens
+                .iter()
+                .find(|i| i.nome == "cache falso")
+                .unwrap()
+                .bloqueado
+                .as_deref(),
+            aviso
+        );
+        assert!(rx
+            .try_iter()
+            .any(|e| matches!(e, Evento::ItemEncontrado(i) if i.bloqueado.as_deref() == aviso)));
     }
 
     #[test]
@@ -481,6 +520,8 @@ mod testes {
             caminhos: vec![],
             so_conteudo: false,
             acao_admin: None,
+            bloqueio: None,
+            bloqueado: None,
         }
     }
 

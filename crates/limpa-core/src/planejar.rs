@@ -48,6 +48,9 @@ pub struct ItemPlano {
     #[serde(skip)]
     #[cfg_attr(feature = "ts", ts(skip))]
     pub acao_admin: Option<crate::admin::AcaoAdmin>,
+    #[serde(skip)]
+    #[cfg_attr(feature = "ts", ts(skip))]
+    pub bloqueio: Option<crate::processos::Bloqueio>,
     /// Pasta cujo CONTEÚDO é apagado (a pasta fica). `false`: o próprio caminho é removido.
     pub so_conteudo: bool,
     pub comandos: Vec<String>,
@@ -108,6 +111,7 @@ impl Sessao {
                 so_comando: i.caminhos.is_empty() && i.acao_admin.is_none(),
                 admin: i.acao_admin.is_some(),
                 acao_admin: i.acao_admin,
+                bloqueio: i.bloqueio,
                 so_conteudo: i.so_conteudo,
                 comandos: i.comandos.clone(),
             });
@@ -191,7 +195,62 @@ mod testes {
             caminhos,
             so_conteudo: false,
             acao_admin: None,
+            bloqueio: None,
+            bloqueado: None,
         }
+    }
+
+    #[test]
+    fn cache_revalida_processo_aberto_depois_da_varredura() {
+        use crate::limpar::{Ambiente, Recusa, RemocaoReal};
+        use crate::processos::Bloqueio;
+        use std::cell::Cell;
+
+        let d = tempfile::tempdir().unwrap();
+        let cache = d.path().join("cache");
+        fs::write(&cache, b"dados").unwrap();
+        let mut cache_item = item(
+            Secao::Caches,
+            "Cache do Chrome",
+            Risco::Seguro,
+            vec![cache.clone()],
+        );
+        cache_item.bloqueio = Some(Bloqueio::new("Chrome", &["chrome"]));
+        let ids = [chave(&cache_item)];
+        let aberto = Cell::new(false);
+        let listar = || {
+            Ok(if aberto.get() {
+                vec!["CHROME.EXE".into()]
+            } else {
+                vec![]
+            })
+        };
+        let amb = Ambiente {
+            raizes: &[d.path().to_path_buf()],
+            usuario: None,
+            rem: &RemocaoReal,
+            elevar: &Recusa,
+            processos: &listar,
+        };
+        let mut sessao = Sessao::default();
+        sessao.substituir(&[cache_item]);
+        sessao.planejar(&ids).unwrap();
+        aberto.set(true);
+
+        let resumo = sessao.executar_limpeza(&ids, true, &amb, None).unwrap();
+        assert!(!resumo.itens[0].ok);
+        assert_eq!(
+            resumo.itens[0].erro.as_deref(),
+            Some("Feche Chrome para limpar")
+        );
+        assert_eq!(resumo.recuperado, 0);
+        assert_eq!(fs::read(&cache).unwrap(), b"dados");
+
+        aberto.set(false);
+        sessao.planejar(&ids).unwrap();
+        let resumo = sessao.executar_limpeza(&ids, true, &amb, None).unwrap();
+        assert!(resumo.itens[0].ok);
+        assert!(!cache.exists());
     }
 
     #[test]
@@ -252,7 +311,7 @@ mod testes {
                 Risco::Seguro,
                 "",
                 None,
-            )
+            );
         };
         novo("pasta", &tmp);
         novo("arquivo", &arq);
@@ -281,6 +340,7 @@ mod testes {
             usuario: None,
             rem: &RemocaoReal,
             elevar: &Recusa,
+            processos: &|| Ok(Vec::new()),
         };
         assert!(
             s.executar_limpeza(&id, true, &amb, None).is_err(),
@@ -328,6 +388,7 @@ mod testes {
             usuario: None,
             rem: &Rem,
             elevar: &Recusa,
+            processos: &|| Ok(Vec::new()),
         };
         let res = s.executar_limpeza(&ids, false, &amb, None).unwrap();
         assert!(res.itens[0].ok && !res.itens[1].ok && !bom.exists() && ruim.exists());
@@ -367,6 +428,7 @@ mod testes {
             usuario: None,
             rem: &rem,
             elevar: &Recusa,
+            processos: &|| Ok(Vec::new()),
         };
         fs::write(&cfg, r#"{"modo_seguro": true}"#).unwrap();
         let e = s.executar_limpeza(&id, true, &amb, Some(&cfg)).unwrap_err();
@@ -426,6 +488,7 @@ mod testes {
             usuario: None,
             rem: &RemocaoReal,
             elevar: &e,
+            processos: &|| Ok(Vec::new()),
         };
         assert!(s.executar_limpeza(&id, false, &amb, None).is_err());
         assert_eq!(e.0.get(), 0, "sem dry-run nunca eleva");

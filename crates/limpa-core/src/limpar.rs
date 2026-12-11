@@ -50,6 +50,7 @@ pub struct Ambiente<'a> {
     pub usuario: Option<&'a Path>,
     pub rem: &'a dyn Remocao,
     pub elevar: &'a dyn Elevacao,
+    pub processos: &'a dyn Fn() -> Result<Vec<String>, String>,
 }
 
 /// Elevação que sempre recusa: para quem não executa ações de administrador (e testes).
@@ -209,6 +210,7 @@ pub fn executar_cancelavel(
     token: &Token,
 ) -> Resumo {
     let mut out = Vec::new();
+    let mut processos = None;
     for i in itens {
         if token.cancelado() {
             out.push(ResultadoItem {
@@ -236,6 +238,15 @@ pub fn executar_cancelavel(
             destino: d,
             admin: i.acao_admin.is_some(),
         };
+        let aviso = i
+            .bloqueio
+            .and_then(|b| b.aviso(processos.get_or_insert_with(amb.processos)));
+        if let Some(aviso) = aviso {
+            r.ok = false;
+            r.erro = Some(aviso);
+            out.push(r);
+            continue;
+        }
         if i.so_comando {
             r.ok = false;
             r.erro = Some("só comando: o app não executa, rode o comando mostrado".into());
@@ -360,6 +371,7 @@ mod testes {
                 usuario: Some(&self.home),
                 rem: &self.fake,
                 elevar: &self.elev,
+                processos: &|| Ok(Vec::new()),
             };
             executar(itens, conf, &amb)
         }
@@ -371,12 +383,56 @@ mod testes {
             so_comando: caminhos.is_empty(),
             admin: false,
             acao_admin: None,
+            bloqueio: None,
             caminhos,
             destino,
             tamanho: None,
             so_conteudo,
             comandos: vec![],
         }
+    }
+
+    #[test]
+    fn lista_processos_uma_vez_por_execucao_e_so_se_necessario() {
+        use crate::processos::Bloqueio;
+        use std::cell::Cell;
+
+        let c = cena();
+        let consultas = Cell::new(0);
+        let amb = Ambiente {
+            raizes: std::slice::from_ref(&c.home),
+            usuario: Some(&c.home),
+            rem: &c.fake,
+            elevar: &c.elev,
+            processos: &|| {
+                consultas.set(consultas.get() + 1);
+                Ok(vec!["chrome.exe".into()])
+            },
+        };
+        let comum = c.home.join("temporario");
+        fs::write(&comum, b"dados").unwrap();
+        let resumo = executar(
+            &[plano("comum", vec![comum], Destino::Lixeira, false)],
+            false,
+            &amb,
+        );
+        assert!(resumo.itens[0].ok);
+        assert_eq!(consultas.get(), 0);
+
+        let caches = ["cache", "shader-cache"].map(|id| {
+            let arq = c.home.join(id);
+            fs::write(&arq, b"dados").unwrap();
+            let mut item = plano(id, vec![arq], Destino::Lixeira, false);
+            item.bloqueio = Some(Bloqueio::new("Chrome", &["chrome"]));
+            item
+        });
+        let resumo = executar(&caches, false, &amb);
+        assert!(resumo
+            .itens
+            .iter()
+            .all(|i| i.erro.as_deref() == Some("Feche Chrome para limpar")));
+        assert!(caches.iter().all(|i| i.caminhos[0].exists()));
+        assert_eq!(consultas.get(), 1);
     }
 
     #[test]
@@ -646,6 +702,7 @@ mod testes {
             usuario: Some(&c.home),
             rem: &rem,
             elevar: &c.elev,
+            processos: &|| Ok(Vec::new()),
         };
         let itens: Vec<_> = [("a", &a), ("b", &b), ("d", &d)]
             .iter()

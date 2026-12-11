@@ -12,6 +12,10 @@ detalhe: string,
  */
 tamanho: number | null, risco: Risco, nota: string, 
 /**
+ * Aviso da última varredura. A execução verifica a lista novamente.
+ */
+bloqueado: string | null, 
+/**
  * Comandos PowerShell que fariam a limpeza. Vão comentados no .ps1.
  */
 comandos: Array<string>, 

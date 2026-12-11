@@ -88,6 +88,13 @@ pub struct Item {
     pub tamanho: Option<u64>,
     pub risco: Risco,
     pub nota: String,
+    /// Aviso da última varredura. A execução verifica a lista novamente.
+    #[serde(default)]
+    #[cfg_attr(feature = "ts", ts(type = "string | null"))]
+    pub bloqueado: Option<String>,
+    #[serde(skip)]
+    #[cfg_attr(feature = "ts", ts(skip))]
+    pub bloqueio: Option<crate::processos::Bloqueio>,
     /// Comandos PowerShell que fariam a limpeza. Vão comentados no .ps1.
     pub comandos: Vec<String>,
     /// Caminhos reais que a limpeza apagaria. Vazio = item só de comando

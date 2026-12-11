@@ -61,7 +61,7 @@ export default function Resultados({
   const visiveis = itens.filter(
     (i) => (!risco || i.risco === risco) && (!termo || i.nome.toLowerCase().includes(termo)),
   );
-  const marcados = itens.filter((i) => sel.has(chaveItem(i)));
+  const marcados = itens.filter((i) => !i.bloqueado && sel.has(chaveItem(i)));
   const totalSel = marcados.reduce((t, i) => t + (i.tamanho ?? 0), 0);
   const alternar = (lista: Item[], ligar: boolean) =>
     setSel((v) => {
@@ -116,6 +116,7 @@ export default function Resultados({
             return (b.tamanho ?? -1) - (a.tamanho ?? -1);
           });
         if (!lista.length) return null;
+        const selecionaveis = lista.filter((i) => !i.bloqueado);
         const total = lista.reduce((t, i) => t + (i.tamanho ?? 0), 0);
         return (
           <section key={secao}>
@@ -123,8 +124,9 @@ export default function Resultados({
               <input
                 type="checkbox"
                 aria-label={t("res.selSecao", { t: titulo })}
-                checked={lista.every((i) => sel.has(chaveItem(i)))}
-                onChange={(e) => alternar(lista, e.target.checked)}
+                disabled={!selecionaveis.length}
+                checked={selecionaveis.length > 0 && selecionaveis.every((i) => sel.has(chaveItem(i)))}
+                onChange={(e) => alternar(selecionaveis, e.target.checked)}
               />{" "}
               {titulo} — {lista.length} {lista.length === 1 ? t("res.item") : t("res.itens")}, {mb(total)}
             </h2>
@@ -140,12 +142,14 @@ export default function Resultados({
                   <label>
                     <input
                       type="checkbox"
-                      checked={sel.has(chaveItem(i))}
+                      disabled={!!i.bloqueado}
+                      checked={!i.bloqueado && sel.has(chaveItem(i))}
                       onChange={(e) => alternar([i], e.target.checked)}
                     />{" "}
                     {i.nome}
                   </label>
                   {i.tamanho != null && ` (${mb(i.tamanho)})`}
+                  {i.bloqueado && <div>{i.bloqueado}</div>}
                   {secao === "Projetos" && i.nota && <div>{i.nota}</div>}
                   <div style={{ background: "var(--trilho)", height: 6, borderRadius: 3 }}>
                     <div

@@ -15,27 +15,27 @@ const MIN_BYTES: u64 = 1024 * 1024; // ignora o que tiver menos de 1 MB
 /// Adiciona um item somando o tamanho de vários caminhos.
 /// `comandos = None` → gera "limpar conteúdo" para cada caminho.
 #[allow(clippy::too_many_arguments)]
-pub fn add(
+pub fn add<'a>(
     plat: &dyn Plataforma,
-    itens: &mut Vec<Item>,
+    itens: &'a mut Vec<Item>,
     secao: Secao,
     nome: &str,
     caminhos: Vec<Option<PathBuf>>,
     risco: Risco,
     nota: &str,
     comandos: Option<Vec<String>>,
-) {
+) -> Option<&'a mut Item> {
     let caminhos: Vec<PathBuf> = caminhos
         .into_iter()
         .flatten()
         .filter(|p| p.exists())
         .collect();
     if caminhos.is_empty() {
-        return;
+        return None;
     }
     let total: u64 = caminhos.iter().map(|p| tamanho(p)).sum();
     if total < MIN_BYTES {
-        return;
+        return None;
     }
     let detalhe = match caminhos.len() {
         1 => caminhos[0].display().to_string(),
@@ -59,7 +59,10 @@ pub fn add(
         caminhos,
         so_conteudo,
         acao_admin: None,
+        bloqueio: None,
+        bloqueado: None,
     });
+    itens.last_mut()
 }
 
 /// Pasta Downloads do usuário, se existir.
@@ -145,6 +148,8 @@ pub fn varrer_downloads_com(
             caminhos: vec![e.path().to_path_buf()],
             so_conteudo: false,
             acao_admin: None,
+            bloqueio: None,
+            bloqueado: None,
         };
         ao_achar(&item);
         it.push(item);

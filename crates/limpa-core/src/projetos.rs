@@ -235,6 +235,8 @@ pub(crate) fn varrer_com_limiar(
                         caminhos: vec![caminho.to_path_buf()],
                         so_conteudo: false,
                         acao_admin: None,
+                        bloqueio: None,
+                        bloqueado: None,
                     };
                     ao_achar_projeto(&item);
                     projetos.push(item);
@@ -272,6 +274,8 @@ pub(crate) fn varrer_com_limiar(
                     caminhos: vec![caminho.to_path_buf()],
                     so_conteudo: false,
                     acao_admin: None,
+                    bloqueio: None,
+                    bloqueado: None,
                 });
             }
         }
