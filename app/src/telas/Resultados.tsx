@@ -109,7 +109,12 @@ export default function Resultados({
       {secoes.map(([secao, titulo]) => {
         const lista = visiveis
           .filter((i) => i.secao === secao)
-          .sort((a, b) => (b.tamanho ?? -1) - (a.tamanho ?? -1));
+          .sort((a, b) => {
+            if (secao === "Projetos" && (a.risco === "Seguro") !== (b.risco === "Seguro")) {
+              return a.risco === "Seguro" ? -1 : 1;
+            }
+            return (b.tamanho ?? -1) - (a.tamanho ?? -1);
+          });
         if (!lista.length) return null;
         const selecionaveis = lista.filter((i) => !i.bloqueado);
         const total = lista.reduce((t, i) => t + (i.tamanho ?? 0), 0);
@@ -145,6 +150,7 @@ export default function Resultados({
                   </label>
                   {i.tamanho != null && ` (${mb(i.tamanho)})`}
                   {i.bloqueado && <div>{i.bloqueado}</div>}
+                  {secao === "Projetos" && i.nota && <div>{i.nota}</div>}
                   <div style={{ background: "var(--trilho)", height: 6, borderRadius: 3 }}>
                     <div
                       style={{ width: `${((i.tamanho ?? 0) / maior) * 100}%`, height: 6, borderRadius: 3, background: tag.cor }}

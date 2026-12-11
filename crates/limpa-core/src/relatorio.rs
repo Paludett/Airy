@@ -15,8 +15,13 @@ pub fn por_secao(itens: &[Item]) -> BTreeMap<Secao, Vec<&Item>> {
     for i in itens {
         mapa.entry(i.secao).or_default().push(i);
     }
-    for lista in mapa.values_mut() {
-        lista.sort_by_key(|a| std::cmp::Reverse(a.tamanho));
+    for (secao, lista) in &mut mapa {
+        lista.sort_by_key(|a| {
+            (
+                *secao == Secao::Projetos && a.risco != Risco::Seguro,
+                std::cmp::Reverse(a.tamanho),
+            )
+        });
     }
     mapa
 }
