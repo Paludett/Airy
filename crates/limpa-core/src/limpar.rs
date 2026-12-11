@@ -251,15 +251,23 @@ pub fn executar_cancelavel(
             r.ok = false;
             r.erro = Some("só comando: o app não executa, rode o comando mostrado".into());
         }
-        // Duplicados: a cópia mantida tem de existir e nunca pode estar entre as apagadas.
-        if i.mantido
-            .as_ref()
-            .is_some_and(|m| !m.is_file() || i.caminhos.contains(m))
-        {
-            r.ok = false;
-            r.erro = Some("a cópia que ficaria sumiu: nada foi apagado".into());
-            out.push(r);
-            continue;
+        // Duplicados: a cópia mantida tem de existir, não pode estar entre as apagadas e ainda
+        // precisa ter o conteúdo das outras (pode ter sido editada depois da varredura).
+        if let Some(m) = &i.mantido {
+            let ok = m.is_file()
+                && !i.caminhos.contains(m)
+                && i.caminhos.iter().all(|c| {
+                    let tam = |p: &Path| fs::symlink_metadata(p).ok().map(|x| x.len());
+                    tam(c).is_some()
+                        && tam(c) == tam(m)
+                        && crate::duplicados::iguais(m, c, token).unwrap_or(false)
+                });
+            if !ok {
+                r.ok = false;
+                r.erro = Some("a cópia mantida mudou ou sumiu: nada foi apagado".into());
+                out.push(r);
+                continue;
+            }
         }
         let mut erros = Vec::new();
         // Ação de administrador: só as do enum fechado, e no lugar dos caminhos.
@@ -419,6 +427,22 @@ mod testes {
         p.mantido = Some(b.clone());
         assert!(!c.run(&[p], false).itens[0].ok);
         assert!(b.exists());
+    }
+
+    #[test]
+    fn duplicado_recusa_se_a_copia_mantida_foi_editada() {
+        let c = cena();
+        let (a, b) = (c.home.join("a"), c.home.join("b"));
+        fs::write(&a, b"xx").unwrap();
+        fs::write(&b, b"xx").unwrap();
+        let mut p = plano("dup", vec![b.clone()], Destino::Lixeira, false);
+        p.mantido = Some(a.clone());
+        fs::write(&a, b"yy").unwrap(); // mesmo tamanho, conteúdo novo
+        assert!(!c.run(&[p.clone()], false).itens[0].ok);
+        assert!(b.exists());
+        fs::write(&a, b"xx").unwrap();
+        assert!(c.run(&[p], false).itens[0].ok);
+        assert!(!b.exists());
     }
 
     #[test]

@@ -51,7 +51,7 @@ fn hash_completo(p: &Path, token: &Token) -> io::Result<[u8; 32]> {
     }
 }
 
-fn iguais(a: &Path, b: &Path, token: &Token) -> io::Result<bool> {
+pub(crate) fn iguais(a: &Path, b: &Path, token: &Token) -> io::Result<bool> {
     let (mut fa, mut fb) = (File::open(a)?, File::open(b)?);
     let (mut ba, mut bb) = (vec![0u8; 1 << 16], vec![0u8; 1 << 16]);
     loop {
