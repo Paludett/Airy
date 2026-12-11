@@ -25,9 +25,11 @@ const RISCOS: Risco[] = ["Seguro", "Revisar", "Cuidado", "Info"];
 export default function Resultados({
   itens,
   onRemovidos,
+  ativa,
 }: {
   itens: Item[];
   onRemovidos: (ids: string[]) => void;
+  ativa: boolean;
 }) {
   const { t } = useT();
   const [secoes, setSecoes] = useState<[Secao, string][]>([]);
@@ -72,7 +74,7 @@ export default function Resultados({
   useEffect(() => {
     invoke<[Secao, string][]>("secoes").then(setSecoes);
     invoke<Config>("ler_config").then((c) => setModoSeguro(c.modo_seguro));
-  }, []);
+  }, [ativa]); // recarrega ao voltar à aba (idioma/modo seguro podem ter mudado)
   const maior = Math.max(1, ...itens.map((i) => i.tamanho ?? 0));
 
   if (revisando && !modoSeguro)

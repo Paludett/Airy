@@ -84,12 +84,10 @@ function Conteudo({ onIdioma }: { onIdioma: (i: string) => void }) {
           {t("nav.config")}
         </button>
       </nav>
-      {tela === "config" ? (
-        <Configuracoes onIdioma={onIdioma} />
-      ) : tela === "historico" ? (
-        <Historico />
-      ) : (
-        <>
+      {tela === "config" && <Configuracoes onIdioma={onIdioma} />}
+      {tela === "historico" && <Historico />}
+      {/* sempre montado, só escondido: preserva seleção/filtros/revisão ao trocar de aba */}
+      <div hidden={tela !== "varredura"}>
       <button onClick={varrer} disabled={carregando}>
         {carregando ? t("app.varrendo") : t("app.varrer")}
       </button>{" "}
@@ -107,9 +105,9 @@ function Conteudo({ onIdioma }: { onIdioma: (i: string) => void }) {
       {fim && <Resultados
           itens={itens}
           onRemovidos={(ok) => setItens((v) => v.filter((i) => !ok.includes(`${i.secao}|${i.nome}|${i.detalhe}`)))}
+          ativa={tela === "varredura"}
         />}
-        </>
-      )}
+      </div>
     </main>
   );
 }
