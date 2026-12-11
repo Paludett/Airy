@@ -414,10 +414,7 @@ fn caches_apps_terceiros(ctx: &Ctx, it: &mut Vec<Item>) {
         it,
         c,
         "Cache do Teams (clássico)",
-        chromium(sub(ctx.roaming.clone(), &["Microsoft", "Teams"]), &[])
-            .into_iter()
-            .take(4)
-            .collect(),
+        chromium(sub(ctx.roaming.clone(), &["Microsoft", "Teams"]), &[]),
         Risco::Seguro,
         "Feche o Teams (inclusive na bandeja) antes de limpar.",
         None,
@@ -470,13 +467,12 @@ fn caches_apps_terceiros(ctx: &Ctx, it: &mut Vec<Item>) {
         c,
         "Telegram: mídia em cache",
         vec![sub(ctx.roaming.clone(), &["Telegram Desktop", "tdata", "user_data"])],
-        Risco::Revisar,
+        Risco::Info,
         "Limpe pelo próprio Telegram (Configurações > Avançado > Gerenciar armazenamento). Não apague a pasta tdata: ela guarda sua sessão.",
         Some(Vec::new()),
     ) {
         i.caminhos.clear();
         i.so_conteudo = false;
-        i.bloqueio = Some(b("Telegram", &["telegram"]));
     }
     if let Some(i) = add(
         &Windows,
@@ -487,13 +483,12 @@ fn caches_apps_terceiros(ctx: &Ctx, it: &mut Vec<Item>) {
             ctx.local.clone(),
             &["Packages", "5319275A.WhatsAppDesktop_cv1g1gvanyjgm", "LocalState"],
         )],
-        Risco::Cuidado,
+        Risco::Info,
         "Aqui ficam as fotos, vídeos e arquivos das suas conversas. Só informativo: gerencie pelo próprio WhatsApp.",
         Some(Vec::new()),
     ) {
         i.caminhos.clear();
         i.so_conteudo = false;
-        i.bloqueio = Some(b("WhatsApp", &["whatsapp", "whatsapp.root"]));
     }
     let shader_nota = "Apagar força recompilar shaders: jogos vão engasgar nas primeiras partidas. Só limpe se estiver enorme ou com bug gráfico.";
     add(
@@ -505,7 +500,7 @@ fn caches_apps_terceiros(ctx: &Ctx, it: &mut Vec<Item>) {
             .iter()
             .map(|d| sub(ctx.local.clone(), &["AMD", d]))
             .collect(),
-        Risco::Seguro,
+        Risco::Revisar,
         shader_nota,
         None,
     );
@@ -515,7 +510,7 @@ fn caches_apps_terceiros(ctx: &Ctx, it: &mut Vec<Item>) {
         c,
         "Shader cache Intel",
         vec![sub(ctx.local.clone(), &["Intel", "ShaderCache"])],
-        Risco::Seguro,
+        Risco::Revisar,
         shader_nota,
         None,
     );
@@ -1215,7 +1210,10 @@ mod testes {
         assert!(slack.bloqueio.is_some());
         let teams = nome("Cache do Teams (clássico)").unwrap();
         assert!(teams.bloqueio.is_some());
-        assert!(nome("Shader cache Intel").is_some());
+        assert!(matches!(
+            nome("Shader cache Intel").unwrap().risco,
+            Risco::Revisar
+        ));
 
         for i in &it {
             for p in &i.caminhos {
@@ -1233,6 +1231,7 @@ mod testes {
         for n in ["Telegram: mídia em cache", "WhatsApp: mídia das conversas"] {
             let i = nome(n).unwrap();
             assert!(i.caminhos.is_empty() && i.comandos.is_empty() && i.tamanho.is_some());
+            assert!(i.bloqueio.is_none() && matches!(i.risco, Risco::Info));
         }
     }
 
