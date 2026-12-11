@@ -224,6 +224,7 @@ impl MacOs {
                 acao_admin: None,
                 bloqueio: None,
                 bloqueado: None,
+                mantido: None,
             });
         }
 
@@ -477,6 +478,7 @@ mod testes {
             acao_admin: None,
             bloqueio: None,
             bloqueado: None,
+            mantido: None,
         }));
         assert!(
             todos.is_empty(),

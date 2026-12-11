@@ -143,6 +143,7 @@ mod testes {
             bloqueio: None,
             so_conteudo: false,
             comandos: vec![],
+            mantido: None,
         }
     }
     fn res(id: &str, ok: bool) -> ResultadoItem {

@@ -54,6 +54,10 @@ pub struct ItemPlano {
     /// Pasta cujo CONTEÚDO é apagado (a pasta fica). `false`: o próprio caminho é removido.
     pub so_conteudo: bool,
     pub comandos: Vec<String>,
+    /// Duplicados: cópia que precisa continuar existindo (revalidada na execução).
+    #[serde(skip)]
+    #[cfg_attr(feature = "ts", ts(skip))]
+    pub mantido: Option<PathBuf>,
 }
 
 #[derive(Clone, Debug, Serialize)]
@@ -114,6 +118,7 @@ impl Sessao {
                 bloqueio: i.bloqueio,
                 so_conteudo: i.so_conteudo,
                 comandos: i.comandos.clone(),
+                mantido: i.mantido.clone(),
             });
         }
         Ok(itens)
@@ -197,6 +202,7 @@ mod testes {
             acao_admin: None,
             bloqueio: None,
             bloqueado: None,
+            mantido: None,
         }
     }
 

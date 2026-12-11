@@ -73,6 +73,7 @@ pub fn itens_win32(
             acao_admin: None,
             bloqueio: None,
             bloqueado: None,
+            mantido: None,
         });
     }
     itens
@@ -120,6 +121,7 @@ pub fn itens_appx(plat: &dyn Plataforma) -> Vec<Item> {
             acao_admin: None,
             bloqueio: None,
             bloqueado: None,
+            mantido: None,
         });
     }
     itens

@@ -61,6 +61,7 @@ pub fn add<'a>(
         acao_admin: None,
         bloqueio: None,
         bloqueado: None,
+        mantido: None,
     });
     itens.last_mut()
 }
@@ -150,6 +151,7 @@ pub fn varrer_downloads_com(
             acao_admin: None,
             bloqueio: None,
             bloqueado: None,
+            mantido: None,
         };
         ao_achar(&item);
         it.push(item);

@@ -8,4 +8,8 @@ min_programa: number,
 /**
  * Tamanho mínimo (bytes) para listar um arquivo como gigante.
  */
-min_gigante: number, };
+min_gigante: number, 
+/**
+ * Tamanho mínimo (bytes) para procurar duplicatas.
+ */
+min_duplicado: number, };

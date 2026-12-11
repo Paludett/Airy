@@ -251,6 +251,16 @@ pub fn executar_cancelavel(
             r.ok = false;
             r.erro = Some("só comando: o app não executa, rode o comando mostrado".into());
         }
+        // Duplicados: a cópia mantida tem de existir e nunca pode estar entre as apagadas.
+        if i.mantido
+            .as_ref()
+            .is_some_and(|m| !m.is_file() || i.caminhos.contains(m))
+        {
+            r.ok = false;
+            r.erro = Some("a cópia que ficaria sumiu: nada foi apagado".into());
+            out.push(r);
+            continue;
+        }
         let mut erros = Vec::new();
         // Ação de administrador: só as do enum fechado, e no lugar dos caminhos.
         let caminhos: &[PathBuf] = if i.acao_admin.is_some() {
@@ -389,7 +399,26 @@ mod testes {
             tamanho: None,
             so_conteudo,
             comandos: vec![],
+            mantido: None,
         }
+    }
+
+    #[test]
+    fn duplicado_recusa_se_a_copia_mantida_sumiu() {
+        let c = cena();
+        let (a, b) = (c.home.join("a"), c.home.join("b"));
+        fs::write(&a, b"x").unwrap();
+        fs::write(&b, b"x").unwrap();
+        let mut p = plano("dup", vec![b.clone()], Destino::Lixeira, false);
+        p.mantido = Some(a.clone());
+        fs::remove_file(&a).unwrap();
+        let r = c.run(&[p.clone()], false);
+        assert!(!r.itens[0].ok);
+        assert!(b.exists());
+        // mantida entre as apagadas: também recusa
+        p.mantido = Some(b.clone());
+        assert!(!c.run(&[p], false).itens[0].ok);
+        assert!(b.exists());
     }
 
     #[test]

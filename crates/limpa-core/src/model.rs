@@ -38,12 +38,13 @@ pub enum Secao {
     Projetos,
     Downloads,
     Gigantes,
+    Duplicados,
     Sistema,
 }
 
 impl Secao {
     /// Ordem de exibição (a mesma da declaração).
-    pub const TODAS: [Secao; 8] = [
+    pub const TODAS: [Secao; 9] = [
         Secao::Bloatware,
         Secao::AppsStore,
         Secao::ProgramasGrandes,
@@ -51,6 +52,7 @@ impl Secao {
         Secao::Projetos,
         Secao::Downloads,
         Secao::Gigantes,
+        Secao::Duplicados,
         Secao::Sistema,
     ];
 
@@ -63,6 +65,7 @@ impl Secao {
             Secao::Projetos => "Pastas de projeto regeneráveis (node_modules, target...)",
             Secao::Downloads => "Downloads antigos ou pesados",
             Secao::Gigantes => "Arquivos gigantes na sua pasta de usuário",
+            Secao::Duplicados => "Arquivos duplicados na sua pasta de usuário",
             Secao::Sistema => "Limpezas do sistema",
         }
     }
@@ -70,7 +73,7 @@ impl Secao {
     /// Quantos itens mostrar no terminal (o HTML mostra todos).
     pub fn limite_terminal(self) -> usize {
         match self {
-            Secao::ProgramasGrandes | Secao::Gigantes | Secao::Downloads => 12,
+            Secao::ProgramasGrandes | Secao::Gigantes | Secao::Downloads | Secao::Duplicados => 12,
             _ => 25,
         }
     }
@@ -112,4 +115,9 @@ pub struct Item {
     #[cfg_attr(feature = "ts", ts(skip))]
     #[serde(default)]
     pub acao_admin: Option<crate::admin::AcaoAdmin>,
+    /// Duplicados: a cópia que fica. `caminhos` guarda só as outras; o backend recusa o item
+    /// se esta cópia sumir, então nunca se apaga o grupo inteiro.
+    #[cfg_attr(feature = "ts", ts(type = "string | null"))]
+    #[serde(default)]
+    pub mantido: Option<std::path::PathBuf>,
 }

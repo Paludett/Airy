@@ -79,6 +79,7 @@ pub fn itens(saida: Option<&str>) -> Vec<Item> {
             acao_admin: None,
             bloqueio: None,
             bloqueado: None,
+            mantido: None,
         });
     }
     it

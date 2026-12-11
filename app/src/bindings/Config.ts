@@ -18,6 +18,10 @@ min_programa: number | null,
  */
 min_gigante: number | null, 
 /**
+ * Limiar (bytes) de arquivo duplicado; `None` = padrão do core (1 MiB).
+ */
+min_duplicado: number | null, 
+/**
  * Só varredura e relatório: executar limpeza é recusado (`exigir_modo_normal`).
  */
 modo_seguro: boolean, 

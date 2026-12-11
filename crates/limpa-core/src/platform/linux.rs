@@ -564,6 +564,7 @@ impl Linux {
                     so_conteudo: false,
                     acao_admin: Some(AcaoAdmin::VacuumJournal),
                     bloqueado: None,
+                    mantido: None,
                     bloqueio: None,
                 });
             }
@@ -585,6 +586,7 @@ impl Linux {
                 acao_admin: None,
                 bloqueio: None,
                 bloqueado: None,
+                mantido: None,
             });
         }
         for (nome, sub, cmd, ger) in [
