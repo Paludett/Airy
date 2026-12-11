@@ -1,6 +1,5 @@
-//! Plataforma Linux: mede caches e sugere comandos em texto. A varredura só lê (`journalctl
-//! --disk-usage` e `flatpak list`). Executar é só via `elevar` (pkexec, programa e argumentos
-//! fixos vindos de `AcaoAdmin`, por ação); o app nunca roda `snap`, só sugere o comando.
+//! Plataforma Linux: mede caches e sugere comandos em texto. A varredura só lê.
+//! Limpezas elevadas no app usam `elevar` (pkexec e argumentos fixos de `AcaoAdmin`).
 
 use super::Plataforma;
 use crate::admin::{AcaoAdmin, Gerenciador};
@@ -153,6 +152,204 @@ pub(super) fn saida(cmd: &str, args: &[&str]) -> Option<String> {
         .ok()
         .filter(|o| o.status.success())?;
     Some(String::from_utf8_lossy(&o.stdout).into_owned())
+}
+
+fn item_comando_sistema(
+    nome: &str,
+    detalhe: String,
+    tamanho: Option<u64>,
+    risco: Risco,
+    nota: &str,
+    comando: String,
+) -> Item {
+    Item {
+        secao: Secao::Sistema,
+        nome: nome.into(),
+        detalhe,
+        tamanho,
+        risco,
+        nota: nota.into(),
+        comandos: vec![comando],
+        caminhos: Vec::new(),
+        so_conteudo: false,
+        acao_admin: None,
+    }
+}
+
+fn item_coredumps(raiz: &Path) -> Option<Item> {
+    if !fs::symlink_metadata(raiz).ok()?.is_dir() {
+        return None;
+    }
+    let bytes: u64 = fs::read_dir(raiz)
+        .ok()?
+        .flatten()
+        .filter(|e| e.file_type().is_ok_and(|t| t.is_file()))
+        .map(|e| tamanho(&e.path()))
+        .sum();
+    (bytes > 0).then(|| {
+        item_comando_sistema(
+            "Coredumps do systemd",
+            raiz.display().to_string(),
+            Some(bytes),
+            Risco::Seguro,
+            "Remove arquivos de diagnóstico de falhas. Precisa de sudo.",
+            format!("sudo find {} -maxdepth 1 -type f -delete", sh_path(raiz)),
+        )
+    })
+}
+
+fn parse_apt_kernels(plano: &str, em_uso: &str) -> Option<usize> {
+    let mut total = 0;
+    for linha in plano.lines() {
+        let mut campos = linha.split_whitespace();
+        if !matches!(campos.next(), Some("Purg" | "Remv")) {
+            continue;
+        }
+        let Some(pacote) = campos.next().and_then(|p| p.split(':').next()) else {
+            continue;
+        };
+        let Some(versao) = pacote.strip_prefix("linux-image-") else {
+            continue;
+        };
+        let versao = versao.strip_prefix("unsigned-").unwrap_or(versao);
+        if versao == em_uso {
+            return None;
+        }
+        if versao.starts_with(|c: char| c.is_ascii_digit()) {
+            total += 1;
+        }
+    }
+    Some(total)
+}
+
+const LIMITE_SONDAGEM: Duration = Duration::from_secs(5);
+
+fn plano_rpm_kernels(saida: &str, em_uso: &str) -> Option<(usize, String)> {
+    let mut versoes = saida
+        .lines()
+        .filter_map(|linha| linha.strip_prefix("kernel-core "))
+        .filter(|versao| {
+            versao.starts_with(|c: char| c.is_ascii_digit())
+                && versao
+                    .chars()
+                    .all(|c| c.is_ascii_alphanumeric() || matches!(c, '.' | '_' | '-' | '+'))
+        });
+    let ultima_instalada = versoes.next_back()?;
+    let pacotes: Vec<_> = versoes
+        .filter(|versao| *versao != em_uso && *versao != ultima_instalada)
+        .map(|versao| format!("kernel-core-{versao}"))
+        .collect();
+    (!pacotes.is_empty()).then(|| {
+        let comando = format!(
+            "sudo dnf --setopt=protect_running_kernel=True remove {}",
+            pacotes.join(" ")
+        );
+        (pacotes.len(), comando)
+    })
+}
+
+fn item_kernels_antigos() -> Option<Item> {
+    let release = super::saida_com_timeout("uname", &["-r"], LIMITE_SONDAGEM)?;
+    let em_uso = release.trim();
+    if em_uso.is_empty() {
+        return None;
+    }
+
+    let (total, comando) = if let Some(plano) = super::saida_com_timeout(
+        "env",
+        &[
+            "LC_ALL=C",
+            "apt-get",
+            "-s",
+            "-o",
+            "APT::Protect-Kernels=true",
+            "autoremove",
+            "--purge",
+        ],
+        LIMITE_SONDAGEM,
+    ) {
+        (
+            parse_apt_kernels(&plano, em_uso)?,
+            "sudo apt -o APT::Protect-Kernels=true autoremove --purge".into(),
+        )
+    } else {
+        let instalados = super::saida_com_timeout(
+            "rpm",
+            &[
+                "-q",
+                "--qf",
+                r"%{NAME} %{VERSION}-%{RELEASE}.%{ARCH}
+",
+                "kernel-core",
+            ],
+            LIMITE_SONDAGEM,
+        )?;
+        plano_rpm_kernels(&instalados, em_uso)?
+    };
+
+    (total > 0).then(|| {
+        item_comando_sistema(
+            "Kernels antigos",
+            format!("{total} pacote(s) de kernel antigo"),
+            None,
+            Risco::Revisar,
+            "Revise a transação antes de confirmar. Precisa de sudo.",
+            comando,
+        )
+    })
+}
+
+// A API do Flatpak considera dependências, extensões e pins. A CLI não oferece
+// uma simulação de uninstall --unused. PyGObject e o typelib são opcionais.
+const CONSULTAR_FLATPAK_SEM_USO: &str = r#"
+import gi
+gi.require_version("Flatpak", "1.0")
+from gi.repository import Flatpak, GLib
+
+for instalacao in [Flatpak.Installation.new_user(), *Flatpak.get_system_installations()]:
+    try:
+        refs = instalacao.list_unused_refs()
+    except GLib.Error:
+        continue
+    for ref in refs:
+        print(ref.format_ref(), ref.get_installed_size(), sep="	")
+"#;
+
+fn parse_flatpak_sem_uso(saida: &str) -> (usize, u64) {
+    saida
+        .lines()
+        .filter_map(|linha| {
+            let (referencia, bytes) = linha.split_once('\t')?;
+            let partes: Vec<_> = referencia.split('/').collect();
+            if !matches!(partes.as_slice(), ["runtime", id, arch, branch]
+                if !id.is_empty() && !arch.is_empty() && !branch.is_empty())
+            {
+                return None;
+            }
+            bytes.parse::<u64>().ok()
+        })
+        .fold((0, 0u64), |(total, bytes), tamanho| {
+            (total + 1, bytes.saturating_add(tamanho))
+        })
+}
+
+fn item_flatpak_sem_uso() -> Option<Item> {
+    let refs = super::saida_com_timeout(
+        "python3",
+        &["-I", "-c", CONSULTAR_FLATPAK_SEM_USO],
+        LIMITE_SONDAGEM,
+    )?;
+    let (total, bytes) = parse_flatpak_sem_uso(&refs);
+    (total > 0).then(|| {
+        item_comando_sistema(
+            "Runtimes Flatpak sem uso",
+            format!("{total} runtime(s) e extensão(ões) sem uso"),
+            (bytes > 0).then_some(bytes),
+            Risco::Seguro,
+            "O Flatpak verifica quais runtimes e extensões podem ser removidos.",
+            "flatpak uninstall --unused".into(),
+        )
+    })
 }
 
 impl Linux {
@@ -323,6 +520,9 @@ impl Linux {
         let mut it = Vec::new();
         let s = Secao::Sistema;
         if self.externo {
+            it.extend(item_coredumps(Path::new("/var/lib/systemd/coredump")));
+            it.extend(item_kernels_antigos());
+            it.extend(item_flatpak_sem_uso());
             if let Some(b) = saida("journalctl", &["--disk-usage"]).and_then(|o| parse_journal(&o))
             {
                 it.push(Item {
@@ -529,6 +729,72 @@ mod testes {
     fn encher(p: PathBuf) {
         fs::create_dir_all(&p).unwrap();
         fs::write(p.join("x.bin"), vec![0u8; 2 * 1024 * 1024]).unwrap();
+    }
+
+    #[test]
+    fn apt_conta_imagens_versionadas_e_rejeita_remocao_do_kernel_em_uso() {
+        let plano = "Purg linux-image-6.1.0-30-amd64 [6.1.124]\n\
+                     Remv linux-image-unsigned-6.1.0-31-amd64:amd64 [6.1.128]\n\
+                     Purg linux-headers-6.1.0-30-amd64 [6.1.124]\n\
+                     Purg linux-image-amd64 [6.1.128]";
+        assert_eq!(parse_apt_kernels(plano, "6.1.0-32-amd64"), Some(2));
+        assert_eq!(parse_apt_kernels(plano, "6.1.0-31-amd64"), None);
+        assert_eq!(parse_apt_kernels("0 to remove", "6.1.0-32-amd64"), Some(0));
+    }
+
+    #[test]
+    fn comando_dnf_inclui_apenas_kernels_antigos_com_versoes_seguras() {
+        let instalados = "kernel-core 6.18.1-200.fc43.x86_64\n\
+                          kernel-core 6.19.1-200.fc43.x86_64\n\
+                          kernel-core 6.19.10-200.fc43.x86_64\n\
+                          kernel-modules-core 6.19.1-200.fc43.x86_64\n\
+                          kernel-core 6.19.2;echo";
+        let (total, comando) = plano_rpm_kernels(instalados, "6.19.10-200.fc43.x86_64").unwrap();
+        assert_eq!(total, 2);
+        assert_eq!(
+            comando,
+            "sudo dnf --setopt=protect_running_kernel=True remove kernel-core-6.18.1-200.fc43.x86_64 kernel-core-6.19.1-200.fc43.x86_64"
+        );
+        assert!(plano_rpm_kernels(
+            "kernel-core 6.19.10-200.fc43.x86_64",
+            "6.19.10-200.fc43.x86_64"
+        )
+        .is_none());
+    }
+
+    #[test]
+    fn comando_dnf_preserva_o_ultimo_kernel_quando_o_mais_antigo_esta_em_uso() {
+        let instalados = "kernel-core 6.18.1-200.fc43.x86_64\n\
+                          kernel-core 6.19.1-200.fc43.x86_64\n\
+                          kernel-core 6.19.10-200.fc43.x86_64\n";
+        let (total, comando) = plano_rpm_kernels(instalados, "6.18.1-200.fc43.x86_64").unwrap();
+        assert_eq!(total, 1);
+        assert_eq!(
+            comando,
+            "sudo dnf --setopt=protect_running_kernel=True remove kernel-core-6.19.1-200.fc43.x86_64"
+        );
+    }
+
+    #[test]
+    fn flatpak_soma_apenas_refs_de_runtime_validas() {
+        let refs = "runtime/org.example.Platform/x86_64/42\t1024\n\
+                    runtime/org.example.Platform.Locale/x86_64/42\t256\n\
+                    app/org.example.App/x86_64/stable\t512\n\
+                    runtime/incompleto\t64\n\
+                    runtime/org.example.Sdk/x86_64/42\tinválido";
+        assert_eq!(parse_flatpak_sem_uso(refs), (2, 1280));
+        assert_eq!(parse_flatpak_sem_uso(""), (0, 0));
+    }
+
+    #[test]
+    fn coredumps_so_sugere_limpeza_quando_ha_arquivos() {
+        let d = tempfile::tempdir().unwrap();
+        assert!(item_coredumps(d.path()).is_none());
+        encher(d.path().to_owned());
+        let item = item_coredumps(d.path()).unwrap();
+        assert_eq!(item.tamanho, Some(2 * 1024 * 1024));
+        assert_eq!(item.risco, Risco::Seguro);
+        assert!(item.caminhos.is_empty() && item.acao_admin.is_none());
     }
 
     #[test]
