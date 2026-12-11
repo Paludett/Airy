@@ -27,6 +27,8 @@ pub struct Config {
     pub tema: String,
     /// "auto" (idioma do sistema), "pt-BR" ou "en".
     pub idioma: String,
+    /// Meses de 30 dias sem atividade para considerar um projeto parado.
+    pub meses_projeto_parado: u32,
 }
 
 impl Default for Config {
@@ -39,6 +41,7 @@ impl Default for Config {
             modo_seguro: false,
             tema: "auto".into(),
             idioma: "auto".into(),
+            meses_projeto_parado: 3,
         }
     }
 }

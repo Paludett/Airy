@@ -28,4 +28,8 @@ tema: string,
 /**
  * "auto" (idioma do sistema), "pt-BR" ou "en".
  */
-idioma: string, };
+idioma: string, 
+/**
+ * Meses de 30 dias sem atividade para considerar um projeto parado.
+ */
+meses_projeto_parado: number, };

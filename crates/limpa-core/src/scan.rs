@@ -91,6 +91,8 @@ pub fn escanear_com(
     eventos: Option<&Sender<Evento>>,
     token: &Token,
 ) -> Vec<Item> {
+    let cfg = Config::carregar(plat);
+    let meses = cfg.meses_projeto_parado;
     let mut etapas: Vec<Etapa> = vec![
         (
             "Lendo programas instalados",
@@ -137,15 +139,20 @@ pub fn escanear_com(
         etapas.push((
             "Varrendo a pasta do usuário (projetos e arquivos gigantes)",
             Box::new(move |t, ao| {
-                let r =
-                    projetos::varrer_com(plat, o.min_gigante, espaco::pasta_downloads(plat), t, ao);
+                let r = projetos::varrer_com_limiar(
+                    plat,
+                    o.min_gigante,
+                    espaco::pasta_downloads(plat),
+                    t,
+                    meses,
+                    ao,
+                );
                 r.gigantes
             }),
         ));
     }
 
     // Protegidos nunca saem (invariante): filtra antes de emitir eventos e de devolver.
-    let cfg = Config::carregar(plat);
     let home = plat.pasta_usuario();
     let prot = Protegidos::de(&cfg);
     let oculto = |i: &Item| prot.protegido(i) || cfg.ignorado(i, home.as_deref());
@@ -176,6 +183,9 @@ pub fn escanear_com(
             };
             let resto = f(token, &ao_achar);
             let mut v = achados.into_inner().unwrap();
+            v.sort_by_key(|i| {
+                i.secao == crate::model::Secao::Projetos && i.risco != crate::model::Risco::Seguro
+            });
             for i in resto {
                 if !oculto(&i) {
                     emitir(Evento::ItemEncontrado(i.clone()));
@@ -324,6 +334,105 @@ mod testes {
             evs.last(),
             Some(Evento::Fim { cancelado: false, total }) if *total == itens.len()
         ));
+    }
+
+    #[test]
+    fn projetos_ordenados_por_atividade_e_limiar_configuravel() {
+        let d = tempfile::tempdir().unwrap();
+        let plat = Falsa(d.path().into());
+        for (nome, dias, mb) in [("ativo", 2, 13), ("parado", 125, 11)] {
+            let projeto = d.path().join(nome);
+            fs::create_dir_all(projeto.join("node_modules")).unwrap();
+            fs::File::create(projeto.join("node_modules/lib.bin"))
+                .unwrap()
+                .set_len(mb * 1024 * 1024)
+                .unwrap();
+            fs::File::create(projeto.join("fonte.js"))
+                .unwrap()
+                .set_modified(
+                    std::time::SystemTime::now()
+                        - std::time::Duration::from_secs(dias * 86400 + 60),
+                )
+                .unwrap();
+        }
+        let varrer = || {
+            escanear_com(&plat, &opcoes(), None, &Token::novo())
+                .into_iter()
+                .filter(|i| i.secao == Secao::Projetos)
+                .collect::<Vec<_>>()
+        };
+        let itens = varrer();
+        assert_eq!(itens.len(), 2);
+        assert!(itens[0].nota.contains("parado há 4 meses"));
+        assert_eq!(itens[0].risco, Risco::Seguro);
+        assert!(itens[1].nota.contains("mexido há 2 dias"));
+        assert_eq!(itens[1].risco, Risco::Revisar);
+        assert_eq!(
+            crate::relatorio::por_secao(&itens)[&Secao::Projetos][0].nome,
+            itens[0].nome
+        );
+
+        Config {
+            meses_projeto_parado: 5,
+            ..Config::default()
+        }
+        .salvar(&plat)
+        .unwrap();
+        assert!(varrer().iter().all(|i| i.risco == Risco::Revisar));
+    }
+
+    #[test]
+    fn artefato_na_raiz_do_perfil_tem_atividade_desconhecida() {
+        let d = tempfile::tempdir().unwrap();
+        let artefato = d.path().join("node_modules");
+        fs::create_dir(&artefato).unwrap();
+        fs::File::create(artefato.join("lib.bin"))
+            .unwrap()
+            .set_len(11 * 1024 * 1024)
+            .unwrap();
+        fs::write(d.path().join("fonte.js"), "").unwrap();
+
+        let itens = escanear_com(&Falsa(d.path().into()), &opcoes(), None, &Token::novo());
+        let projeto = itens.iter().find(|i| i.secao == Secao::Projetos).unwrap();
+        assert_eq!(projeto.caminhos, vec![artefato]);
+        assert_eq!(projeto.risco, Risco::Revisar);
+        assert!(projeto.nota.contains("atividade desconhecida"));
+    }
+
+    #[test]
+    fn reconhece_os_novos_artefatos_em_perfil_falso() {
+        let d = tempfile::tempdir().unwrap();
+        for (projeto, marcador, artefatos) in [
+            ("dotnet", "App.csproj", &["bin", "obj"][..]),
+            ("flutter", "pubspec.yaml", &["build"][..]),
+            ("unity", "ProjectSettings", &["Library", "Temp"][..]),
+            (
+                "unreal",
+                "Game.uproject",
+                &["Intermediate", "DerivedDataCache"][..],
+            ),
+        ] {
+            let raiz = d.path().join(projeto);
+            fs::create_dir(&raiz).unwrap();
+            if marcador == "ProjectSettings" {
+                fs::create_dir(raiz.join(marcador)).unwrap();
+            } else {
+                fs::write(raiz.join(marcador), "").unwrap();
+            }
+            for artefato in artefatos {
+                let pasta = raiz.join(artefato);
+                fs::create_dir(&pasta).unwrap();
+                fs::File::create(pasta.join("gerado.bin"))
+                    .unwrap()
+                    .set_len(11 * 1024 * 1024)
+                    .unwrap();
+            }
+        }
+        let itens = escanear_com(&Falsa(d.path().into()), &opcoes(), None, &Token::novo());
+        assert_eq!(
+            itens.iter().filter(|i| i.secao == Secao::Projetos).count(),
+            7
+        );
     }
 
     #[test]
@@ -489,6 +598,7 @@ mod testes {
         c.salvar(&plat).unwrap();
         assert_eq!(Config::carregar(&plat), c);
         assert_eq!(c.opcoes().min_gigante, 5);
+        assert_eq!(c.meses_projeto_parado, 3);
     }
 
     #[test]

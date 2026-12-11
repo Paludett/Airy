@@ -19,6 +19,7 @@ export default function Configuracoes({ onIdioma }: { onIdioma: (i: string) => v
   const [protegidos, setProtegidos] = useState("");
   const [prog, setProg] = useState("");
   const [gig, setGig] = useState("");
+  const [meses, setMeses] = useState("");
   const [msg, setMsg] = useState<string | null>(null);
 
   useEffect(() => {
@@ -28,6 +29,7 @@ export default function Configuracoes({ onIdioma }: { onIdioma: (i: string) => v
       setProtegidos(c.protegidos.join("\n"));
       setProg(paraMb(c.min_programa));
       setGig(paraMb(c.min_gigante));
+      setMeses(String(c.meses_projeto_parado));
     });
   }, []);
 
@@ -40,12 +42,18 @@ export default function Configuracoes({ onIdioma }: { onIdioma: (i: string) => v
       setMsg(t("cfg.limiares"));
       return;
     }
+    const mesesParado = Number(meses);
+    if (!meses.trim() || !Number.isInteger(mesesParado) || mesesParado < 0 || mesesParado > 0xffffffff) {
+      setMsg(t("cfg.mesesInvalido"));
+      return;
+    }
     const novo: Config = {
       ...cfg,
       pastas_ignoradas: linhas(ignoradas),
       protegidos: linhas(protegidos).map((s) => s.toLowerCase()),
       min_programa: paraBytes(prog),
       min_gigante: paraBytes(gig),
+      meses_projeto_parado: mesesParado,
     };
     try {
       await invoke("salvar_config", { config: novo });
@@ -91,6 +99,9 @@ export default function Configuracoes({ onIdioma }: { onIdioma: (i: string) => v
       <input value={prog} onChange={(e) => setProg(e.target.value)} inputMode="decimal" />
       <label style={campo}>{t("cfg.gigante")}</label>
       <input value={gig} onChange={(e) => setGig(e.target.value)} inputMode="decimal" />
+
+      <label style={campo} htmlFor="meses-projeto">{t("cfg.mesesProjeto")}</label>
+      <input id="meses-projeto" type="number" min={0} step={1} value={meses} onChange={(e) => setMeses(e.target.value)} />
 
       <label style={campo}>{t("cfg.ignoradas")}</label>
       <textarea rows={4} cols={60} placeholder={t("cfg.ignoradasEx")} value={ignoradas} onChange={(e) => setIgnoradas(e.target.value)} />
