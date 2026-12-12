@@ -1242,6 +1242,27 @@ impl Plataforma for Windows {
         super::autoinicio_win::ler()
     }
 
+    fn scanner_antivirus(&self) -> Option<crate::antivirus::Scanner> {
+        use crate::antivirus::{chave_versao, Scanner, Tipo};
+        let exe = |d: PathBuf| Some(d.join("MpCmdRun.exe")).filter(|p| p.is_file());
+        // Versão mais nova em ProgramData\...\Platform; senão a pasta antiga em Program Files.
+        let nova = env_dir("ProgramData")
+            .map(|d| d.join(r"Microsoft\Windows Defender\Platform"))
+            .and_then(|d| fs::read_dir(d).ok())
+            .and_then(|rd| {
+                rd.flatten()
+                    .filter(|e| e.path().is_dir())
+                    .max_by_key(|e| chave_versao(&e.file_name().to_string_lossy()))
+                    .and_then(|e| exe(e.path()))
+            });
+        let exe =
+            nova.or_else(|| env_dir("ProgramFiles").and_then(|d| exe(d.join("Windows Defender"))))?;
+        Some(Scanner {
+            tipo: Tipo::Defender,
+            exe,
+        })
+    }
+
     fn formato_script(&self) -> crate::script::FormatoScript {
         let c = |s: &str| s.to_string();
         crate::script::FormatoScript {

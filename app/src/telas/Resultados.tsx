@@ -41,6 +41,21 @@ export default function Resultados({
   const [revisando, setRevisando] = useState(false);
   const [modoSeguro, setModoSeguro] = useState(false);
   const [aviso, setAviso] = useState("");
+  const [av, setAv] = useState<string | null>(null); // antivírus disponível (null = esconde o botão)
+  const [avAtual, setAvAtual] = useState(""); // id em verificação (uma por vez)
+  const [avRes, setAvRes] = useState<Record<string, string>>({});
+  const verificar = async (id: string) => {
+    setAvAtual(id);
+    try {
+      setAvRes((r) => ({ ...r, [id]: "" }));
+      const txt = await invoke<string>("verificar_antivirus", { id });
+      setAvRes((r) => ({ ...r, [id]: txt }));
+    } catch (e) {
+      setAvRes((r) => ({ ...r, [id]: String(e) }));
+    } finally {
+      setAvAtual("");
+    }
+  };
   const exportar = async () => {
     const pasta = await invoke<string | null>("escolher_pasta");
     if (!pasta) return;
@@ -76,6 +91,7 @@ export default function Resultados({
     });
   useEffect(() => {
     invoke<[Secao, string][]>("secoes").then(setSecoes);
+    invoke<string | null>("antivirus_disponivel").then(setAv).catch(() => setAv(null));
     invoke<Config>("ler_config").then((c) => setModoSeguro(c.modo_seguro));
   }, [ativa]); // recarrega ao voltar à aba (idioma/modo seguro podem ter mudado)
   const maior = Math.max(1, ...itens.map((i) => i.tamanho ?? 0));
@@ -172,6 +188,17 @@ export default function Resultados({
                         : i.uso_meses === 0
                           ? t("res.usoRecente")
                           : t(i.uso_meses === 1 ? "res.usoMes" : "res.usoMeses", { n: i.uso_meses })}
+                    </div>
+                  )}
+                  {av && secao === "Autoinicio" && i.risco === "Revisar" && (
+                    <div>
+                      <button disabled={!!avAtual} onClick={() => verificar(chaveItem(i))}>
+                        {avAtual === chaveItem(i) ? t("res.avVerificando") : t("res.av")}
+                      </button>{" "}
+                      {avAtual === chaveItem(i) && (
+                        <button onClick={() => invoke("cancelar_antivirus")}>{t("res.avCancelar")}</button>
+                      )}
+                      {avRes[chaveItem(i)] && <div role="status">{avRes[chaveItem(i)]}</div>}
                     </div>
                   )}
                   {secao === "Projetos" && i.nota && <div>{i.nota}</div>}

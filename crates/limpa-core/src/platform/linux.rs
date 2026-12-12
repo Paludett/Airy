@@ -991,6 +991,13 @@ impl Plataforma for Linux {
         Vec::new()
     }
 
+    fn scanner_antivirus(&self) -> Option<crate::antivirus::Scanner> {
+        if !self.externo {
+            return None; // perfil falso (testes) nunca chama programa externo
+        }
+        super::clamav_em(&[Path::new("/usr/bin"), Path::new("/usr/local/bin")])
+    }
+
     fn autoinicio(&self) -> Vec<EntradaAutoinicio> {
         if !self.externo {
             return Vec::new();
