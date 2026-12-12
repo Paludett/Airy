@@ -197,6 +197,7 @@ pub fn chave_versao(nome: &str) -> Vec<u64> {
 #[cfg(test)]
 mod testes {
     use super::*;
+    #[cfg(unix)]
     use crate::autoinicio::Procedencia;
 
     const DEF: Scanner = Scanner {
@@ -277,6 +278,7 @@ mod testes {
         assert_eq!(v.last(), Some(&"4.18.24090.11-0"));
     }
 
+    #[cfg(unix)]
     fn entrada(exe: &str) -> EntradaAutoinicio {
         EntradaAutoinicio {
             nome: "x".into(),
