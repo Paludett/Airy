@@ -63,6 +63,7 @@ pub fn add<'a>(
         bloqueado: None,
         mantido: None,
         uso_meses: None,
+        steam: None,
     });
     itens.last_mut()
 }
@@ -154,6 +155,7 @@ pub fn varrer_downloads_com(
             bloqueado: None,
             mantido: None,
             uso_meses: None,
+            steam: None,
         };
         ao_achar(&item);
         it.push(item);

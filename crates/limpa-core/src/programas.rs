@@ -112,6 +112,7 @@ pub fn itens_win32(
             bloqueado: None,
             mantido: None,
             uso_meses: meses_sem_uso(&p.nome, &usos, agora),
+            steam: None,
         });
     }
     itens
@@ -161,6 +162,7 @@ pub fn itens_appx(plat: &dyn Plataforma) -> Vec<Item> {
             bloqueado: None,
             mantido: None,
             uso_meses: None,
+            steam: None,
         });
     }
     itens

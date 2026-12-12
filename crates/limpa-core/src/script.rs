@@ -134,6 +134,7 @@ mod testes {
             bloqueado: None,
             mantido: None,
             uso_meses: None,
+            steam: None,
         }
     }
 

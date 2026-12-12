@@ -20,4 +20,5 @@ pub mod protegidos;
 pub mod relatorio;
 pub mod scan;
 pub mod script;
+pub mod steam;
 pub mod util;

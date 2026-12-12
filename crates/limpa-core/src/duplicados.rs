@@ -210,6 +210,7 @@ fn montar(plat: &dyn Plataforma, tam: u64, mut c: Vec<Arq>, downloads: Option<&P
         bloqueado: None,
         mantido: Some(mantido),
         uso_meses: None,
+        steam: None,
     }
 }
 

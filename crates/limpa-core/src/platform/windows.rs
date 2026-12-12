@@ -727,6 +727,7 @@ fn varrer_caches(steam: Option<PathBuf>) -> Vec<Item> {
         ) {
             item.bloqueio = Some(bloqueio);
         }
+        it.extend(crate::steam::itens(&Windows, s));
     }
 
     // --- Navegadores e apps ---
@@ -1062,6 +1063,7 @@ fn varrer_sistema() -> Vec<Item> {
         bloqueado: None,
         mantido: None,
         uso_meses: None,
+        steam: None,
         bloqueio: None,
     });
     it.push(Item {
@@ -1078,6 +1080,7 @@ fn varrer_sistema() -> Vec<Item> {
         bloqueado: None,
         mantido: None,
         uso_meses: None,
+        steam: None,
         bloqueio: None,
     });
     it
@@ -1239,6 +1242,7 @@ impl Plataforma for Windows {
             PathBuf::from(r"C:\ProgramData\Microsoft\Windows\WER\ReportArchive"),
             PathBuf::from(r"C:\ProgramData\Microsoft\Windows\WER\ReportQueue"),
         ]);
+        r.extend(pasta_steam().iter().flat_map(|s| crate::steam::raizes(s)));
         r
     }
 

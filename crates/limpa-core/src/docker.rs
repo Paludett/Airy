@@ -81,6 +81,7 @@ pub fn itens(saida: Option<&str>) -> Vec<Item> {
             bloqueado: None,
             mantido: None,
             uso_meses: None,
+            steam: None,
         });
     }
     it

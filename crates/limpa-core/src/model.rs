@@ -125,4 +125,8 @@ pub struct Item {
     #[cfg_attr(feature = "ts", ts(type = "number | null"))]
     #[serde(default)]
     pub uso_meses: Option<u32>,
+    /// Steam órfã: pasta PRINCIPAL da Steam, para revalidar com todas as bibliotecas.
+    #[serde(skip)]
+    #[cfg_attr(feature = "ts", ts(skip))]
+    pub steam: Option<std::path::PathBuf>,
 }

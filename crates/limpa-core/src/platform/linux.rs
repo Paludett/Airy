@@ -226,6 +226,7 @@ fn item_comando_sistema(
         bloqueado: None,
         mantido: None,
         uso_meses: None,
+        steam: None,
     }
 }
 
@@ -406,6 +407,28 @@ fn item_flatpak_sem_uso() -> Option<Item> {
 }
 
 impl Linux {
+    /// Instalações da Steam (nativa e Flatpak), sem repetir a mesma pasta via symlink.
+    fn pastas_steam(&self) -> Vec<PathBuf> {
+        let mut v: Vec<PathBuf> = Vec::new();
+        for r in [
+            ".local/share/Steam",
+            ".steam/steam",
+            ".var/app/com.valvesoftware.Steam/.local/share/Steam",
+        ] {
+            let Some(p) = self.home(r).filter(|p| p.is_dir()) else {
+                continue;
+            };
+            let real = p.canonicalize().unwrap_or_else(|_| p.clone());
+            if !v
+                .iter()
+                .any(|x| x.canonicalize().ok().as_ref() == Some(&real))
+            {
+                v.push(p);
+            }
+        }
+        v
+    }
+
     fn varrer_caches(&self) -> Vec<Item> {
         let mut it = Vec::new();
         let c = Secao::Caches;
@@ -642,6 +665,9 @@ impl Linux {
             "Próximo build Maven baixa tudo de novo.",
             None,
         );
+        for s in self.pastas_steam() {
+            it.extend(crate::steam::itens(self, &s));
+        }
         it
     }
 
@@ -668,6 +694,7 @@ impl Linux {
                     bloqueado: None,
                     mantido: None,
                     uso_meses: None,
+                    steam: None,
                     bloqueio: None,
                 });
             }
@@ -691,6 +718,7 @@ impl Linux {
                 bloqueado: None,
                 mantido: None,
                 uso_meses: None,
+                steam: None,
             });
         }
         for (nome, sub, cmd, ger) in [
@@ -828,6 +856,11 @@ impl Plataforma for Linux {
             .iter()
             .cloned()
             .chain(["dnf", "apt", "pacman"].map(|s| self.var_cache.join(s)))
+            .chain(
+                self.pastas_steam()
+                    .iter()
+                    .flat_map(|s| crate::steam::raizes(s)),
+            )
             .collect()
     }
 
@@ -877,6 +910,63 @@ mod testes {
     fn encher(p: PathBuf) {
         fs::create_dir_all(&p).unwrap();
         fs::write(p.join("x.bin"), vec![0u8; 2 * 1024 * 1024]).unwrap();
+    }
+
+    #[test]
+    fn steam_orfas_so_pastas_orfas_com_bloqueio_e_na_lixeira() {
+        let d = tempfile::tempdir().unwrap();
+        let l = falso(d.path());
+        let (steam, _) = crate::steam::testes::cena(&d.path().join("home/.local/share"));
+        // a cena usa `Steam` como nome: confere que é a pasta que o Linux procura
+        assert!(steam.ends_with("Steam"));
+        let itens = crate::steam::itens(&l, &steam);
+        let nomes: Vec<_> = itens.iter().map(|i| i.nome.as_str()).collect();
+        assert_eq!(
+            nomes,
+            [
+                "Steam órfã: Velho",
+                "Steam órfã: 99",
+                "Steam órfã: Velho2",
+                "Steam órfã: 77"
+            ]
+        );
+        for i in &itens {
+            assert!(i.bloqueio.is_some() && !i.so_conteudo);
+            assert_eq!(i.risco, Risco::Revisar);
+            assert_eq!(
+                crate::planejar::destino(i),
+                crate::planejar::Destino::Lixeira
+            );
+            assert!(i.caminhos.iter().all(|p| p != &steam
+                && !p.ends_with("steamapps")
+                && crate::denylist::casa(p).is_none()));
+        }
+    }
+
+    #[test]
+    fn steam_acha_flatpak_sem_repetir_symlink_e_libera_biblioteca_externa() {
+        let d = tempfile::tempdir().unwrap();
+        let l = falso(d.path());
+        let flat = d
+            .path()
+            .join("home/.var/app/com.valvesoftware.Steam/.local/share");
+        let (steam, _) = crate::steam::testes::cena(&flat);
+        assert_eq!(l.pastas_steam(), std::slice::from_ref(&steam));
+        let nat = d.path().join("home/.local/share/Steam");
+        fs::create_dir_all(nat.parent().unwrap()).unwrap();
+        #[cfg(unix)]
+        {
+            std::os::unix::fs::symlink(&steam, &nat).unwrap();
+            let home_steam = d.path().join("home/.steam");
+            fs::create_dir_all(&home_steam).unwrap();
+            std::os::unix::fs::symlink(&nat, home_steam.join("steam")).unwrap();
+            // nativa, .steam/steam (symlinks) e Flatpak: a mesma pasta, uma só entrada
+            assert_eq!(l.pastas_steam().len(), 1);
+        }
+        assert!(l
+            .raizes_limpeza()
+            .iter()
+            .any(|r| r.ends_with("steamapps/common")));
     }
 
     #[test]
