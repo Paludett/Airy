@@ -38,6 +38,10 @@ pub trait Plataforma: Sync {
     fn pastas_gog(&self) -> Option<Vec<PathBuf>> {
         None
     }
+    /// Saída de `tmutil listlocalsnapshots /` (só macOS). Só lista; nunca apaga.
+    fn snapshots_locais(&self) -> Option<String> {
+        None
+    }
     fn programas_instalados(&self) -> Vec<ProgramaInstalado>;
     fn apps_loja(&self) -> Vec<AppLoja>;
     /// Últimas execuções de programas conhecidas pelo sistema (só leitura, sem admin).

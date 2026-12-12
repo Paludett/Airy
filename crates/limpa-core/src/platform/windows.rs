@@ -773,6 +773,19 @@ fn varrer_caches(steam: Option<PathBuf>) -> Vec<Item> {
         &gog,
     ));
 
+    // --- Backups de iPhone/iPad ---
+    {
+        let ctx = Ctx::novo();
+        let pastas: Vec<PathBuf> = [
+            ctx.roaming(r"Apple Computer\MobileSync\Backup"),
+            ctx.perfil(r"Apple\MobileSync\Backup"),
+        ]
+        .into_iter()
+        .flatten()
+        .collect();
+        it.extend(crate::backups_ios::itens_backups(&Windows, &pastas));
+    }
+
     // --- Navegadores e apps ---
     if let Some(item) = add(
         &Windows,

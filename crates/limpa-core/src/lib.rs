@@ -2,6 +2,7 @@
 //! Tudo que depende do sistema operacional vive em `platform/`.
 
 pub mod admin;
+pub mod backups_ios;
 pub mod config;
 pub mod denylist;
 pub mod docker;

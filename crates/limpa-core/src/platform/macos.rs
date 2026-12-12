@@ -55,6 +55,7 @@ const RAIZES: &[&str] = &[
     "Library/Developer/Xcode/DerivedData",
     "Library/Developer/Xcode/Archives",
     "Library/Developer/Xcode/iOS DeviceSupport",
+    "Library/Application Support/MobileSync/Backup",
     ".npm/_cacache",
     ".cargo/registry",
     ".cargo/git/checkouts",
@@ -351,7 +352,22 @@ impl MacOs {
         if let Some(s) = self.pasta_steam() {
             it.extend(crate::steam::itens(self, &s));
         }
+        it.extend(crate::backups_ios::itens_backups(
+            self,
+            &self
+                .home("Library/Application Support/MobileSync/Backup")
+                .into_iter()
+                .collect::<Vec<_>>(),
+        ));
         it
+    }
+
+    #[cfg(test)]
+    pub(crate) fn de_teste(home: &Path) -> Self {
+        MacOs {
+            home: Some(home.to_path_buf()),
+            externo: false,
+        }
     }
 }
 
@@ -412,7 +428,21 @@ impl Plataforma for MacOs {
     }
 
     fn limpezas_sistema(&self) -> Vec<Item> {
-        Vec::new()
+        self.snapshots_locais()
+            .and_then(|s| crate::backups_ios::item_snapshots(&s))
+            .into_iter()
+            .collect()
+    }
+
+    fn snapshots_locais(&self) -> Option<String> {
+        if !self.externo {
+            return None;
+        }
+        super::saida_com_timeout(
+            "tmutil",
+            &["listlocalsnapshots", "/"],
+            Duration::from_secs(10),
+        )
     }
 
     fn cmd_remover(&self, p: &Path) -> String {
@@ -594,6 +624,7 @@ mod testes {
         let r: Vec<_> = r
             .iter()
             .filter(|p| !p.starts_with(h.join("Library/Application Support/Steam")))
+            .filter(|p| !p.starts_with(h.join("Library/Application Support/MobileSync/Backup")))
             .collect();
         for proibido in ["Containers", "Application Support", "Mail", "Applications"] {
             assert!(
