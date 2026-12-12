@@ -368,6 +368,154 @@ fn caches_firefox(ctx: &Ctx) -> Vec<Option<PathBuf>> {
     v
 }
 
+/// `base/parte1/parte2...` com separador do sistema (nunca embute `\\` na string).
+fn sub(base: Option<PathBuf>, partes: &[&str]) -> Option<PathBuf> {
+    base.map(|b| partes.iter().fold(b, |acc, p| acc.join(p)))
+}
+
+/// Teams, Slack, Adobe, Telegram, WhatsApp e shaders AMD/Intel.
+/// Nunca entram em `caminhos`: Local Storage, IndexedDB e `tdata` (sessão/login).
+fn caches_apps_terceiros(ctx: &Ctx, it: &mut Vec<Item>) {
+    let c = Secao::Caches;
+    let b = crate::processos::Bloqueio::new;
+    let chromium = |base: Option<PathBuf>, extra: &[&str]| -> Vec<Option<PathBuf>> {
+        let mut v: Vec<Option<PathBuf>> = ["Cache", "Code Cache", "GPUCache"]
+            .iter()
+            .map(|d| sub(base.clone(), &[d]))
+            .collect();
+        v.push(sub(base.clone(), &["Service Worker", "CacheStorage"]));
+        v.extend(extra.iter().map(|d| sub(base.clone(), &[d])));
+        v
+    };
+    let teams_novo = sub(
+        ctx.local.clone(),
+        &[
+            "Packages",
+            "MSTeams_8wekyb3d8bbwe",
+            "LocalCache",
+            "Microsoft",
+            "MSTeams",
+        ],
+    );
+    if let Some(i) = add(
+        &Windows,
+        it,
+        c,
+        "Cache do Teams (novo)",
+        vec![teams_novo],
+        Risco::Seguro,
+        "Feche o Teams (inclusive na bandeja) antes de limpar.",
+        None,
+    ) {
+        i.bloqueio = Some(b("Teams", &["ms-teams", "msteams"]));
+    }
+    if let Some(i) = add(
+        &Windows,
+        it,
+        c,
+        "Cache do Teams (clássico)",
+        chromium(sub(ctx.roaming.clone(), &["Microsoft", "Teams"]), &[]),
+        Risco::Seguro,
+        "Feche o Teams (inclusive na bandeja) antes de limpar.",
+        None,
+    ) {
+        i.bloqueio = Some(b("Teams", &["teams"]));
+    }
+    if let Some(i) = add(
+        &Windows,
+        it,
+        c,
+        "Cache do Slack",
+        chromium(sub(ctx.roaming.clone(), &["Slack"]), &[]),
+        Risco::Seguro,
+        "Feche o Slack (inclusive na bandeja) antes de limpar.",
+        None,
+    ) {
+        i.bloqueio = Some(b("Slack", &["slack"]));
+    }
+    if let Some(i) = add(
+        &Windows,
+        it,
+        c,
+        "Adobe Media Cache",
+        vec![
+            sub(
+                ctx.roaming.clone(),
+                &["Adobe", "Common", "Media Cache Files"],
+            ),
+            sub(ctx.roaming.clone(), &["Adobe", "Common", "Media Cache"]),
+        ],
+        Risco::Seguro,
+        "Recriado pelo Premiere/After Effects. Feche os apps Adobe antes de limpar.",
+        None,
+    ) {
+        i.bloqueio = Some(b(
+            "Adobe",
+            &[
+                "premiere pro",
+                "adobe premiere pro",
+                "afterfx",
+                "media encoder",
+                "adobe media encoder",
+            ],
+        ));
+    }
+    // Só informar: sem `caminhos`, a limpeza nunca executa nada.
+    if let Some(i) = add(
+        &Windows,
+        it,
+        c,
+        "Telegram: mídia em cache",
+        vec![sub(ctx.roaming.clone(), &["Telegram Desktop", "tdata", "user_data"])],
+        Risco::Info,
+        "Limpe pelo próprio Telegram (Configurações > Avançado > Gerenciar armazenamento). Não apague a pasta tdata: ela guarda sua sessão.",
+        Some(Vec::new()),
+    ) {
+        i.caminhos.clear();
+        i.so_conteudo = false;
+    }
+    if let Some(i) = add(
+        &Windows,
+        it,
+        c,
+        "WhatsApp: mídia das conversas",
+        vec![sub(
+            ctx.local.clone(),
+            &["Packages", "5319275A.WhatsAppDesktop_cv1g1gvanyjgm", "LocalState"],
+        )],
+        Risco::Info,
+        "Aqui ficam as fotos, vídeos e arquivos das suas conversas. Só informativo: gerencie pelo próprio WhatsApp.",
+        Some(Vec::new()),
+    ) {
+        i.caminhos.clear();
+        i.so_conteudo = false;
+    }
+    let shader_nota = "Apagar força recompilar shaders: jogos vão engasgar nas primeiras partidas. Só limpe se estiver enorme ou com bug gráfico.";
+    add(
+        &Windows,
+        it,
+        c,
+        "Shader cache AMD",
+        ["DxCache", "DxcCache", "VkCache", "GLCache"]
+            .iter()
+            .map(|d| sub(ctx.local.clone(), &["AMD", d]))
+            .collect(),
+        Risco::Revisar,
+        shader_nota,
+        None,
+    );
+    add(
+        &Windows,
+        it,
+        c,
+        "Shader cache Intel",
+        vec![sub(ctx.local.clone(), &["Intel", "ShaderCache"])],
+        Risco::Revisar,
+        shader_nota,
+        None,
+    );
+}
+
 fn varrer_caches(steam: Option<PathBuf>) -> Vec<Item> {
     let ctx = Ctx::novo();
     let mut it = Vec::new();
@@ -641,6 +789,8 @@ fn varrer_caches(steam: Option<PathBuf>) -> Vec<Item> {
     ) {
         item.bloqueio = Some(crate::processos::Bloqueio::new("VS Code", &["code"]));
     }
+
+    caches_apps_terceiros(&ctx, &mut it);
 
     // --- Caches de desenvolvimento ---
     let d = "Baixa de novo quando um projeto precisar.";
@@ -1013,6 +1163,77 @@ mod testes {
             tamanho: None,
             uninstall: uninstall.into(),
             quiet_uninstall: quiet.into(),
+        }
+    }
+
+    fn ctx_falso(raiz: &Path) -> Ctx {
+        Ctx {
+            local: Some(raiz.join("local")),
+            roaming: Some(raiz.join("roaming")),
+            perfil: Some(raiz.to_path_buf()),
+            windir: raiz.join("win"),
+            sysdrive: raiz.to_path_buf(),
+        }
+    }
+
+    fn grande(dir: &Path) {
+        fs::create_dir_all(dir).unwrap();
+        fs::write(dir.join("x.bin"), vec![0u8; 2 * 1024 * 1024]).unwrap();
+    }
+
+    #[test]
+    fn apps_terceiros_no_perfil_falso() {
+        let tmp = tempfile::tempdir().unwrap();
+        let r = tmp.path();
+        let ro = r.join("roaming");
+        let lo = r.join("local");
+        grande(&ro.join("Slack").join("Cache"));
+        grande(&ro.join("Slack").join("Local Storage"));
+        grande(&ro.join("Slack").join("IndexedDB"));
+        grande(&ro.join("Microsoft").join("Teams").join("GPUCache"));
+        grande(&ro.join("Microsoft").join("Teams").join("Local Storage"));
+        grande(&ro.join("Telegram Desktop").join("tdata").join("user_data"));
+        grande(&lo.join("Intel").join("ShaderCache"));
+        let zap = lo
+            .join("Packages")
+            .join("5319275A.WhatsAppDesktop_cv1g1gvanyjgm");
+        grande(&zap.join("LocalState"));
+
+        let mut it = Vec::new();
+        caches_apps_terceiros(&ctx_falso(r), &mut it);
+        let nome = |n: &str| it.iter().find(|i| i.nome == n);
+
+        assert!(
+            nome("Adobe Media Cache").is_none(),
+            "pasta ausente não aparece"
+        );
+        assert!(nome("Shader cache AMD").is_none());
+        let slack = nome("Cache do Slack").unwrap();
+        assert!(slack.bloqueio.is_some());
+        let teams = nome("Cache do Teams (clássico)").unwrap();
+        assert!(teams.bloqueio.is_some());
+        assert!(matches!(
+            nome("Shader cache Intel").unwrap().risco,
+            Risco::Revisar
+        ));
+
+        for i in &it {
+            for p in &i.caminhos {
+                for proibido in ["Local Storage", "IndexedDB", "tdata", "LocalState"] {
+                    assert!(
+                        !p.components().any(|c| c.as_os_str() == proibido),
+                        "{} não pode entrar em caminhos de {}",
+                        proibido,
+                        i.nome
+                    );
+                }
+            }
+        }
+        assert!(slack.caminhos.iter().any(|p| p.ends_with("Slack/Cache")));
+        for n in ["Telegram: mídia em cache", "WhatsApp: mídia das conversas"] {
+            let i = nome(n).unwrap();
+            assert!(i.caminhos.is_empty() && i.comandos.is_empty() && i.tamanho.is_some());
+            assert!(i.bloqueio.is_none() && matches!(i.risco, Risco::Info));
         }
     }
 
