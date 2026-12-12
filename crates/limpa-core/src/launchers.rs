@@ -291,7 +291,7 @@ mod testes {
         assert_eq!(nomes(&orfaos_em(&o, &reg)), ["Sobra"]);
         // jogo solto (pai sem nome conhecido): nenhuma biblioteca extra
         let solto = [d.path().join("D/Jogo")];
-        assert_eq!(com_extras(&padrao, &solto), [padrao.clone()]);
+        assert_eq!(com_extras(&padrao, &solto), std::slice::from_ref(&padrao));
     }
 
     #[test]
