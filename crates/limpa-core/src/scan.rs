@@ -41,6 +41,9 @@ pub struct Opcoes {
     /// Tamanho mínimo (bytes) para listar um arquivo como gigante.
     #[cfg_attr(feature = "ts", ts(type = "number"))]
     pub min_gigante: u64,
+    /// Tamanho mínimo (bytes) para procurar duplicatas.
+    #[cfg_attr(feature = "ts", ts(type = "number"))]
+    pub min_duplicado: u64,
 }
 
 impl Default for Opcoes {
@@ -49,6 +52,7 @@ impl Default for Opcoes {
             sem_projetos: false,
             min_programa: 500 * MB,
             min_gigante: 1024 * MB,
+            min_duplicado: MB,
         }
     }
 }
@@ -154,6 +158,16 @@ pub fn escanear_com(
                     ao,
                 );
                 r.gigantes
+            }),
+        ));
+    }
+
+    if !o.sem_projetos {
+        etapas.push((
+            "Procurando arquivos duplicados",
+            Box::new(move |t, ao| {
+                crate::duplicados::varrer_com(plat, o.min_duplicado, t, ao);
+                Vec::new()
             }),
         ));
     }
@@ -274,6 +288,7 @@ mod testes {
                 so_conteudo: false,
                 acao_admin: None,
                 bloqueado: None,
+                mantido: None,
             }]
         }
         fn limpezas_sistema(&self) -> Vec<Item> {
@@ -368,7 +383,7 @@ mod testes {
             .iter()
             .filter(|e| matches!(e, Evento::Progresso { itens: Some(_), .. }))
             .count();
-        assert_eq!((inicios, fins), (6, 6));
+        assert_eq!((inicios, fins), (7, 7));
         assert!(matches!(
             evs.last(),
             Some(Evento::Fim { cancelado: false, total }) if *total == itens.len()
@@ -522,6 +537,7 @@ mod testes {
             acao_admin: None,
             bloqueio: None,
             bloqueado: None,
+            mantido: None,
         }
     }
 

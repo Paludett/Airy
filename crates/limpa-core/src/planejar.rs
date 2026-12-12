@@ -54,6 +54,10 @@ pub struct ItemPlano {
     /// Pasta cujo CONTEÚDO é apagado (a pasta fica). `false`: o próprio caminho é removido.
     pub so_conteudo: bool,
     pub comandos: Vec<String>,
+    /// Duplicados: cópia que precisa continuar existindo (revalidada na execução).
+    #[serde(skip)]
+    #[cfg_attr(feature = "ts", ts(skip))]
+    pub mantido: Option<PathBuf>,
 }
 
 #[derive(Clone, Debug, Serialize)]
@@ -114,7 +118,25 @@ impl Sessao {
                 bloqueio: i.bloqueio,
                 so_conteudo: i.so_conteudo,
                 comandos: i.comandos.clone(),
+                mantido: i.mantido.clone(),
             });
+        }
+        // Seleção cruzada: apagar a cópia que outro item selecionado precisa manter.
+        for a in &itens {
+            for b in itens.iter().filter(|b| b.id != a.id) {
+                if let Some(m) = b
+                    .mantido
+                    .as_ref()
+                    .filter(|m| a.caminhos.iter().any(|c| m.starts_with(c)))
+                {
+                    return Err(format!(
+                        "recusado: \"{}\" apagaria {}, a cópia que \"{}\" mantém",
+                        a.nome,
+                        m.display(),
+                        b.nome
+                    ));
+                }
+            }
         }
         Ok(itens)
     }
@@ -197,6 +219,7 @@ mod testes {
             acao_admin: None,
             bloqueio: None,
             bloqueado: None,
+            mantido: None,
         }
     }
 
@@ -251,6 +274,32 @@ mod testes {
         let resumo = sessao.executar_limpeza(&ids, true, &amb, None).unwrap();
         assert!(resumo.itens[0].ok);
         assert!(!cache.exists());
+    }
+
+    #[test]
+    fn recusa_selecao_que_apaga_a_copia_mantida_de_outro_item() {
+        let mantida = PathBuf::from("/x/a");
+        let mut dup = item(
+            Secao::Duplicados,
+            "dup",
+            Risco::Revisar,
+            vec!["/x/b".into()],
+        );
+        dup.mantido = Some(mantida.clone());
+        let mut down = item(Secao::Downloads, "a", Risco::Revisar, vec![mantida]);
+        down.detalhe = "outro".into();
+        let ids = [chave(&dup), chave(&down)];
+        let mut s = Sessao::default();
+        s.substituir(&[dup.clone(), down]);
+        let e = s.planejar(&ids).unwrap_err();
+        assert!(e.contains("recusado"), "{e}");
+        assert!(s.planejar(&ids[..1]).is_ok());
+        // pasta que contém a cópia mantida também é recusada
+        let mut pasta = item(Secao::Downloads, "pasta", Risco::Revisar, vec!["/x".into()]);
+        pasta.detalhe = "pasta".into();
+        let ids = [chave(&dup), chave(&pasta)];
+        s.substituir(&[dup, pasta]);
+        assert!(s.planejar(&ids).unwrap_err().contains("recusado"));
     }
 
     #[test]

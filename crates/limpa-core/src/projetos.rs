@@ -30,7 +30,7 @@ fn tem_extensao(pasta: &Path, extensao: &str) -> bool {
 }
 
 /// Se a pasta for um artefato regenerável, devolve (tipo, nota).
-fn detectar(dir: &Path) -> Option<(&'static str, &'static str)> {
+pub(crate) fn detectar(dir: &Path) -> Option<(&'static str, &'static str)> {
     let nome = dir.file_name()?.to_str()?.to_lowercase();
     let pai = dir.parent()?;
     let tem = |f: &str| pai.join(f).exists();
@@ -237,6 +237,7 @@ pub(crate) fn varrer_com_limiar(
                         acao_admin: None,
                         bloqueio: None,
                         bloqueado: None,
+                        mantido: None,
                     };
                     ao_achar_projeto(&item);
                     projetos.push(item);
@@ -276,6 +277,7 @@ pub(crate) fn varrer_com_limiar(
                     acao_admin: None,
                     bloqueio: None,
                     bloqueado: None,
+                    mantido: None,
                 });
             }
         }

@@ -5,6 +5,7 @@ pub mod admin;
 pub mod config;
 pub mod denylist;
 pub mod docker;
+pub mod duplicados;
 pub mod espaco;
 pub mod historico;
 pub mod limpar;

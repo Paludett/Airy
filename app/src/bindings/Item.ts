@@ -29,4 +29,9 @@ caminhos: string[],
  * nunca some: %TEMP%, ~/.cache/x...). Caminhos que são arquivo são removidos por inteiro.
  * `false`: o próprio caminho é removido (projetos, downloads, gigantes).
  */
-so_conteudo: boolean, };
+so_conteudo: boolean, 
+/**
+ * Duplicados: a cópia que fica. `caminhos` guarda só as outras; o backend recusa o item
+ * se esta cópia sumir, então nunca se apaga o grupo inteiro.
+ */
+mantido: string | null, };

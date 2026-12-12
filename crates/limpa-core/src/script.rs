@@ -132,6 +132,7 @@ mod testes {
             acao_admin: None,
             bloqueio: None,
             bloqueado: None,
+            mantido: None,
         }
     }
 

@@ -21,6 +21,9 @@ pub struct Config {
     /// Limiar (bytes) de arquivo gigante; `None` = padrão do core.
     #[cfg_attr(feature = "ts", ts(type = "number | null"))]
     pub min_gigante: Option<u64>,
+    /// Limiar (bytes) de arquivo duplicado; `None` = padrão do core (1 MiB).
+    #[cfg_attr(feature = "ts", ts(type = "number | null"))]
+    pub min_duplicado: Option<u64>,
     /// Só varredura e relatório: executar limpeza é recusado (`exigir_modo_normal`).
     pub modo_seguro: bool,
     /// "auto" (segue o sistema), "claro" ou "escuro".
@@ -38,6 +41,7 @@ impl Default for Config {
             pastas_ignoradas: Vec::new(),
             min_programa: None,
             min_gigante: None,
+            min_duplicado: None,
             modo_seguro: false,
             tema: "auto".into(),
             idioma: "auto".into(),
@@ -99,6 +103,7 @@ impl Config {
         Opcoes {
             min_programa: self.min_programa.unwrap_or(p.min_programa),
             min_gigante: self.min_gigante.unwrap_or(p.min_gigante),
+            min_duplicado: self.min_duplicado.unwrap_or(p.min_duplicado),
             ..p
         }
     }

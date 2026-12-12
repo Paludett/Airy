@@ -98,6 +98,7 @@ fn main() -> std::io::Result<()> {
         sem_projetos: args.sem_projetos,
         min_programa: args.min_programa,
         min_gigante: args.min_gigante,
+        ..Opcoes::default()
     };
     let (tx, rx) = std::sync::mpsc::channel();
     let impressor = std::thread::spawn(move || {

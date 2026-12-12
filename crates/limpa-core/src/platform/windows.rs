@@ -968,6 +968,7 @@ fn varrer_sistema() -> Vec<Item> {
         so_conteudo: false,
         acao_admin: Some(AcaoAdmin::DismCleanup),
         bloqueado: None,
+        mantido: None,
         bloqueio: None,
     });
     it.push(Item {
@@ -982,6 +983,7 @@ fn varrer_sistema() -> Vec<Item> {
         so_conteudo: false,
         acao_admin: Some(AcaoAdmin::DismResetBase),
         bloqueado: None,
+        mantido: None,
         bloqueio: None,
     });
     it
