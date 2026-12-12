@@ -825,6 +825,47 @@ fn varrer_caches(steam: Option<PathBuf>) -> Vec<Item> {
         Some(vec!["pnpm store prune".into()]),
     );
     crate::espaco::so_comando(&mut it, "Store do pnpm");
+    crate::espaco::add_so_comando(
+        &Windows,
+        &mut it,
+        c,
+        "Cache do uv",
+        vec![ctx.local(r"uv\cache")],
+        "Remove só o que não é mais usado; o uv baixa de novo quando precisar.",
+        "uv cache prune",
+    );
+    crate::espaco::add_so_comando(
+        &Windows,
+        &mut it,
+        c,
+        "Pacotes do conda",
+        vec![
+            ctx.perfil("miniconda3\\pkgs"),
+            ctx.perfil("anaconda3\\pkgs"),
+            ctx.perfil("miniforge3\\pkgs"),
+            ctx.perfil("mambaforge\\pkgs"),
+        ],
+        "Remove pacotes e tarballs não usados; nunca use `-f`.",
+        "conda clean --all",
+    );
+    crate::espaco::add_so_comando(
+        &Windows,
+        &mut it,
+        c,
+        "Cache do bun",
+        vec![ctx.perfil(r".bun\install\cache")],
+        "O bun baixa de novo quando precisar.",
+        "bun pm cache rm",
+    );
+    crate::espaco::add_so_comando(
+        &Windows,
+        &mut it,
+        c,
+        "Cache do poetry",
+        vec![ctx.local(r"pypoetry\Cache")],
+        "O poetry baixa de novo quando precisar; veja outros caches com `poetry cache list`.",
+        "poetry cache clear --all pypi",
+    );
     add(
         &Windows,
         &mut it,

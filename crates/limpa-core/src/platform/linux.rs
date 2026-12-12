@@ -478,6 +478,56 @@ impl Linux {
             Some(vec!["pnpm store prune".into()]),
         );
         crate::espaco::so_comando(&mut it, "Store do pnpm");
+        crate::espaco::add_so_comando(
+            self,
+            &mut it,
+            c,
+            "Cache do uv",
+            vec![self.home(".cache/uv")],
+            "Remove só o que não é mais usado; o uv baixa de novo quando precisar.",
+            "uv cache prune",
+        );
+        crate::espaco::add_so_comando(
+            self,
+            &mut it,
+            c,
+            "Pacotes do conda",
+            vec![
+                self.home("miniconda3/pkgs"),
+                self.home("anaconda3/pkgs"),
+                self.home("miniforge3/pkgs"),
+                self.home("mambaforge/pkgs"),
+            ],
+            "Remove pacotes e tarballs não usados; nunca use `-f`.",
+            "conda clean --all",
+        );
+        crate::espaco::add_so_comando(
+            self,
+            &mut it,
+            c,
+            "Cache do bun",
+            vec![self.home(".bun/install/cache")],
+            "O bun baixa de novo quando precisar.",
+            "bun pm cache rm",
+        );
+        crate::espaco::add_so_comando(
+            self,
+            &mut it,
+            c,
+            "Cache do poetry",
+            vec![self.home(".cache/pypoetry")],
+            "O poetry baixa de novo quando precisar; veja outros caches com `poetry cache list`.",
+            "poetry cache clear --all pypi",
+        );
+        crate::espaco::add_so_comando(
+            self,
+            &mut it,
+            c,
+            "Pacotes do NuGet",
+            vec![self.home(".nuget/packages")],
+            "O dotnet restaura de novo no próximo build.",
+            "dotnet nuget locals all --clear",
+        );
         add(
             self,
             &mut it,
@@ -909,6 +959,40 @@ mod testes {
         }
         assert!(h.join(".local/share/pnpm/store/x.bin").exists());
         assert!(h.join("go/pkg/mod/x.bin").exists());
+    }
+
+    #[test]
+    fn caches_de_dev_extras_so_comando_e_ausente_nao_aparece() {
+        let d = tempfile::tempdir().unwrap();
+        let h = d.path().join("home");
+        for r in [
+            ".cache/uv",
+            ".cache/pypoetry",
+            "miniconda3/pkgs",
+            ".bun/install/cache",
+            ".nuget/packages",
+        ] {
+            encher(h.join(r));
+        }
+        let it = falso(d.path()).caches_conhecidos();
+        for (nome, cmd) in [
+            ("Cache do uv", "uv cache prune"),
+            ("Pacotes do conda", "conda clean --all"),
+            ("Cache do bun", "bun pm cache rm"),
+            ("Cache do poetry", "poetry cache clear --all pypi"),
+            ("Pacotes do NuGet", "dotnet nuget locals all --clear"),
+        ] {
+            let i = it.iter().find(|i| i.nome == nome).expect(nome);
+            assert!(i.caminhos.is_empty() && !i.so_conteudo, "{nome}");
+            assert!(i.tamanho.is_some(), "{nome}: tamanho medido");
+            assert_eq!(i.comandos, [cmd]);
+        }
+        assert!(h.join(".cache/uv").join("x.bin").exists());
+        let vazio = tempfile::tempdir().unwrap();
+        let it = falso(vazio.path()).caches_conhecidos();
+        assert!(!it
+            .iter()
+            .any(|i| i.nome == "Cache do uv" || i.nome == "Pacotes do conda"));
     }
 
     #[test]
