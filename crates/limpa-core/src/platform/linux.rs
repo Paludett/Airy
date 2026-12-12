@@ -791,6 +791,16 @@ impl Plataforma for Linux {
             .unwrap_or_else(|| "data desconhecida".into())
     }
 
+    fn pastas_ide(&self) -> crate::ferramentas::PastasIde {
+        crate::ferramentas::PastasIde {
+            jetbrains: self.home(".cache/JetBrains"),
+            vscode: ["Code", "Code - Insiders", "VSCodium"]
+                .iter()
+                .filter_map(|p| self.home(&format!(".config/{p}/User/workspaceStorage")))
+                .collect(),
+        }
+    }
+
     fn pasta_usuario(&self) -> Option<PathBuf> {
         self.home.clone()
     }
@@ -944,6 +954,27 @@ mod testes {
                 && !p.ends_with("steamapps")
                 && crate::denylist::casa(p).is_none()));
         }
+    }
+
+    #[test]
+    fn ide_e_android_no_perfil_falso() {
+        let d = tempfile::tempdir().unwrap();
+        let h = d.path().join("home");
+        encher(h.join(".cache/JetBrains/PyCharm2023.1"));
+        encher(h.join(".cache/JetBrains/PyCharm2024.1"));
+        encher(h.join(".android/cache"));
+        let l = falso(d.path());
+        let it = crate::ferramentas::itens_ide(&l);
+        assert_eq!(it.len(), 2);
+        let jb = &it[0];
+        assert!(jb.nome.ends_with("PyCharm2023.1") && jb.bloqueio.is_some());
+        assert!(jb.caminhos[0].ends_with(".cache/JetBrains/PyCharm2023.1"));
+        // dentro da allowlist (pasta do usuário)
+        assert!(l
+            .raizes_limpeza()
+            .iter()
+            .any(|r| jb.caminhos[0].starts_with(r)));
+        assert!(h.join(".cache/JetBrains/PyCharm2024.1/x.bin").exists());
     }
 
     #[test]

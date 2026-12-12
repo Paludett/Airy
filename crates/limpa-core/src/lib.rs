@@ -8,6 +8,7 @@ pub mod denylist;
 pub mod docker;
 pub mod duplicados;
 pub mod espaco;
+pub mod ferramentas;
 pub mod historico;
 pub mod launchers;
 pub mod limpar;

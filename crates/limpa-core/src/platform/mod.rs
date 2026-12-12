@@ -79,6 +79,10 @@ pub trait Plataforma: Sync {
     fn orientacao_permissao(&self) -> Option<String> {
         None
     }
+    /// Pastas de IDEs que mudam por sistema (JetBrains, VS Code). Padrão: nenhuma.
+    fn pastas_ide(&self) -> crate::ferramentas::PastasIde {
+        Default::default()
+    }
     /// Formato do script de comandos comentados (padrão: bash; o Windows usa PowerShell).
     fn formato_script(&self) -> FormatoScript {
         FormatoScript::bash()
