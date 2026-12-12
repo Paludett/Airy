@@ -216,8 +216,9 @@ pub(crate) mod testes {
         fs::create_dir_all(lib2.join("steamapps")).unwrap();
         let vdf = format!(
             "\"libraryfolders\"\n{{\n\t\"0\"\n\t{{\n\t\t\"path\"\t\"{}\"\n\t}}\n\t\"1\"\n\t{{\n\t\t\"path\"\t\"{}\"\n\t}}\n}}\n",
-            steam.display(),
-            lib2.display()
+            // como a Steam grava: barra invertida escapada (caminhos do Windows)
+            steam.display().to_string().replace('\\', "\\\\"),
+            lib2.display().to_string().replace('\\', "\\\\")
         );
         fs::create_dir_all(steam.join("steamapps")).unwrap();
         fs::write(steam.join("steamapps/libraryfolders.vdf"), &vdf).unwrap();
