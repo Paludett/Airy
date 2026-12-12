@@ -13,6 +13,7 @@ pub mod linux;
 pub mod macos;
 mod processos;
 pub mod vhdx;
+pub mod vssadmin;
 pub mod windows;
 
 /// `Sync` porque as etapas da varredura rodam em paralelo (rayon).
