@@ -83,6 +83,10 @@ pub trait Plataforma: Sync {
     fn pastas_ide(&self) -> crate::ferramentas::PastasIde {
         Default::default()
     }
+    /// Programas que iniciam com o sistema, com procedência. Só leitura; padrão: nenhum.
+    fn autoinicio(&self) -> Vec<crate::autoinicio::EntradaAutoinicio> {
+        Vec::new()
+    }
     /// Formato do script de comandos comentados (padrão: bash; o Windows usa PowerShell).
     fn formato_script(&self) -> FormatoScript {
         FormatoScript::bash()

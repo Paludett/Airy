@@ -140,6 +140,10 @@ pub fn escanear_com(
             Box::new(move |_, _| plat.limpezas_sistema()),
         ),
         (
+            "Listando o que inicia com o sistema",
+            Box::new(move |_, _| crate::autoinicio::itens(&plat.autoinicio())),
+        ),
+        (
             "Olhando a pasta Downloads",
             Box::new(move |t, ao| {
                 espaco::varrer_downloads_com(plat, 500 * MB, 30, t, ao);
