@@ -3,7 +3,7 @@
 //! (compila) e manualmente no Windows (conteúdo real). Os parsers puros ficam em `autoinicio`.
 
 use crate::autoinicio::{
-    executavel_de, parse_schtasks, startup_approved_ativo, EntradaAutoinicio, Procedencia,
+    executavel_de, parse_schtasks_xml, startup_approved_ativo, EntradaAutoinicio, Procedencia,
 };
 use std::path::{Path, PathBuf};
 use std::time::Duration;
@@ -165,12 +165,12 @@ fn ler_tarefas() -> Vec<EntradaAutoinicio> {
         .unwrap_or_else(|| PathBuf::from(r"C:\Windows"))
         .join("System32")
         .join("schtasks.exe");
-    let Some(csv) = exe.to_str().and_then(|e| {
-        super::saida_com_timeout(e, &["/query", "/fo", "csv", "/v"], Duration::from_secs(20))
+    let Some(xml) = exe.to_str().and_then(|e| {
+        super::saida_com_timeout(e, &["/query", "/xml", "ONE"], Duration::from_secs(20))
     }) else {
         return Vec::new();
     };
-    parse_schtasks(&csv)
+    parse_schtasks_xml(&xml)
         .into_iter()
         .map(|(nome, cmd)| {
             let cmd = expandir(&cmd);

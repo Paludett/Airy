@@ -795,13 +795,33 @@ fn procedencia_pacote(exe: &str) -> Procedencia {
     let alvo = real.as_deref().unwrap_or(exe);
     let mut args: Vec<&str> = flag.to_vec();
     args.push(alvo);
-    match super::saida_com_timeout(cmd, &args, Duration::from_secs(3)) {
-        Some(_) => Procedencia::DePacote,
-        // falha pode ser "não pertence" OU timeout: só afirma SemPacote se o gerenciador
-        // respondeu rápido a um arquivo existente (saida_com_timeout não distingue; é o
-        // melhor sinal sem rodar de novo).
-        None => Procedencia::SemPacote,
+    procedencia_de(super::saida_status(cmd, &args, Duration::from_secs(3)))
+}
+
+/// Só afirma "sem pacote" quando o gerenciador respondeu (código ≠ 0) dentro do prazo.
+fn procedencia_de(s: super::Saida) -> Procedencia {
+    match s {
+        super::Saida::Ok(_) => Procedencia::DePacote,
+        super::Saida::Falhou => Procedencia::SemPacote,
+        super::Saida::Indisponivel => Procedencia::Desconhecida,
     }
+}
+
+/// `Exec` sem caminho (`nextcloud --background`): procura nos diretórios do PATH.
+fn resolver_no_path(exe: String, dirs: &[PathBuf]) -> String {
+    if exe.contains('/') {
+        return exe;
+    }
+    dirs.iter()
+        .map(|d| d.join(&exe))
+        .find(|p| p.is_file())
+        .map_or(exe, |p| p.display().to_string())
+}
+
+fn dirs_path() -> Vec<PathBuf> {
+    std::env::var_os("PATH")
+        .map(|p| std::env::split_paths(&p).collect())
+        .unwrap_or_default()
 }
 
 /// Lê `*.desktop` de uma pasta de autostart. `usuario`: o comando de desabilitar edita o
@@ -810,6 +830,8 @@ fn ler_autostart(
     dir: &Path,
     origem: &str,
     usuario: Option<&Path>,
+    substituidos: &[std::ffi::OsString],
+    dirs: &[PathBuf],
     procedencia: &dyn Fn(&str) -> Procedencia,
 ) -> Vec<EntradaAutoinicio> {
     let mut v = Vec::new();
@@ -822,13 +844,19 @@ fn ler_autostart(
         .collect();
     arqs.sort();
     for p in arqs {
+        // XDG: o arquivo do usuário com o MESMO NOME DE ARQUIVO substitui o do sistema
+        if p.file_name()
+            .is_some_and(|n| substituidos.iter().any(|s| s == n))
+        {
+            continue;
+        }
         let Some((nome, exec, ativa)) = fs::read_to_string(&p)
             .ok()
             .and_then(|t| crate::autoinicio::parse_desktop(&t))
         else {
             continue;
         };
-        let exe = crate::autoinicio::exec_desktop(&exec);
+        let exe = crate::autoinicio::exec_desktop(&exec).map(|e| resolver_no_path(e, dirs));
         let marcar = |f: &Path| {
             format!(
                 "sed -i '/^\\[Desktop Entry\\]/a Hidden=true' {}",
@@ -968,20 +996,36 @@ impl Plataforma for Linux {
             return Vec::new();
         }
         let user = self.home(".config/autostart");
+        let dirs = dirs_path();
         let mut v = user
             .as_deref()
-            .map(|d| ler_autostart(d, "autostart do usuário", None, &procedencia_pacote))
+            .map(|d| {
+                ler_autostart(
+                    d,
+                    "autostart do usuário",
+                    None,
+                    &[],
+                    &dirs,
+                    &procedencia_pacote,
+                )
+            })
             .unwrap_or_default();
-        // o arquivo do usuário com o mesmo nome substitui o do sistema
-        let sistema = ler_autostart(
+        // nomes de arquivo do usuário (inclusive Hidden=true) escondem os do sistema
+        let nomes: Vec<std::ffi::OsString> = user
+            .iter()
+            .flat_map(fs::read_dir)
+            .flatten()
+            .flatten()
+            .map(|e| e.file_name())
+            .collect();
+        v.extend(ler_autostart(
             Path::new("/etc/xdg/autostart"),
             "autostart do sistema (/etc/xdg)",
             user.as_deref(),
+            &nomes,
+            &dirs,
             &procedencia_pacote,
-        );
-        let nomes = |e: &EntradaAutoinicio| e.nome.clone();
-        let ja: Vec<String> = v.iter().map(nomes).collect();
-        v.extend(sistema.into_iter().filter(|e| !ja.contains(&e.nome)));
+        ));
         v.extend(ler_systemd_usuario());
         v
     }
@@ -1089,7 +1133,9 @@ mod testes {
         .unwrap();
         fs::write(sis.join("b.txt"), "[Desktop Entry]\nExec=x\n").unwrap();
         let u = d.path().join("home/.config/autostart");
-        let v = ler_autostart(&sis, "sistema", Some(&u), &|_| Procedencia::SemPacote);
+        let v = ler_autostart(&sis, "sistema", Some(&u), &[], &[], &|_| {
+            Procedencia::SemPacote
+        });
         assert_eq!(v.len(), 1);
         assert_eq!(v[0].executavel.as_deref(), Some("/tmp/agente"));
         assert!(crate::autoinicio::revisar(&v[0]));
@@ -1100,6 +1146,34 @@ mod testes {
             .contains("Hidden"));
         // perfil falso nunca chama programa externo
         assert!(falso(d.path()).autoinicio().is_empty());
+        // mesmo nome de arquivo no usuário (Hidden=true) esconde a entrada do sistema
+        let sub = [std::ffi::OsString::from("a.desktop")];
+        assert!(ler_autostart(&sis, "sistema", Some(&u), &sub, &[], &|_| {
+            Procedencia::SemPacote
+        })
+        .is_empty());
+    }
+
+    #[test]
+    fn procedencia_so_afirma_sem_pacote_quando_o_gerenciador_respondeu() {
+        use super::super::Saida;
+        assert_eq!(procedencia_de(Saida::Ok("x".into())), Procedencia::DePacote);
+        assert_eq!(procedencia_de(Saida::Falhou), Procedencia::SemPacote);
+        assert_eq!(
+            procedencia_de(Saida::Indisponivel),
+            Procedencia::Desconhecida
+        );
+    }
+
+    #[test]
+    fn exec_sem_caminho_resolve_no_path() {
+        let d = tempfile::tempdir().unwrap();
+        fs::write(d.path().join("nextcloud"), "").unwrap();
+        let dirs = [d.path().to_path_buf()];
+        let r = resolver_no_path("nextcloud".into(), &dirs);
+        assert!(Path::new(&r).ends_with("nextcloud") && Path::new(&r).is_file());
+        assert_eq!(resolver_no_path("outro".into(), &dirs), "outro");
+        assert_eq!(resolver_no_path("/opt/x".into(), &dirs), "/opt/x");
     }
 
     fn encher(p: PathBuf) {

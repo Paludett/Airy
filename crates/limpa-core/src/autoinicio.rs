@@ -181,63 +181,47 @@ pub fn parse_execstart(texto: &str) -> Option<String> {
     executavel_de(l.trim_start_matches(['-', '@', ':', '+', '!']))
 }
 
-fn campos_csv(l: &str) -> Vec<String> {
-    let (mut v, mut atual, mut aspas) = (Vec::new(), String::new(), false);
-    let mut it = l.chars().peekable();
-    while let Some(c) = it.next() {
-        match c {
-            '"' if aspas && it.peek() == Some(&'"') => {
-                atual.push('"');
-                it.next();
-            }
-            '"' => aspas = !aspas,
-            ',' if !aspas => v.push(std::mem::take(&mut atual)),
-            _ => atual.push(c),
-        }
-    }
-    v.push(atual);
-    v
+fn entre<'a>(s: &'a str, ini: &str, fim: &str) -> Option<&'a str> {
+    let i = s.find(ini)? + ini.len();
+    let f = s[i..].find(fim)?;
+    Some(&s[i..i + f])
 }
 
-/// `schtasks /query /fo csv /v`: tarefas ativas que iniciam no logon/boot, fora da pasta
-/// `\Microsoft\` do próprio Windows. Devolve (nome da tarefa, comando).
-pub fn parse_schtasks(csv: &str) -> Vec<(String, String)> {
-    let mut linhas = csv.lines().filter(|l| !l.trim().is_empty());
-    let Some(cab) = linhas.next().map(campos_csv) else {
-        return Vec::new();
-    };
-    let col = |nome: &str, padrao: usize| {
-        cab.iter()
-            .position(|c| c.eq_ignore_ascii_case(nome))
-            .unwrap_or(padrao)
-    };
-    let (i_nome, i_cmd) = (col("TaskName", 1), col("Task To Run", 8));
-    let (i_estado, i_tipo) = (col("Scheduled Task State", 11), col("Schedule Type", 18));
+/// `schtasks /query /xml ONE` (independe do idioma): tarefas ativas com gatilho de logon ou
+/// de boot, fora de `\Microsoft\`. Cada `<Task>` vem depois de `<!-- \caminho\tarefa -->`.
+/// Devolve (nome da tarefa, comando com argumentos).
+pub fn parse_schtasks_xml(xml: &str) -> Vec<(String, String)> {
     let mut v = Vec::new();
-    for l in linhas {
-        let c = campos_csv(l);
-        let (Some(nome), Some(cmd)) = (c.get(i_nome), c.get(i_cmd)) else {
+    for bloco in xml.split("<!--").skip(1) {
+        let Some((nome, tarefa)) = bloco.split_once("-->") else {
             continue;
         };
-        if c.get(i_nome) == cab.get(i_nome) {
-            continue; // cabeçalho repetido entre pastas
-        }
-        let tipo = c.get(i_tipo).map(|s| s.to_lowercase()).unwrap_or_default();
-        let desativada = c
-            .get(i_estado)
-            .is_some_and(|s| s.eq_ignore_ascii_case("disabled"));
-        let no_boot =
-            tipo.contains("logon") || tipo.contains("start up") || tipo.contains("startup");
+        let nome = nome.trim();
+        let desativada = entre(tarefa, "<Settings>", "</Settings>")
+            .is_some_and(|s| s.contains("<Enabled>false</Enabled>"));
+        let no_boot = tarefa.contains("<LogonTrigger") || tarefa.contains("<BootTrigger");
+        let Some(cmd) = entre(tarefa, "<Command>", "</Command>").map(|c| desfazer_xml(c.trim()))
+        else {
+            continue;
+        };
         if desativada
             || !no_boot
-            || cmd.trim().is_empty()
+            || cmd.is_empty()
             || nome.to_lowercase().starts_with("\\microsoft\\")
         {
             continue;
         }
+        let args = entre(tarefa, "<Arguments>", "</Arguments>")
+            .map(|a| desfazer_xml(a.trim()))
+            .unwrap_or_default();
+        let linha = if cmd.contains(' ') && !cmd.starts_with('"') {
+            format!("\"{cmd}\" {args}")
+        } else {
+            format!("{cmd} {args}")
+        };
         v.push((
             nome.trim_start_matches('\\').to_string(),
-            cmd.trim().to_string(),
+            linha.trim().to_string(),
         ));
     }
     v
@@ -373,20 +357,32 @@ mod testes {
     }
 
     #[test]
-    fn schtasks_csv() {
-        let csv = "\"HostName\",\"TaskName\",\"Next Run Time\",\"Status\",\"Logon Mode\",\"Last Run Time\",\"Last Result\",\"Author\",\"Task To Run\",\"Start In\",\"Comment\",\"Scheduled Task State\",\"Idle Time\",\"Power Management\",\"Run As User\",\"Delete Task If Not Rescheduled\",\"Stop Task If Runs X Hours and X Mins\",\"Schedule\",\"Schedule Type\"\n\
-\"PC\",\"\\Atualizador\",\"N/A\",\"Ready\",\"x\",\"x\",\"0\",\"a\",\"\"C:\\Users\\a\\AppData\\Local\\Temp\\up.exe\" /s\",\"N/A\",\"N/A\",\"Enabled\",\"x\",\"x\",\"a\",\"x\",\"x\",\"x\",\"At logon time\"\n\
-\"PC\",\"\\Microsoft\\Windows\\X\",\"N/A\",\"Ready\",\"x\",\"x\",\"0\",\"a\",\"c.exe\",\"N/A\",\"N/A\",\"Enabled\",\"x\",\"x\",\"a\",\"x\",\"x\",\"x\",\"At logon time\"\n\
-\"PC\",\"\\Desligada\",\"N/A\",\"Ready\",\"x\",\"x\",\"0\",\"a\",\"d.exe\",\"N/A\",\"N/A\",\"Disabled\",\"x\",\"x\",\"a\",\"x\",\"x\",\"x\",\"At logon time\"\n\
-\"PC\",\"\\Diaria\",\"N/A\",\"Ready\",\"x\",\"x\",\"0\",\"a\",\"e.exe\",\"N/A\",\"N/A\",\"Enabled\",\"x\",\"x\",\"a\",\"x\",\"x\",\"x\",\"Daily\"\n";
-        // aspas internas escapadas como "" no CSV real
-        let csv = csv
-            .replace("\"\"C:", "\"\"\"C:")
-            .replace(".exe\" /s\"", ".exe\"\" /s\"");
-        let v = parse_schtasks(&csv);
-        assert_eq!(v.len(), 1);
+    fn schtasks_xml() {
+        let t = |nome: &str, gatilho: &str, enabled: &str, cmd: &str| {
+            format!("<!-- {nome} -->\n<Task version=\"1.2\"><Triggers><{gatilho}/></Triggers><Settings><Enabled>{enabled}</Enabled></Settings><Actions><Exec><Command>{cmd}</Command><Arguments>/s &amp; -x</Arguments></Exec></Actions></Task>\n")
+        };
+        let xml = [
+            t(
+                "\\Atualizador",
+                "LogonTrigger",
+                "true",
+                r"C:\Users\a\AppData\Local\Temp\up.exe",
+            ),
+            t("\\Boot", "BootTrigger", "true", r"C:\Program Files\B\b.exe"),
+            t("\\Microsoft\\Windows\\X", "LogonTrigger", "true", "c.exe"),
+            t("\\Desligada", "LogonTrigger", "false", "d.exe"),
+            t("\\Diaria", "CalendarTrigger", "true", "e.exe"),
+        ]
+        .concat();
+        let v = parse_schtasks_xml(&xml);
+        assert_eq!(v.len(), 2);
         assert_eq!(v[0].0, "Atualizador");
-        assert!(v[0].1.contains("up.exe"));
+        assert_eq!(v[0].1, r"C:\Users\a\AppData\Local\Temp\up.exe /s & -x");
+        assert_eq!(v[1].1, r#""C:\Program Files\B\b.exe" /s & -x"#);
+        assert_eq!(
+            executavel_de(&v[1].1).as_deref(),
+            Some(r"C:\Program Files\B\b.exe")
+        );
     }
 
     #[test]
