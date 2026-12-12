@@ -290,6 +290,7 @@ mod testes {
                 acao_admin: None,
                 bloqueado: None,
                 mantido: None,
+                uso_meses: None,
                 steam: None,
                 launcher: None,
             }]
@@ -541,6 +542,7 @@ mod testes {
             bloqueio: None,
             bloqueado: None,
             mantido: None,
+            uso_meses: None,
             steam: None,
             launcher: None,
         }

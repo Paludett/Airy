@@ -120,6 +120,11 @@ pub struct Item {
     #[cfg_attr(feature = "ts", ts(type = "string | null"))]
     #[serde(default)]
     pub mantido: Option<std::path::PathBuf>,
+    /// Programas: meses desde o último uso. `None` = sem dados de uso (nunca significa
+    /// "não usado"). Dado pessoal: fica só na máquina e não entra no relatório exportado.
+    #[cfg_attr(feature = "ts", ts(type = "number | null"))]
+    #[serde(default)]
+    pub uso_meses: Option<u32>,
     /// Steam órfã: pasta PRINCIPAL da Steam, para revalidar com todas as bibliotecas.
     #[serde(skip)]
     #[cfg_attr(feature = "ts", ts(skip))]

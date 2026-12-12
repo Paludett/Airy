@@ -18,6 +18,7 @@ const mb = (b: number) =>
   b >= 1073741824 ? `${(b / 1073741824).toFixed(1)} GB` : `${(b / 1048576).toFixed(0)} MB`;
 
 // Chave estável do item (não há id): reaproveitável por dry-run/limpeza.
+const ehPrograma = (i: Item) => i.secao === "ProgramasGrandes" || i.secao === "Bloatware";
 export const chaveItem = (i: Item) => `${i.secao}|${i.nome}|${i.detalhe}`;
 
 const RISCOS: Risco[] = ["Seguro", "Revisar", "Cuidado", "Info"];
@@ -36,6 +37,7 @@ export default function Resultados({
   const [sel, setSel] = useState<Set<string>>(new Set());
   const [risco, setRisco] = useState<Risco | "">("");
   const [busca, setBusca] = useState("");
+  const [semUso, setSemUso] = useState(0); // 0 = sem filtro; N = só programas sem uso há N+ meses
   const [revisando, setRevisando] = useState(false);
   const [modoSeguro, setModoSeguro] = useState(false);
   const [aviso, setAviso] = useState("");
@@ -61,7 +63,8 @@ export default function Resultados({
   };
   const termo = busca.trim().toLowerCase();
   const visiveis = itens.filter(
-    (i) => (!risco || i.risco === risco) && (!termo || i.nome.toLowerCase().includes(termo)),
+    (i) => (!risco || i.risco === risco) && (!termo || i.nome.toLowerCase().includes(termo)) &&
+      (!semUso || !ehPrograma(i) || (i.uso_meses != null && i.uso_meses >= semUso)),
   );
   const marcados = itens.filter((i) => !i.bloqueado && sel.has(chaveItem(i)));
   const totalSel = marcados.reduce((t, i) => t + (i.tamanho ?? 0), 0);
@@ -105,7 +108,17 @@ export default function Resultados({
               {t(TAG[r].texto)}
             </option>
           ))}
-        </select>
+        </select>{" "}
+        {itens.some(ehPrograma) && (
+          <select value={semUso} onChange={(e) => setSemUso(Number(e.target.value))}>
+            <option value={0}>{t("res.semUso")}</option>
+            {[3, 6, 12].map((n) => (
+              <option key={n} value={n}>
+                {t("res.semUsoMais", { n })}
+              </option>
+            ))}
+          </select>
+        )}
       </div>
       {!visiveis.length && <p>{t("res.nenhum")}</p>}
       {secoes.map(([secao, titulo]) => {
@@ -152,6 +165,15 @@ export default function Resultados({
                   </label>
                   {i.tamanho != null && ` (${mb(i.tamanho)})`}
                   {i.bloqueado && <div>{i.bloqueado}</div>}
+                  {ehPrograma(i) && (
+                    <div>
+                      {i.uso_meses == null
+                        ? t("res.usoNenhum")
+                        : i.uso_meses === 0
+                          ? t("res.usoRecente")
+                          : t(i.uso_meses === 1 ? "res.usoMes" : "res.usoMeses", { n: i.uso_meses })}
+                    </div>
+                  )}
                   {secao === "Projetos" && i.nota && <div>{i.nota}</div>}
                   <div style={{ background: "var(--trilho)", height: 6, borderRadius: 3 }}>
                     <div

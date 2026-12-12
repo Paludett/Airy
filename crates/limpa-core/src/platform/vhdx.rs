@@ -122,6 +122,7 @@ fn item(d: &DiscoVhdx) -> Item {
         bloqueio: None,
         bloqueado: None,
         mantido: None,
+        uso_meses: None,
         steam: None,
         launcher: None,
     }

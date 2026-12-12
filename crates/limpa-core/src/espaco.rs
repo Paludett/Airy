@@ -62,6 +62,7 @@ pub fn add<'a>(
         bloqueio: None,
         bloqueado: None,
         mantido: None,
+        uso_meses: None,
         steam: None,
         launcher: None,
     });
@@ -154,6 +155,7 @@ pub fn varrer_downloads_com(
             bloqueio: None,
             bloqueado: None,
             mantido: None,
+            uso_meses: None,
             steam: None,
             launcher: None,
         };

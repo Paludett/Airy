@@ -34,4 +34,9 @@ so_conteudo: boolean,
  * Duplicados: a cópia que fica. `caminhos` guarda só as outras; o backend recusa o item
  * se esta cópia sumir, então nunca se apaga o grupo inteiro.
  */
-mantido: string | null, };
+mantido: string | null, 
+/**
+ * Programas: meses desde o último uso. `None` = sem dados de uso (nunca significa
+ * "não usado"). Dado pessoal: fica só na máquina e não entra no relatório exportado.
+ */
+uso_meses: number | null, };

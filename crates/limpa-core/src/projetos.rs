@@ -238,6 +238,7 @@ pub(crate) fn varrer_com_limiar(
                         bloqueio: None,
                         bloqueado: None,
                         mantido: None,
+                        uso_meses: None,
                         steam: None,
                         launcher: None,
                     };
@@ -280,6 +281,7 @@ pub(crate) fn varrer_com_limiar(
                     bloqueio: None,
                     bloqueado: None,
                     mantido: None,
+                    uso_meses: None,
                     steam: None,
                     launcher: None,
                 });
