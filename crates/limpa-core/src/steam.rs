@@ -132,26 +132,27 @@ pub fn raizes(steam: &Path) -> Vec<PathBuf> {
         .collect()
 }
 
-/// Revalida na hora de apagar: `true` se `p` é uma destas pastas e o jogo voltou a ter
-/// manifesto (ou se não dá para ler as bibliotecas, na dúvida não apaga).
-pub fn instalado_agora(p: &Path) -> bool {
-    let mut anc = p.ancestors().skip(1);
-    let pai = anc.next().map(nome_min).unwrap_or_default();
-    let (eh_common, steamapps) = match pai.as_str() {
-        "common" => (true, anc.next()),
-        "content" => (false, anc.next().and_then(|_| anc.next())), // workshop/content
-        "shadercache" => (false, anc.next()),
-        _ => return false,
-    };
-    let Some(sa) = steamapps.filter(|s| nome_min(s) == "steamapps") else {
-        return false;
-    };
-    let Some(lib) = sa.parent() else { return true };
-    if !sa.join("libraryfolders.vdf").is_file() {
+/// Revalida na hora de apagar, a partir da pasta PRINCIPAL da Steam e de todas as
+/// bibliotecas: `true` se o jogo voltou a ter manifesto em qualquer uma. Na dúvida (pasta
+/// da Steam ilegível, caminho que não é `common/<jogo>`, `workshop/content/<id>` ou
+/// `shadercache/<id>`) também `true`: não apaga.
+pub fn instalado_agora(p: &Path, steam: &Path) -> bool {
+    if !steam.join("steamapps").is_dir() {
         return true;
     }
-    let inst = instalados(&bibliotecas(lib));
-    if eh_common {
+    let pai = p.parent().map(nome_min).unwrap_or_default();
+    let avo = p
+        .parent()
+        .and_then(Path::parent)
+        .map(nome_min)
+        .unwrap_or_default();
+    let por_dir = match (pai.as_str(), avo.as_str()) {
+        ("common", "steamapps") => true,
+        ("content", "workshop") | ("shadercache", "steamapps") => false,
+        _ => return true,
+    };
+    let inst = instalados(&bibliotecas(steam));
+    if por_dir {
         inst.dirs.contains(&nome_min(p))
     } else {
         inst.ids.contains(&nome_min(p))
@@ -184,6 +185,7 @@ pub fn itens(plat: &dyn Plataforma, steam: &Path) -> Vec<Item> {
         ) {
             item.so_conteudo = false;
             item.bloqueio = Some(BLOQUEIO);
+            item.steam = Some(steam.to_path_buf());
         }
     }
     it
@@ -198,7 +200,7 @@ pub(crate) mod testes {
         fs::write(p.join("x.bin"), vec![0u8; 2 * 1024 * 1024]).unwrap();
     }
 
-    fn acf(lib: &Path, id: &str, dir: &str) {
+    pub(crate) fn acf(lib: &Path, id: &str, dir: &str) {
         let sa = lib.join("steamapps");
         fs::create_dir_all(&sa).unwrap();
         fs::write(
@@ -254,22 +256,34 @@ pub(crate) mod testes {
     }
 
     #[test]
-    fn revalida_antes_de_apagar() {
+    fn revalida_a_partir_da_principal_com_todas_as_bibliotecas() {
         let d = tempfile::tempdir().unwrap();
-        let (steam, _) = cena(d.path());
+        let (steam, lib2) = cena(d.path());
         let velho = steam.join("steamapps/common/Velho");
-        assert!(!instalado_agora(&velho));
-        assert!(instalado_agora(&steam.join("steamapps/common/JogoA")));
-        acf(&steam, "5", "VELHO"); // jogo reinstalado depois da varredura
-        assert!(instalado_agora(&velho));
-        assert!(!instalado_agora(
-            &steam.join("steamapps/workshop/content/99")
-        ));
-        acf(&steam, "99", "Qualquer");
+        let velho2 = lib2.join("steamapps/common/Velho2"); // órfão em biblioteca secundária
+        assert!(!instalado_agora(&velho, &steam));
+        assert!(!instalado_agora(&velho2, &steam), "secundária é apagável");
         assert!(instalado_agora(
-            &steam.join("steamapps/workshop/content/99")
+            &steam.join("steamapps/common/JogoA"),
+            &steam
         ));
-        assert!(!instalado_agora(&steam.join("outra/coisa")));
+        // jogo reaparece em OUTRA biblioteca depois da varredura
+        acf(&lib2, "5", "VELHO");
+        assert!(instalado_agora(&velho, &steam));
+        acf(&steam, "6", "velho2");
+        assert!(instalado_agora(&velho2, &steam));
+        assert!(!instalado_agora(
+            &steam.join("steamapps/workshop/content/99"),
+            &steam
+        ));
+        acf(&lib2, "99", "Qualquer");
+        assert!(instalado_agora(
+            &steam.join("steamapps/workshop/content/99"),
+            &steam
+        ));
+        // forma desconhecida ou Steam ilegível: na dúvida, não apaga
+        assert!(instalado_agora(&steam.join("outra/coisa"), &steam));
+        assert!(instalado_agora(&velho, &d.path().join("nao-existe")));
     }
 
     #[test]

@@ -60,6 +60,7 @@ impl Default for Opcoes {
 #[derive(Clone, Debug, Serialize)]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
 #[serde(tag = "tipo", rename_all = "snake_case")]
+#[allow(clippy::large_enum_variant)]
 pub enum Evento {
     /// Uma etapa começou (`itens: None`) ou terminou (`itens: Some(n)`).
     Progresso {
@@ -289,6 +290,7 @@ mod testes {
                 acao_admin: None,
                 bloqueado: None,
                 mantido: None,
+                steam: None,
             }]
         }
         fn limpezas_sistema(&self) -> Vec<Item> {
@@ -538,6 +540,7 @@ mod testes {
             bloqueio: None,
             bloqueado: None,
             mantido: None,
+            steam: None,
         }
     }
 

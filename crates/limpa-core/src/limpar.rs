@@ -270,7 +270,12 @@ pub fn executar_cancelavel(
             }
         }
         // Steam órfã: o jogo pode ter sido reinstalado depois da varredura.
-        if i.caminhos.iter().any(|c| crate::steam::instalado_agora(c)) {
+        let voltou = i.steam.as_ref().is_some_and(|s| {
+            i.caminhos
+                .iter()
+                .any(|c| crate::steam::instalado_agora(c, s))
+        });
+        if voltou {
             r.ok = false;
             r.erro = Some("o jogo voltou a estar instalado na Steam: nada foi apagado".into());
             out.push(r);
@@ -415,7 +420,28 @@ mod testes {
             so_conteudo,
             comandos: vec![],
             mantido: None,
+            steam: None,
         }
+    }
+
+    #[test]
+    fn steam_orfa_de_biblioteca_secundaria_sai_e_jogo_que_volta_e_recusado() {
+        let c = cena();
+        let (steam, lib2) = crate::steam::testes::cena(&c.home);
+        let velho2 = lib2.join("steamapps/common/Velho2");
+        let mut p = plano("s", vec![velho2.clone()], Destino::Lixeira, false);
+        p.steam = Some(steam.clone());
+        let r = c.run(&[p.clone()], false);
+        assert!(r.itens[0].ok, "{:?}", r.itens[0].erro);
+        assert!(c.fake.chamadas.borrow().iter().any(|(_, x)| x == &velho2));
+        // reaparece em OUTRA biblioteca depois da varredura: nada é apagado
+        let velho = steam.join("steamapps/common/Velho");
+        crate::steam::testes::acf(&lib2, "8", "velho");
+        let mut p = plano("s2", vec![velho.clone()], Destino::Lixeira, false);
+        p.steam = Some(steam);
+        let r = c.run(&[p], false);
+        assert!(!r.itens[0].ok);
+        assert!(c.fake.chamadas.borrow().iter().all(|(_, x)| x != &velho));
     }
 
     #[test]

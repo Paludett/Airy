@@ -133,6 +133,7 @@ mod testes {
             bloqueio: None,
             bloqueado: None,
             mantido: None,
+            steam: None,
         }
     }
 

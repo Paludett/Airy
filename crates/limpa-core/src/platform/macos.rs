@@ -21,6 +21,11 @@ pub struct MacOs {
 }
 
 impl MacOs {
+    fn pasta_steam(&self) -> Option<PathBuf> {
+        self.home("Library/Application Support/Steam")
+            .filter(|p| p.is_dir())
+    }
+
     pub fn new() -> Self {
         MacOs {
             home: std::env::var_os("HOME")
@@ -225,6 +230,7 @@ impl MacOs {
                 bloqueio: None,
                 bloqueado: None,
                 mantido: None,
+                steam: None,
             });
         }
 
@@ -290,6 +296,9 @@ impl MacOs {
         }
         so_comando(&mut it, "Store do pnpm");
         so_comando(&mut it, "Módulos do Go");
+        if let Some(s) = self.pasta_steam() {
+            it.extend(crate::steam::itens(self, &s));
+        }
         it
     }
 }
@@ -326,7 +335,12 @@ impl Plataforma for MacOs {
     }
 
     fn raizes_limpeza(&self) -> Vec<PathBuf> {
-        RAIZES.iter().filter_map(|r| self.home(r)).collect()
+        let steam = self.pasta_steam();
+        RAIZES
+            .iter()
+            .filter_map(|r| self.home(r))
+            .chain(steam.iter().flat_map(|s| crate::steam::raizes(s)))
+            .collect()
     }
 
     // Apps (/Applications) ainda não são listados: separar os da Apple pede ler o Info.plist.
@@ -479,6 +493,7 @@ mod testes {
             bloqueio: None,
             bloqueado: None,
             mantido: None,
+            steam: None,
         }));
         assert!(
             todos.is_empty(),
@@ -488,6 +503,10 @@ mod testes {
         // allowlist: só pastas do usuário que os itens usam, nunca Containers/App Support/sistema
         let r = m.raizes_limpeza();
         assert!(r.iter().all(|p| p.starts_with(&h)));
+        let r: Vec<_> = r
+            .iter()
+            .filter(|p| !p.starts_with(h.join("Library/Application Support/Steam")))
+            .collect();
         for proibido in ["Containers", "Application Support", "Mail", "Applications"] {
             assert!(
                 !r.iter()
