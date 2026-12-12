@@ -3,6 +3,7 @@
 
 use super::Plataforma;
 use crate::admin::{AcaoAdmin, Gerenciador};
+use crate::autoinicio::{EntradaAutoinicio, Procedencia};
 use crate::espaco::add;
 use crate::model::{Item, Risco, Secao};
 use crate::processos::Bloqueio;
@@ -767,6 +768,139 @@ impl Linux {
 /// Onde os programas elevados são procurados (nunca o PATH do usuário).
 const DIRS_SISTEMA: [&str; 4] = ["/usr/bin", "/usr/sbin", "/bin", "/sbin"];
 
+/// Pacote dono do arquivo: `rpm -qf`, `dpkg -S` ou `pacman -Qo` (o primeiro gerenciador
+/// que existir responde). Executável ausente ou sem gerenciador = `Desconhecida`.
+fn procedencia_pacote(exe: &str) -> Procedencia {
+    use std::sync::OnceLock;
+    static GER: OnceLock<Option<(&str, &[&str])>> = OnceLock::new();
+    let ger = GER.get_or_init(|| {
+        let tem = |c: &str| {
+            std::env::var_os("PATH")
+                .is_some_and(|p| std::env::split_paths(&p).any(|d| d.join(c).is_file()))
+        };
+        [
+            ("rpm", &["-qf"][..]),
+            ("dpkg", &["-S"][..]),
+            ("pacman", &["-Qo"][..]),
+        ]
+        .into_iter()
+        .find(|(c, _)| tem(c))
+    });
+    let (Some((cmd, flag)), true) = (ger, Path::new(exe).is_absolute() && Path::new(exe).exists())
+    else {
+        return Procedencia::Desconhecida;
+    };
+    // resolve links (/bin -> /usr/bin) para o gerenciador reconhecer o arquivo
+    let real = fs::canonicalize(exe).map(|p| p.display().to_string());
+    let alvo = real.as_deref().unwrap_or(exe);
+    let mut args: Vec<&str> = flag.to_vec();
+    args.push(alvo);
+    match super::saida_com_timeout(cmd, &args, Duration::from_secs(3)) {
+        Some(_) => Procedencia::DePacote,
+        // falha pode ser "não pertence" OU timeout: só afirma SemPacote se o gerenciador
+        // respondeu rápido a um arquivo existente (saida_com_timeout não distingue; é o
+        // melhor sinal sem rodar de novo).
+        None => Procedencia::SemPacote,
+    }
+}
+
+/// Lê `*.desktop` de uma pasta de autostart. `usuario`: o comando de desabilitar edita o
+/// próprio arquivo; no `/etc` ele cria a cópia no perfil do usuário.
+fn ler_autostart(
+    dir: &Path,
+    origem: &str,
+    usuario: Option<&Path>,
+    procedencia: &dyn Fn(&str) -> Procedencia,
+) -> Vec<EntradaAutoinicio> {
+    let mut v = Vec::new();
+    let mut arqs: Vec<PathBuf> = fs::read_dir(dir)
+        .into_iter()
+        .flatten()
+        .flatten()
+        .map(|e| e.path())
+        .filter(|p| p.extension().is_some_and(|x| x == "desktop"))
+        .collect();
+    arqs.sort();
+    for p in arqs {
+        let Some((nome, exec, ativa)) = fs::read_to_string(&p)
+            .ok()
+            .and_then(|t| crate::autoinicio::parse_desktop(&t))
+        else {
+            continue;
+        };
+        let exe = crate::autoinicio::exec_desktop(&exec);
+        let marcar = |f: &Path| {
+            format!(
+                "sed -i '/^\\[Desktop Entry\\]/a Hidden=true' {}",
+                sh_path(f)
+            )
+        };
+        let desabilitar = match usuario {
+            None => marcar(&p),
+            Some(u) => {
+                let destino = u.join(p.file_name().unwrap_or_default());
+                format!(
+                    "mkdir -p {} && cp {} {} && {}",
+                    sh_path(u),
+                    sh_path(&p),
+                    sh_path(&destino),
+                    marcar(&destino)
+                )
+            }
+        };
+        v.push(EntradaAutoinicio {
+            nome,
+            origem: origem.into(),
+            procedencia: exe
+                .as_deref()
+                .map_or(Procedencia::Desconhecida, procedencia),
+            comando: exec,
+            executavel: exe,
+            ativa,
+            desabilitar,
+        });
+    }
+    v
+}
+
+fn ler_systemd_usuario() -> Vec<EntradaAutoinicio> {
+    let lim = Duration::from_secs(3);
+    let Some(lista) = super::saida_com_timeout(
+        "systemctl",
+        &[
+            "--user",
+            "list-unit-files",
+            "--state=enabled",
+            "--no-legend",
+        ],
+        lim,
+    ) else {
+        return Vec::new();
+    };
+    crate::autoinicio::parse_systemctl(&lista)
+        .into_iter()
+        .map(|u| {
+            let exe = super::saida_com_timeout(
+                "systemctl",
+                &["--user", "show", "-p", "ExecStart", &u],
+                lim,
+            )
+            .and_then(|s| crate::autoinicio::parse_execstart(&s));
+            EntradaAutoinicio {
+                procedencia: exe
+                    .as_deref()
+                    .map_or(Procedencia::Desconhecida, procedencia_pacote),
+                nome: u.clone(),
+                origem: "systemd do usuário".into(),
+                comando: exe.clone().unwrap_or_else(|| u.clone()),
+                executavel: exe,
+                ativa: true,
+                desabilitar: format!("systemctl --user disable {}", sh_str(&u)),
+            }
+        })
+        .collect()
+}
+
 impl Plataforma for Linux {
     fn nome(&self) -> &'static str {
         "linux"
@@ -827,6 +961,29 @@ impl Plataforma for Linux {
 
     fn apps_loja(&self) -> Vec<AppLoja> {
         Vec::new()
+    }
+
+    fn autoinicio(&self) -> Vec<EntradaAutoinicio> {
+        if !self.externo {
+            return Vec::new();
+        }
+        let user = self.home(".config/autostart");
+        let mut v = user
+            .as_deref()
+            .map(|d| ler_autostart(d, "autostart do usuário", None, &procedencia_pacote))
+            .unwrap_or_default();
+        // o arquivo do usuário com o mesmo nome substitui o do sistema
+        let sistema = ler_autostart(
+            Path::new("/etc/xdg/autostart"),
+            "autostart do sistema (/etc/xdg)",
+            user.as_deref(),
+            &procedencia_pacote,
+        );
+        let nomes = |e: &EntradaAutoinicio| e.nome.clone();
+        let ja: Vec<String> = v.iter().map(nomes).collect();
+        v.extend(sistema.into_iter().filter(|e| !ja.contains(&e.nome)));
+        v.extend(ler_systemd_usuario());
+        v
     }
 
     fn usos_programas(&self) -> Vec<UsoPrograma> {
@@ -918,6 +1075,31 @@ mod testes {
             externo: false,
             raiz_snap: d.join("sem-snap"),
         }
+    }
+
+    #[test]
+    fn autostart_le_desktop_e_gera_comando_de_desabilitar() {
+        let d = tempfile::tempdir().unwrap();
+        let sis = d.path().join("etc");
+        fs::create_dir_all(&sis).unwrap();
+        fs::write(
+            sis.join("a.desktop"),
+            "[Desktop Entry]\nName=A\nExec=/tmp/agente %U\n",
+        )
+        .unwrap();
+        fs::write(sis.join("b.txt"), "[Desktop Entry]\nExec=x\n").unwrap();
+        let u = d.path().join("home/.config/autostart");
+        let v = ler_autostart(&sis, "sistema", Some(&u), &|_| Procedencia::SemPacote);
+        assert_eq!(v.len(), 1);
+        assert_eq!(v[0].executavel.as_deref(), Some("/tmp/agente"));
+        assert!(crate::autoinicio::revisar(&v[0]));
+        assert!(v[0].desabilitar.contains("cp ") && v[0].desabilitar.contains("Hidden=true"));
+        // só leitura: o arquivo do sistema continua intacto
+        assert!(!fs::read_to_string(sis.join("a.desktop"))
+            .unwrap()
+            .contains("Hidden"));
+        // perfil falso nunca chama programa externo
+        assert!(falso(d.path()).autoinicio().is_empty());
     }
 
     fn encher(p: PathBuf) {

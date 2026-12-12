@@ -226,7 +226,8 @@ pub fn parse_schtasks(csv: &str) -> Vec<(String, String)> {
         let desativada = c
             .get(i_estado)
             .is_some_and(|s| s.eq_ignore_ascii_case("disabled"));
-        let no_boot = tipo.contains("logon") || tipo.contains("start up") || tipo.contains("startup");
+        let no_boot =
+            tipo.contains("logon") || tipo.contains("start up") || tipo.contains("startup");
         if desativada
             || !no_boot
             || cmd.trim().is_empty()
@@ -234,7 +235,10 @@ pub fn parse_schtasks(csv: &str) -> Vec<(String, String)> {
         {
             continue;
         }
-        v.push((nome.trim_start_matches('\\').to_string(), cmd.trim().to_string()));
+        v.push((
+            nome.trim_start_matches('\\').to_string(),
+            cmd.trim().to_string(),
+        ));
     }
     v
 }
@@ -314,9 +318,17 @@ mod testes {
         assert!(!revisar(&entrada(tmp, Procedencia::Assinado, true)));
         assert!(!revisar(&entrada(tmp, Procedencia::Desconhecida, true)));
         assert!(!revisar(&entrada(tmp, Procedencia::SemPacote, false)));
-        assert!(!revisar(&entrada("/usr/bin/x", Procedencia::SemPacote, true)));
+        assert!(!revisar(&entrada(
+            "/usr/bin/x",
+            Procedencia::SemPacote,
+            true
+        )));
         // "tmp" tem de ser componente, não substring
-        assert!(!revisar(&entrada("/opt/tmpfiles/x", Procedencia::SemPacote, true)));
+        assert!(!revisar(&entrada(
+            "/opt/tmpfiles/x",
+            Procedencia::SemPacote,
+            true
+        )));
     }
 
     #[test]
@@ -350,10 +362,14 @@ mod testes {
         let s = "UNIT FILE   STATE   PRESET\npipewire.service enabled enabled\nfoo@.service enabled enabled\nbar.timer disabled enabled\ndbus.socket enabled enabled\n\n3 unit files listed.\n";
         assert_eq!(parse_systemctl(s), ["pipewire.service", "dbus.socket"]);
         assert_eq!(
-            parse_execstart("ExecStart={ path=/usr/bin/pipewire ; argv[]=/usr/bin/pipewire ; }").as_deref(),
+            parse_execstart("ExecStart={ path=/usr/bin/pipewire ; argv[]=/usr/bin/pipewire ; }")
+                .as_deref(),
             Some("/usr/bin/pipewire")
         );
-        assert_eq!(parse_execstart("ExecStart=-/usr/bin/x -a").as_deref(), Some("/usr/bin/x"));
+        assert_eq!(
+            parse_execstart("ExecStart=-/usr/bin/x -a").as_deref(),
+            Some("/usr/bin/x")
+        );
     }
 
     #[test]
@@ -364,7 +380,9 @@ mod testes {
 \"PC\",\"\\Desligada\",\"N/A\",\"Ready\",\"x\",\"x\",\"0\",\"a\",\"d.exe\",\"N/A\",\"N/A\",\"Disabled\",\"x\",\"x\",\"a\",\"x\",\"x\",\"x\",\"At logon time\"\n\
 \"PC\",\"\\Diaria\",\"N/A\",\"Ready\",\"x\",\"x\",\"0\",\"a\",\"e.exe\",\"N/A\",\"N/A\",\"Enabled\",\"x\",\"x\",\"a\",\"x\",\"x\",\"x\",\"Daily\"\n";
         // aspas internas escapadas como "" no CSV real
-        let csv = csv.replace("\"\"C:", "\"\"\"C:").replace(".exe\" /s\"", ".exe\"\" /s\"");
+        let csv = csv
+            .replace("\"\"C:", "\"\"\"C:")
+            .replace(".exe\" /s\"", ".exe\"\" /s\"");
         let v = parse_schtasks(&csv);
         assert_eq!(v.len(), 1);
         assert_eq!(v[0].0, "Atualizador");
