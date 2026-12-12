@@ -64,6 +64,48 @@ pub fn epic_instalados(manifestos: &Path) -> Vec<PathBuf> {
         .collect()
 }
 
+/// Regra do nome do pai (#114): o pai de cada instalação vira biblioteca só se se chamar
+/// `Epic Games`, `GOG Games` ou `Games` dentro de `GOG Galaxy` (sem caixa). Qualquer outro pai,
+/// a raiz de um disco (sem nome) e caminhos proibidos ficam de fora.
+fn pai_conhecido(pai: &Path) -> bool {
+    if proibido(pai) {
+        return false;
+    }
+    let nome = |p: &Path| p.file_name().map(|n| n.to_string_lossy().to_lowercase());
+    match nome(pai).as_deref() {
+        Some("epic games" | "gog games") => true,
+        Some("games") => pai.parent().and_then(nome).as_deref() == Some("gog galaxy"),
+        _ => false,
+    }
+}
+
+/// Bibliotecas fora da pasta padrão, derivadas do pai de cada caminho instalado (sem repetir).
+pub fn bibliotecas_extras(instalados: &[PathBuf]) -> Vec<PathBuf> {
+    let mut v: Vec<PathBuf> = Vec::new();
+    for pai in instalados.iter().filter_map(|i| i.parent()) {
+        if pai_conhecido(pai) && !v.iter().any(|x| chave(x) == chave(pai)) {
+            v.push(pai.to_path_buf());
+        }
+    }
+    v
+}
+
+/// Pasta padrão mais as extras, sem repetir.
+fn com_extras(padrao: &Path, instalados: &[PathBuf]) -> Vec<PathBuf> {
+    let mut v = vec![padrao.to_path_buf()];
+    for e in bibliotecas_extras(instalados) {
+        if !v.iter().any(|x| chave(x) == chave(&e)) {
+            v.push(e);
+        }
+    }
+    v
+}
+
+/// Subpastas órfãs de todas as bibliotecas.
+fn orfaos_em(jogos: &[PathBuf], instalados: &[PathBuf]) -> Vec<PathBuf> {
+    jogos.iter().flat_map(|j| orfaos(j, instalados)).collect()
+}
+
 /// A pasta é (ou contém) uma instalação registrada.
 fn registrada(p: &Path, instalados: &[PathBuf]) -> bool {
     let k = chave(p);
@@ -143,7 +185,8 @@ pub fn itens_epic(plat: &dyn Plataforma, manifestos: &Path, jogos: &Path) -> Vec
     if !manifestos.is_dir() {
         return Vec::new(); // sem manifestos legíveis tudo pareceria órfão
     }
-    let o = orfaos(jogos, &epic_instalados(manifestos));
+    let inst = epic_instalados(manifestos);
+    let o = orfaos_em(&com_extras(jogos, &inst), &inst);
     itens_de(
         plat,
         "Epic",
@@ -162,7 +205,13 @@ pub fn itens_gog(
     let Some(r) = registrados else {
         return Vec::new();
     };
-    itens_de(plat, "GOG", BLOQUEIO_GOG, &Origem::Gog, orfaos(jogos, &r))
+    itens_de(
+        plat,
+        "GOG",
+        BLOQUEIO_GOG,
+        &Origem::Gog,
+        orfaos_em(&com_extras(jogos, &r), &r),
+    )
 }
 
 #[cfg(test)]
@@ -199,6 +248,50 @@ mod testes {
         let inst = epic_instalados(&m);
         assert_eq!(inst.len(), 1);
         assert_eq!(nomes(&orfaos(&j, &inst)), ["Velho"]);
+    }
+
+    #[test]
+    fn biblioteca_extra_so_com_pai_de_nome_conhecido() {
+        let d = tempfile::tempdir().unwrap();
+        let r = d.path();
+        let b = |v: &[PathBuf]| bibliotecas_extras(v);
+        assert_eq!(b(&[r.join("Epic Games/Jogo")]), [r.join("Epic Games")]);
+        assert_eq!(b(&[r.join("gog games/A"), r.join("GOG Games/B")]).len(), 1);
+        assert_eq!(
+            b(&[r.join("GOG Galaxy/Games/J")]),
+            [r.join("GOG Galaxy/Games")]
+        );
+        assert!(b(&[
+            r.join("Games/J"),
+            r.join("Coisas/J"),
+            r.join("Outro/Games/J")
+        ])
+        .is_empty());
+        // pai é a raiz do disco (jogo em D:\Jogo) ou o próprio instalado não tem pai
+        assert!(b(&[PathBuf::from("/Jogo"), PathBuf::from("/")]).is_empty());
+        assert!(b(&[r.join("XboxGames/Epic Games/J")]).is_empty());
+    }
+
+    #[test]
+    fn epic_e_gog_acham_orfaos_em_biblioteca_extra() {
+        let d = tempfile::tempdir().unwrap();
+        let (m, padrao) = (d.path().join("Manifests"), d.path().join("pf/Epic Games"));
+        let lib = d.path().join("D/Epic Games");
+        enche(&lib.join("Instalado"));
+        enche(&lib.join("Velho"));
+        item(&m, "i", &lib.join("Instalado"));
+        let o = com_extras(&padrao, &epic_instalados(&m));
+        assert_eq!(nomes(&orfaos_em(&o, &epic_instalados(&m))), ["Velho"]);
+        // GOG
+        let g = d.path().join("E/GOG Games");
+        enche(&g.join("Ok"));
+        enche(&g.join("Sobra"));
+        let reg = [g.join("Ok")];
+        let o = com_extras(&d.path().join("x86/GOG Galaxy/Games"), &reg);
+        assert_eq!(nomes(&orfaos_em(&o, &reg)), ["Sobra"]);
+        // jogo solto (pai sem nome conhecido): nenhuma biblioteca extra
+        let solto = [d.path().join("D/Jogo")];
+        assert_eq!(com_extras(&padrao, &solto), [padrao.clone()]);
     }
 
     #[test]

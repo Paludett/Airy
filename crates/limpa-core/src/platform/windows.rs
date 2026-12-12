@@ -1430,7 +1430,10 @@ impl Plataforma for Windows {
             PathBuf::from(r"C:\ProgramData\Microsoft\Windows\WER\ReportQueue"),
         ]);
         r.extend(pasta_steam().iter().flat_map(|s| crate::steam::raizes(s)));
-        let (_, epic, gog) = pastas_launchers();
+        let (manifestos, epic, gog) = pastas_launchers();
+        let extras = crate::launchers::bibliotecas_extras;
+        r.extend(extras(&crate::launchers::epic_instalados(&manifestos)));
+        r.extend(extras(&gog_registrados().unwrap_or_default()));
         r.extend([epic, gog]);
         r
     }
