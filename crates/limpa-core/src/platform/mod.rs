@@ -89,6 +89,10 @@ pub trait Plataforma: Sync {
     fn autoinicio(&self) -> Vec<crate::autoinicio::EntradaAutoinicio> {
         Vec::new()
     }
+    /// Antivírus instalado (Defender/ClamAV) para verificar um arquivo; `None` = botão some.
+    fn scanner_antivirus(&self) -> Option<crate::antivirus::Scanner> {
+        None
+    }
     /// Formato do script de comandos comentados (padrão: bash; o Windows usa PowerShell).
     fn formato_script(&self) -> FormatoScript {
         FormatoScript::bash()
@@ -107,6 +111,19 @@ pub(crate) fn resolver_em(dirs: &[&Path], nome: &str) -> Result<PathBuf, String>
         .ok_or_else(|| format!("{nome} não encontrado nos diretórios do sistema"))
 }
 
+/// Procura um scanner ClamAV (`clamscan` antes de `clamdscan`: não depende do daemon) só
+/// em diretórios fixos do sistema, nunca no PATH.
+pub(crate) fn clamav_em(dirs: &[&Path]) -> Option<crate::antivirus::Scanner> {
+    ["clamscan", "clamdscan"].iter().find_map(|n| {
+        resolver_em(dirs, n)
+            .ok()
+            .map(|exe| crate::antivirus::Scanner {
+                tipo: crate::antivirus::Tipo::ClamAv,
+                exe,
+            })
+    })
+}
+
 /// Roda o comando e devolve o código de saída; `Err` se não iniciou ou estourou o tempo
 /// (o processo é morto; um filho já elevado pode continuar até terminar sozinho).
 pub(crate) fn codigo_com_timeout(
@@ -114,7 +131,13 @@ pub(crate) fn codigo_com_timeout(
     args: &[&str],
     limite: Duration,
 ) -> Result<Option<i32>, String> {
-    let mut filho = Command::new(cmd)
+    let mut c = Command::new(cmd);
+    #[cfg(windows)]
+    {
+        use std::os::windows::process::CommandExt;
+        c.creation_flags(0x0800_0000); // CREATE_NO_WINDOW: sem janela de console
+    }
+    let mut filho = c
         .args(args)
         .stdin(Stdio::null())
         .stdout(Stdio::null())
@@ -153,7 +176,13 @@ pub(crate) enum Saida {
 }
 
 pub(crate) fn saida_status(cmd: &str, args: &[&str], limite: Duration) -> Saida {
-    let Ok(mut filho) = Command::new(cmd)
+    let mut c = Command::new(cmd);
+    #[cfg(windows)]
+    {
+        use std::os::windows::process::CommandExt;
+        c.creation_flags(0x0800_0000); // CREATE_NO_WINDOW: sem janela de console
+    }
+    let Ok(mut filho) = c
         .args(args)
         .stdin(Stdio::null())
         .stdout(Stdio::piped())

@@ -86,6 +86,9 @@ export const pt = {
   "res.selecionado": "item selecionado",
   "res.selecionados": "itens selecionados",
   "res.exportar": "Exportar relatório e script",
+  "res.av": "Verificar com antivírus",
+  "res.avVerificando": "Verificando…",
+  "res.avCancelar": "Cancelar verificação",
   "res.seguroMsg": "Modo seguro: só varredura e relatório",
   "res.revisar.btn": "Revisar limpeza",
 } as const;
@@ -175,6 +178,9 @@ export const en: Record<Chave, string> = {
   "res.selecionado": "item selected",
   "res.selecionados": "items selected",
   "res.exportar": "Export report and script",
+  "res.av": "Scan with antivirus",
+  "res.avVerificando": "Scanning…",
+  "res.avCancelar": "Cancel scan",
   "res.seguroMsg": "Safe mode: scan and report only",
   "res.revisar.btn": "Review cleanup",
 };

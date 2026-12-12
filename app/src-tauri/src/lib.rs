@@ -15,6 +15,42 @@ use tauri::State;
 struct Cancelamento {
     varredura: Mutex<Token>,
     limpeza: Mutex<Token>,
+    antivirus: Mutex<Token>,
+}
+
+/// Nome do antivírus disponível ("Defender"/"ClamAV"); `None` = a interface esconde o botão.
+#[tauri::command]
+fn antivirus_disponivel() -> Option<String> {
+    platform::atual()
+        .scanner_antivirus()
+        .map(|s| s.nome().into())
+}
+
+/// Verifica com o antivírus o executável de UM item de autoinício "Revisar" (só leitura:
+/// nada é removido nem posto em quarentena). A interface manda só o id; o backend acha o
+/// arquivo e revalida que existe.
+#[tauri::command]
+async fn verificar_antivirus(id: String, canc: State<'_, Cancelamento>) -> Result<String, String> {
+    let token = Token::novo();
+    *canc.antivirus.lock().map_err(|e| e.to_string())? = token.clone();
+    tauri::async_runtime::spawn_blocking(move || {
+        let plat = platform::atual();
+        let scanner = plat
+            .scanner_antivirus()
+            .ok_or("nenhum antivírus disponível")?;
+        let arq = limpa_core::antivirus::arquivo_do_item(&plat.autoinicio(), &id)?;
+        let v = scanner.verificar(&arq, limpa_core::antivirus::LIMITE, &token);
+        Ok(limpa_core::antivirus::texto(scanner.nome(), &v))
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
+#[tauri::command]
+fn cancelar_antivirus(canc: State<'_, Cancelamento>) {
+    if let Ok(t) = canc.antivirus.lock() {
+        t.cancelar();
+    }
 }
 
 /// Opções de varredura com os limiares da config salva.
@@ -210,6 +246,9 @@ pub fn run() {
             executar_limpeza,
             cancelar_varredura,
             cancelar_limpeza,
+            antivirus_disponivel,
+            verificar_antivirus,
+            cancelar_antivirus,
             listar_historico,
             aviso_permissao,
             escolher_pasta,
