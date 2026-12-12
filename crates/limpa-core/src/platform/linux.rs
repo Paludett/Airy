@@ -516,8 +516,8 @@ impl Linux {
             c,
             "Cache do poetry",
             vec![self.home(".cache/pypoetry")],
-            "O poetry baixa de novo quando precisar.",
-            "poetry cache clear --all <repo>",
+            "O poetry baixa de novo quando precisar; veja outros caches com `poetry cache list`.",
+            "poetry cache clear --all pypi",
         );
         crate::espaco::add_so_comando(
             self,
@@ -979,7 +979,7 @@ mod testes {
             ("Cache do uv", "uv cache prune"),
             ("Pacotes do conda", "conda clean --all"),
             ("Cache do bun", "bun pm cache rm"),
-            ("Cache do poetry", "poetry cache clear --all <repo>"),
+            ("Cache do poetry", "poetry cache clear --all pypi"),
             ("Pacotes do NuGet", "dotnet nuget locals all --clear"),
         ] {
             let i = it.iter().find(|i| i.nome == nome).expect(nome);

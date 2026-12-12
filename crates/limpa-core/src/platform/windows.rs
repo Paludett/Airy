@@ -863,8 +863,8 @@ fn varrer_caches(steam: Option<PathBuf>) -> Vec<Item> {
         c,
         "Cache do poetry",
         vec![ctx.local(r"pypoetry\Cache")],
-        "O poetry baixa de novo quando precisar.",
-        "poetry cache clear --all <repo>",
+        "O poetry baixa de novo quando precisar; veja outros caches com `poetry cache list`.",
+        "poetry cache clear --all pypi",
     );
     add(
         &Windows,
