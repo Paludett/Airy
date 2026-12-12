@@ -177,6 +177,7 @@ fn item_comando_sistema(
         bloqueio: None,
         bloqueado: None,
         mantido: None,
+        uso_meses: None,
     }
 }
 
@@ -618,6 +619,7 @@ impl Linux {
                     acao_admin: Some(AcaoAdmin::VacuumJournal),
                     bloqueado: None,
                     mantido: None,
+                    uso_meses: None,
                     bloqueio: None,
                 });
             }
@@ -640,6 +642,7 @@ impl Linux {
                 bloqueio: None,
                 bloqueado: None,
                 mantido: None,
+                uso_meses: None,
             });
         }
         for (nome, sub, cmd, ger) in [

@@ -238,6 +238,7 @@ pub(crate) fn varrer_com_limiar(
                         bloqueio: None,
                         bloqueado: None,
                         mantido: None,
+                        uso_meses: None,
                     };
                     ao_achar_projeto(&item);
                     projetos.push(item);
@@ -278,6 +279,7 @@ pub(crate) fn varrer_com_limiar(
                     bloqueio: None,
                     bloqueado: None,
                     mantido: None,
+                    uso_meses: None,
                 });
             }
         }

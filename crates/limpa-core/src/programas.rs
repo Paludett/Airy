@@ -14,6 +14,39 @@ pub struct ProgramaInstalado {
     pub quiet_uninstall: String,
 }
 
+/// Última execução de um executável (caminho em minúsculas) em segundos Unix.
+pub struct UsoPrograma {
+    pub caminho: String,
+    pub quando: u64,
+}
+
+const MES: u64 = 30 * 24 * 3600;
+const GENERICAS: [&str; 6] = [
+    "microsoft",
+    "windows",
+    "the",
+    "corporation",
+    "inc",
+    "update",
+];
+
+/// Meses desde o uso mais recente de um executável cujo caminho contém uma palavra
+/// significativa do nome do programa. Heurística conservadora: na dúvida, casa mais
+/// (parece usado), nunca menos. `None` = sem dados.
+fn meses_sem_uso(nome: &str, usos: &[UsoPrograma], agora: u64) -> Option<u32> {
+    let nome = nome.to_lowercase();
+    let palavras: Vec<&str> = nome
+        .split(|c: char| !c.is_alphabetic())
+        .filter(|w| w.len() >= 4 && !GENERICAS.contains(w))
+        .collect();
+    let ultimo = usos
+        .iter()
+        .filter(|u| palavras.iter().any(|w| u.caminho.contains(w)))
+        .map(|u| u.quando)
+        .max()?;
+    Some((agora.saturating_sub(ultimo) / MES) as u32)
+}
+
 enum Classe {
     Manter,
     Bloat(&'static str),
@@ -43,6 +76,10 @@ pub fn itens_win32(
     min_grande: u64,
 ) -> Vec<Item> {
     let mut itens = Vec::new();
+    let usos = plat.usos_programas();
+    let agora = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map_or(0, |d| d.as_secs());
     for p in programas {
         let (secao, risco, nota) = match classificar(p) {
             Classe::Manter => continue,
@@ -74,6 +111,7 @@ pub fn itens_win32(
             bloqueio: None,
             bloqueado: None,
             mantido: None,
+            uso_meses: meses_sem_uso(&p.nome, &usos, agora),
         });
     }
     itens
@@ -122,7 +160,39 @@ pub fn itens_appx(plat: &dyn Plataforma) -> Vec<Item> {
             bloqueio: None,
             bloqueado: None,
             mantido: None,
+            uso_meses: None,
         });
     }
     itens
+}
+
+#[cfg(test)]
+mod testes {
+    use super::*;
+
+    fn uso(c: &str, quando: u64) -> UsoPrograma {
+        UsoPrograma {
+            caminho: c.into(),
+            quando,
+        }
+    }
+
+    #[test]
+    fn meses_sem_uso_pega_o_mais_recente_e_sem_dados_e_none() {
+        let agora = 100 * MES;
+        let usos = [
+            uso(
+                r"c:\program files\mozilla firefox\firefox.exe",
+                agora - 7 * MES,
+            ),
+            uso(
+                r"c:\program files\mozilla firefox\updater.exe",
+                agora - 3 * MES - 5,
+            ),
+            uso(r"c:\outro\app.exe", agora),
+        ];
+        assert_eq!(meses_sem_uso("Mozilla Firefox 120", &usos, agora), Some(3));
+        assert_eq!(meses_sem_uso("Programa Desconhecido", &usos, agora), None);
+        assert_eq!(meses_sem_uso("Microsoft Windows", &usos, agora), None);
+    }
 }

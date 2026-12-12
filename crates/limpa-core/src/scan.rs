@@ -289,6 +289,7 @@ mod testes {
                 acao_admin: None,
                 bloqueado: None,
                 mantido: None,
+                uso_meses: None,
             }]
         }
         fn limpezas_sistema(&self) -> Vec<Item> {
@@ -538,6 +539,7 @@ mod testes {
             bloqueio: None,
             bloqueado: None,
             mantido: None,
+            uso_meses: None,
         }
     }
 

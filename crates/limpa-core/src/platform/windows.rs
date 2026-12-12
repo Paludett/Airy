@@ -5,7 +5,7 @@ use super::Plataforma;
 use crate::admin::AcaoAdmin;
 use crate::espaco::add;
 use crate::model::{Item, Risco, Secao};
-use crate::programas::{AppLoja, ProgramaInstalado};
+use crate::programas::{AppLoja, ProgramaInstalado, UsoPrograma};
 use serde::Deserialize;
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -38,6 +38,57 @@ fn ps_str(s: &str) -> String {
 
 fn ps_path(p: &Path) -> String {
     ps_str(&p.display().to_string())
+}
+
+/// ROT13 (nomes dos valores do UserAssist).
+#[cfg_attr(not(windows), allow(dead_code))]
+fn rot13(s: &str) -> String {
+    s.chars()
+        .map(|c| match c {
+            'a'..='z' => (((c as u8 - b'a') + 13) % 26 + b'a') as char,
+            'A'..='Z' => (((c as u8 - b'A') + 13) % 26 + b'A') as char,
+            _ => c,
+        })
+        .collect()
+}
+
+/// Uma entrada do UserAssist (valor binário v5, 72 bytes): FILETIME da última execução
+/// em 60..68. Zero ou formato inesperado = sem dado.
+#[cfg_attr(not(windows), allow(dead_code))]
+fn parse_userassist(nome_rot13: &str, dados: &[u8]) -> Option<UsoPrograma> {
+    const EPOCA: u64 = 11_644_473_600; // 1601 -> 1970, em segundos
+    let ft = u64::from_le_bytes(dados.get(60..68)?.try_into().ok()?);
+    let secs = (ft / 10_000_000).checked_sub(EPOCA).filter(|s| *s > 0)?;
+    Some(UsoPrograma {
+        caminho: rot13(nome_rot13).to_lowercase(),
+        quando: secs,
+    })
+}
+
+/// Lê HKCU\...\Explorer\UserAssist\*\Count (sem admin).
+#[cfg(windows)]
+fn listar_usos() -> Vec<UsoPrograma> {
+    use winreg::enums::{HKEY_CURRENT_USER, KEY_READ};
+    use winreg::RegKey;
+    let base = r"Software\Microsoft\Windows\CurrentVersion\Explorer\UserAssist";
+    let Ok(raiz) = RegKey::predef(HKEY_CURRENT_USER).open_subkey_with_flags(base, KEY_READ) else {
+        return Vec::new();
+    };
+    let mut usos = Vec::new();
+    for guid in raiz.enum_keys().filter_map(Result::ok) {
+        let Ok(count) = raiz.open_subkey_with_flags(format!(r"{guid}\Count"), KEY_READ) else {
+            continue;
+        };
+        for (nome, v) in count.enum_values().filter_map(Result::ok) {
+            usos.extend(parse_userassist(&nome, &v.bytes));
+        }
+    }
+    usos
+}
+
+#[cfg(not(windows))]
+fn listar_usos() -> Vec<UsoPrograma> {
+    Vec::new()
 }
 
 /// Apaga o CONTEÚDO de uma pasta, mantendo a pasta.
@@ -1010,6 +1061,7 @@ fn varrer_sistema() -> Vec<Item> {
         acao_admin: Some(AcaoAdmin::DismCleanup),
         bloqueado: None,
         mantido: None,
+        uso_meses: None,
         bloqueio: None,
     });
     it.push(Item {
@@ -1025,6 +1077,7 @@ fn varrer_sistema() -> Vec<Item> {
         acao_admin: Some(AcaoAdmin::DismResetBase),
         bloqueado: None,
         mantido: None,
+        uso_meses: None,
         bloqueio: None,
     });
     it
@@ -1106,6 +1159,10 @@ impl Plataforma for Windows {
 
     fn apps_loja(&self) -> Vec<AppLoja> {
         listar_appx()
+    }
+
+    fn usos_programas(&self) -> Vec<UsoPrograma> {
+        listar_usos()
     }
 
     fn processos(&self) -> Result<Vec<String>, String> {
@@ -1196,6 +1253,21 @@ impl Plataforma for Windows {
 #[cfg(test)]
 mod testes {
     use super::*;
+
+    #[test]
+    fn userassist_rot13_e_filetime() {
+        // "P:\Hebtenz Svyrf\k.rkr" em ROT13 = "C:\Program Files\x.exe"
+        let mut d = vec![0u8; 72];
+        // 2024-01-01 00:00:00 UTC = 1704067200 s Unix
+        let ft: u64 = (1_704_067_200 + 11_644_473_600) * 10_000_000;
+        d[60..68].copy_from_slice(&ft.to_le_bytes());
+        let u = parse_userassist(r"P:\Cebtenz Svyrf\k.rkr", &d).unwrap();
+        assert_eq!(u.caminho, r"c:\program files\x.exe");
+        assert_eq!(u.quando, 1_704_067_200);
+        // nunca executado (FILETIME zero) e dado curto = sem dado
+        assert!(parse_userassist("n", &[0u8; 72]).is_none());
+        assert!(parse_userassist("n", &[0u8; 8]).is_none());
+    }
 
     fn prog(uninstall: &str, quiet: &str) -> ProgramaInstalado {
         ProgramaInstalado {

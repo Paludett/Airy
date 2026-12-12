@@ -34,6 +34,11 @@ pub trait Plataforma: Sync {
     fn raizes_limpeza(&self) -> Vec<PathBuf>;
     fn programas_instalados(&self) -> Vec<ProgramaInstalado>;
     fn apps_loja(&self) -> Vec<AppLoja>;
+    /// Últimas execuções de programas conhecidas pelo sistema (só leitura, sem admin).
+    /// Sem fonte confiável = vazio, e o item fica "sem dados de uso".
+    fn usos_programas(&self) -> Vec<crate::programas::UsoPrograma> {
+        Vec::new()
+    }
     fn caches_conhecidos(&self) -> Vec<Item>;
     /// Nomes dos processos ativos. A implementação padrão não consulta o sistema.
     fn processos(&self) -> Result<Vec<String>, String> {

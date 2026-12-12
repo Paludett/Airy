@@ -220,6 +220,7 @@ mod testes {
             bloqueio: None,
             bloqueado: None,
             mantido: None,
+            uso_meses: None,
         }
     }
 
