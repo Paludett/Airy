@@ -1532,6 +1532,42 @@ mod testes {
         assert!(vazio.is_empty());
     }
 
+    /// Caminhos reais casam com a denylist (#73); a medição (`util::tamanho`, via `add`) não
+    /// aplica a denylist, então os itens informativos mantêm tamanho > 0 e aparecem.
+    #[test]
+    fn denylist_nao_zera_tamanho_dos_itens_informativos() {
+        let tmp = tempfile::tempdir().unwrap();
+        let raiz = tmp.path();
+        let ctx = Ctx {
+            local: None,
+            roaming: None,
+            perfil: None,
+            windir: raiz.join("Windows"),
+            sysdrive: raiz.to_path_buf(),
+        };
+        let installer = ctx.windir.join("Installer");
+        let cache = ctx.sysdrive.join("ProgramData").join("Package Cache");
+        assert!(crate::denylist::casa(&installer).is_some());
+        assert!(crate::denylist::casa(&cache).is_some());
+        for p in [
+            &installer,
+            &cache,
+            &ctx.windir
+                .join("System32")
+                .join("DriverStore")
+                .join("FileRepository"),
+        ] {
+            std::fs::create_dir_all(p).unwrap();
+            grande(p);
+        }
+        let mut it = Vec::new();
+        pastas_so_informar(&ctx, &mut it, None);
+        assert_eq!(it.len(), 3);
+        assert!(it
+            .iter()
+            .all(|i| i.tamanho.unwrap_or(0) > 0 && i.caminhos.is_empty()));
+    }
+
     #[test]
     fn msi_vira_x_com_guid() {
         let c = comando_desinstalar(&prog("MsiExec.exe /I{ABC-123}", ""));
