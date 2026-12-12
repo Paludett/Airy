@@ -11,11 +11,12 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 pub const BLOQUEIO_APPLE: Bloqueio = Bloqueio::new(
-    "iTunes, Apple Devices ou Finder",
+    "iTunes ou Apple Devices",
     &[
         "itunes",
         "applemobiledeviceservice",
         "apple devices",
+        "appledevices",
         "applemobiledevicehelper",
     ],
 );
