@@ -842,7 +842,7 @@ mod testes {
             .path()
             .join("home/.var/app/com.valvesoftware.Steam/.local/share");
         let (steam, _) = crate::steam::testes::cena(&flat);
-        assert_eq!(l.pastas_steam(), [steam.clone()]);
+        assert_eq!(l.pastas_steam(), std::slice::from_ref(&steam));
         let nat = d.path().join("home/.local/share/Steam");
         fs::create_dir_all(nat.parent().unwrap()).unwrap();
         #[cfg(unix)]
