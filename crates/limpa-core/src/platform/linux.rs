@@ -6,7 +6,7 @@ use crate::admin::{AcaoAdmin, Gerenciador};
 use crate::espaco::add;
 use crate::model::{Item, Risco, Secao};
 use crate::processos::Bloqueio;
-use crate::programas::{AppLoja, ProgramaInstalado};
+use crate::programas::{AppLoja, ProgramaInstalado, UsoPrograma};
 use crate::util::tamanho;
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -139,6 +139,54 @@ fn listar_desktop(home: &Path) -> Vec<ProgramaInstalado> {
                 tamanho: tam,
                 uninstall: String::new(),
                 quiet_uninstall: String::new(),
+            })
+        })
+        .collect()
+}
+
+/// `true` se o ponto de montagem que contém `p` (o mais longo) usa `noatime`, ou se não achar
+/// nenhum (sem dado = não confiar). Linhas de `/proc/self/mountinfo`: o ponto de montagem é
+/// o 5º campo e as opções, o 6º. (Escapes octais como `\040` não são tratados: só erram
+/// para o lado de "sem dados".)
+fn montagem_noatime(mountinfo: &str, p: &Path) -> bool {
+    mountinfo
+        .lines()
+        .filter_map(|l| {
+            let mut c = l.split_whitespace().skip(4);
+            Some((c.next()?, c.next()?))
+        })
+        .filter(|(ponto, _)| p.starts_with(ponto))
+        .max_by_key(|(ponto, _)| ponto.len())
+        .is_none_or(|(_, opts)| opts.split(',').any(|o| o == "noatime"))
+}
+
+/// atime (segundos Unix) dos executáveis dos `.desktop` do usuário, só se a montagem não
+/// for `noatime`. Com `relatime` o atime anda no máximo a cada 24h, o que basta para meses.
+/// O texto de busca junta o nome do app e o caminho do binário.
+fn usos_desktop(home: &Path, mountinfo: &str) -> Vec<UsoPrograma> {
+    let Ok(rd) = fs::read_dir(home.join(".local/share/applications")) else {
+        return Vec::new();
+    };
+    rd.flatten()
+        .filter(|e| e.path().extension().is_some_and(|x| x == "desktop"))
+        .filter_map(|e| {
+            let txt = fs::read_to_string(e.path()).ok()?;
+            let campo = |k: &str| {
+                txt.lines()
+                    .find_map(|l| l.strip_prefix(k)?.strip_prefix('='))
+                    .map(|v| v.trim().to_string())
+            };
+            let nome = campo("Name")?;
+            let exec = campo("Exec")?;
+            let bin = Path::new(exec.split_whitespace().next()?.trim_matches('"'));
+            if !bin.starts_with(home) || montagem_noatime(mountinfo, bin) {
+                return None;
+            }
+            let atime = fs::metadata(bin).ok()?.accessed().ok()?;
+            let quando = atime.duration_since(std::time::UNIX_EPOCH).ok()?.as_secs();
+            Some(UsoPrograma {
+                caminho: format!("{nome} {}", bin.display()).to_lowercase(),
+                quando,
             })
         })
         .collect()
@@ -740,6 +788,14 @@ impl Plataforma for Linux {
         Vec::new()
     }
 
+    fn usos_programas(&self) -> Vec<UsoPrograma> {
+        let (true, Some(h)) = (self.externo, &self.home) else {
+            return Vec::new();
+        };
+        let mi = fs::read_to_string("/proc/self/mountinfo").unwrap_or_default();
+        usos_desktop(h, &mi)
+    }
+
     fn processos(&self) -> Result<Vec<String>, String> {
         super::processos::listar()
     }
@@ -1066,6 +1122,17 @@ mod testes {
         assert!(!r
             .iter()
             .any(|p| ["/boot", "/usr", "/lib"].iter().any(|x| p.starts_with(x))));
+    }
+
+    #[test]
+    fn mountinfo_noatime_pega_a_montagem_mais_especifica() {
+        let mi = "20 1 8:1 / / rw,relatime - ext4 /dev/sda1 rw\n\
+                  30 20 8:2 / /home rw,noatime - ext4 /dev/sda2 rw\n\
+                  40 30 8:3 / /home/x/apps rw,relatime - ext4 /dev/sda3 rw";
+        assert!(montagem_noatime(mi, Path::new("/home/y/app")));
+        assert!(!montagem_noatime(mi, Path::new("/home/x/apps/a.AppImage")));
+        assert!(!montagem_noatime(mi, Path::new("/opt/a")));
+        assert!(montagem_noatime("", Path::new("/opt/a"))); // sem dado = não confiar
     }
 
     #[test]
