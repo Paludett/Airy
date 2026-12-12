@@ -1128,7 +1128,99 @@ fn varrer_sistema() -> Vec<Item> {
         launcher: None,
         bloqueio: None,
     });
+    pastas_so_informar(&ctx, &mut it, vss_usado());
     it
+}
+
+/// Espaço dos pontos de restauração (`vssadmin list shadowstorage`, só leitura). Sem admin
+/// o vssadmin falha e o item some.
+fn vss_usado() -> Option<u64> {
+    let exe = env_dir("SystemRoot")
+        .unwrap_or_else(|| PathBuf::from(r"C:\Windows"))
+        .join("System32")
+        .join("vssadmin.exe");
+    let saida = super::saida_com_timeout(
+        exe.to_str()?,
+        &["list", "shadowstorage"],
+        Duration::from_secs(10),
+    )?;
+    super::vssadmin::parse_shadowstorage(&saida)
+}
+
+/// Pastas grandes que não se apagam à mão (#88): só tamanho e orientação, sem `caminhos`
+/// (a denylist #73 recusa essas pastas) e sem executar nada.
+fn pastas_so_informar(ctx: &Ctx, it: &mut Vec<Item>, vss: Option<u64>) {
+    let s = Secao::Sistema;
+    if let Some(b) = vss.filter(|b| *b >= 1024 * 1024) {
+        let mut i = info_sem_caminho(
+            "Pontos de restauração (VSS)",
+            "Armazenamento de cópias de sombra",
+            "Não apague arquivos do System Volume Information. Reduza o limite em Proteção do sistema ou pelo comando.",
+            vec![
+                "vssadmin list shadowstorage".into(),
+                "vssadmin resize shadowstorage /for=C: /on=C: /maxsize=10GB".into(),
+            ],
+        );
+        i.tamanho = Some(b);
+        it.push(i);
+    }
+    let mut pasta = |nome: &str, dir: PathBuf, nota: &str, cmds: Vec<String>| {
+        if let Some(i) = add(
+            &Windows,
+            it,
+            s,
+            nome,
+            vec![Some(dir)],
+            Risco::Info,
+            nota,
+            Some(cmds),
+        ) {
+            i.caminhos.clear();
+            i.so_conteudo = false;
+        }
+    };
+    pasta(
+        "DriverStore (drivers do Windows)",
+        ctx.windir.join("System32").join("DriverStore").join("FileRepository"),
+        "Não apague a pasta. Remova só drivers antigos que você reconhece, com o pnputil (sem /force).",
+        vec![
+            "pnputil /enum-drivers".into(),
+            "pnputil /delete-driver oemNN.inf".into(),
+        ],
+    );
+    pasta(
+        "C:\\Windows\\Installer",
+        ctx.windir.join("Installer"),
+        "Não apague: é necessário para reparar e desinstalar programas.",
+        Vec::new(),
+    );
+    pasta(
+        "Package Cache (instaladores do VS/.NET/VC++)",
+        ctx.sysdrive.join("ProgramData").join("Package Cache"),
+        "Não apague: quebra o reparo e a desinstalação do Visual Studio, .NET e VC++.",
+        Vec::new(),
+    );
+}
+
+fn info_sem_caminho(nome: &str, detalhe: &str, nota: &str, comandos: Vec<String>) -> Item {
+    Item {
+        secao: Secao::Sistema,
+        nome: nome.into(),
+        detalhe: detalhe.into(),
+        tamanho: None,
+        risco: Risco::Info,
+        nota: nota.into(),
+        comandos,
+        caminhos: Vec::new(),
+        so_conteudo: false,
+        acao_admin: None,
+        bloqueado: None,
+        mantido: None,
+        uso_meses: None,
+        steam: None,
+        launcher: None,
+        bloqueio: None,
+    }
 }
 
 impl Plataforma for Windows {
@@ -1403,6 +1495,41 @@ mod testes {
             assert!(i.caminhos.is_empty() && i.comandos.is_empty() && i.tamanho.is_some());
             assert!(i.bloqueio.is_none() && matches!(i.risco, Risco::Info));
         }
+    }
+
+    #[test]
+    fn pastas_so_informar_sem_caminhos() {
+        let tmp = tempfile::tempdir().unwrap();
+        let ctx = ctx_falso(tmp.path());
+        for d in [
+            "win/System32/DriverStore/FileRepository",
+            "win/Installer",
+            "ProgramData/Package Cache",
+        ] {
+            let p = tmp.path().join(d);
+            std::fs::create_dir_all(&p).unwrap();
+            grande(&p);
+        }
+        let mut it = Vec::new();
+        pastas_so_informar(&ctx, &mut it, Some(5 * 1024 * 1024));
+        assert_eq!(it.len(), 4);
+        for i in &it {
+            assert!(matches!(i.risco, Risco::Info), "{}", i.nome);
+            assert!(
+                i.caminhos.is_empty() && i.acao_admin.is_none(),
+                "{}",
+                i.nome
+            );
+            assert!(i.tamanho.is_some());
+        }
+        let dr = it
+            .iter()
+            .find(|i| i.nome.starts_with("DriverStore"))
+            .unwrap();
+        assert!(dr.comandos.iter().all(|c| !c.contains("/force")));
+        let mut vazio = Vec::new();
+        pastas_so_informar(&ctx_falso(&tmp.path().join("nada")), &mut vazio, None);
+        assert!(vazio.is_empty());
     }
 
     #[test]
