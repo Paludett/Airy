@@ -141,6 +141,8 @@ fn classificar(atividade: Option<SystemTime>, agora: SystemTime, meses: u32) -> 
 pub struct Resultado {
     pub projetos: Vec<Item>,
     pub gigantes: Vec<Item>,
+    /// Canais de `rust-toolchain(.toml)` de TODOS os projetos achados (mesmo sem `target`).
+    pub canais_rust: Vec<String>,
 }
 
 pub fn varrer(
@@ -177,9 +179,14 @@ pub(crate) fn varrer_com_limiar(
     let mut atividades = HashMap::new();
     let mut projetos = Vec::new();
     let mut gigantes: Vec<Item> = Vec::new();
+    let mut canais_rust: Vec<String> = Vec::new();
 
     let Some(perfil) = plat.pasta_usuario() else {
-        return Resultado { projetos, gigantes };
+        return Resultado {
+            projetos,
+            gigantes,
+            canais_rust,
+        };
     };
 
     let mut it = WalkDir::new(&perfil)
@@ -194,6 +201,7 @@ pub(crate) fn varrer_com_limiar(
         let caminho = e.path();
 
         if e.file_type().is_dir() {
+            canais_rust.extend(crate::ferramentas::canal_rust(caminho));
             if e.depth() == 0 {
                 continue;
             }
@@ -292,7 +300,11 @@ pub(crate) fn varrer_com_limiar(
     projetos.sort_by_key(|i| i.risco != Risco::Seguro);
     gigantes.sort_by_key(|g| std::cmp::Reverse(g.tamanho));
     gigantes.truncate(MAX_GIGANTES);
-    Resultado { projetos, gigantes }
+    Resultado {
+        projetos,
+        gigantes,
+        canais_rust,
+    }
 }
 
 #[cfg(test)]

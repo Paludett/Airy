@@ -113,6 +113,7 @@ pub fn escanear_com(
             "Medindo caches e temporários",
             Box::new(move |_, _| {
                 let mut v = plat.caches_conhecidos();
+                v.extend(crate::ferramentas::itens_ide(plat));
                 if v.iter().any(|i| i.bloqueio.is_some()) {
                     let processos = plat.processos();
                     for i in &mut v {
@@ -158,7 +159,12 @@ pub fn escanear_com(
                     meses,
                     ao,
                 );
-                r.gigantes
+                let mut v = r.gigantes;
+                // Varredura cancelada = lista de projetos incompleta: não sugere toolchain.
+                if !t.cancelado() {
+                    v.extend(crate::ferramentas::itens_rustup(plat, &r.canais_rust));
+                }
+                v
             }),
         ));
     }

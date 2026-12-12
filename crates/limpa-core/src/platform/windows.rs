@@ -1193,6 +1193,17 @@ impl Plataforma for Windows {
             .unwrap_or_else(|| "data desconhecida".into())
     }
 
+    fn pastas_ide(&self) -> crate::ferramentas::PastasIde {
+        let ctx = Ctx::novo();
+        crate::ferramentas::PastasIde {
+            jetbrains: ctx.local("JetBrains"),
+            vscode: ["Code", "Code - Insiders", "VSCodium"]
+                .iter()
+                .filter_map(|p| ctx.roaming(&format!(r"{p}\User\workspaceStorage")))
+                .collect(),
+        }
+    }
+
     fn pasta_usuario(&self) -> Option<PathBuf> {
         env_dir("USERPROFILE")
     }

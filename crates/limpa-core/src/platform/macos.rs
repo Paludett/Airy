@@ -61,6 +61,7 @@ const RAIZES: &[&str] = &[
     ".gradle/caches",
     ".m2/repository",
     "go/pkg/mod",
+    ".android/cache",
 ];
 
 /// Caches com item próprio (Homebrew) ou que não se sugere apagar à mão.
@@ -376,6 +377,14 @@ impl Plataforma for MacOs {
             .map(|s| s.trim().to_string())
             .filter(|s| !s.is_empty())
             .unwrap_or_else(|| "data desconhecida".into())
+    }
+
+    fn pastas_ide(&self) -> crate::ferramentas::PastasIde {
+        crate::ferramentas::PastasIde {
+            jetbrains: self.home("Library/Caches/JetBrains"),
+            // VS Code (Application Support) fica de fora: a allowlist do macOS nunca o inclui.
+            vscode: Vec::new(),
+        }
     }
 
     fn pasta_usuario(&self) -> Option<PathBuf> {
