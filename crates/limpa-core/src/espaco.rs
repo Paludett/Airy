@@ -161,6 +161,30 @@ pub fn varrer_downloads_com(
 
 /// Deixa o item `nome` só como comando (sem caminhos): a #32 nunca o executa.
 /// Para a Lixeira: mandá-la para a lixeira não faz sentido e esvaziar não é regenerável.
+/// Cache global de ferramenta de dev: aparece só se a pasta existir, com o
+/// tamanho medido e o comando oficial (sem `caminhos`; o app não executa nada).
+pub fn add_so_comando(
+    plat: &dyn Plataforma,
+    itens: &mut Vec<Item>,
+    secao: Secao,
+    nome: &str,
+    caminhos: Vec<Option<PathBuf>>,
+    nota: &str,
+    comando: &str,
+) {
+    add(
+        plat,
+        itens,
+        secao,
+        nome,
+        caminhos,
+        Risco::Seguro,
+        nota,
+        Some(vec![comando.into()]),
+    );
+    so_comando(itens, nome);
+}
+
 pub fn so_comando(itens: &mut [Item], nome: &str) {
     for i in itens.iter_mut().filter(|i| i.nome == nome) {
         i.caminhos.clear();
