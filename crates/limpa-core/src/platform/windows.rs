@@ -1237,6 +1237,11 @@ fn info_sem_caminho(nome: &str, detalhe: &str, nota: &str, comandos: Vec<String>
 }
 
 impl Plataforma for Windows {
+    #[cfg(windows)]
+    fn autoinicio(&self) -> Vec<crate::autoinicio::EntradaAutoinicio> {
+        super::autoinicio_win::ler()
+    }
+
     fn formato_script(&self) -> crate::script::FormatoScript {
         let c = |s: &str| s.to_string();
         crate::script::FormatoScript {

@@ -40,11 +40,12 @@ pub enum Secao {
     Gigantes,
     Duplicados,
     Sistema,
+    Autoinicio,
 }
 
 impl Secao {
     /// Ordem de exibição (a mesma da declaração).
-    pub const TODAS: [Secao; 9] = [
+    pub const TODAS: [Secao; 10] = [
         Secao::Bloatware,
         Secao::AppsStore,
         Secao::ProgramasGrandes,
@@ -54,6 +55,7 @@ impl Secao {
         Secao::Gigantes,
         Secao::Duplicados,
         Secao::Sistema,
+        Secao::Autoinicio,
     ];
 
     pub fn titulo(self) -> &'static str {
@@ -67,6 +69,7 @@ impl Secao {
             Secao::Gigantes => "Arquivos gigantes na sua pasta de usuário",
             Secao::Duplicados => "Arquivos duplicados na sua pasta de usuário",
             Secao::Sistema => "Limpezas do sistema",
+            Secao::Autoinicio => "Inicia com o sistema (só informativo)",
         }
     }
 

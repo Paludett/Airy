@@ -9,6 +9,8 @@ use std::process::{Command, Stdio};
 use std::time::{Duration, Instant};
 
 pub mod arquivo;
+#[cfg(windows)]
+mod autoinicio_win;
 pub mod linux;
 pub mod macos;
 mod processos;
@@ -83,6 +85,10 @@ pub trait Plataforma: Sync {
     fn pastas_ide(&self) -> crate::ferramentas::PastasIde {
         Default::default()
     }
+    /// Programas que iniciam com o sistema, com procedência. Só leitura; padrão: nenhum.
+    fn autoinicio(&self) -> Vec<crate::autoinicio::EntradaAutoinicio> {
+        Vec::new()
+    }
     /// Formato do script de comandos comentados (padrão: bash; o Windows usa PowerShell).
     fn formato_script(&self) -> FormatoScript {
         FormatoScript::bash()
@@ -134,16 +140,33 @@ pub(crate) fn docker_df_real() -> Option<String> {
     saida_com_timeout("docker", &crate::docker::ARGS_DF, Duration::from_secs(5))
 }
 
-/// Roda o comando e devolve o stdout se sair com sucesso a tempo; senão mata o processo.
-pub(crate) fn saida_com_timeout(cmd: &str, args: &[&str], limite: Duration) -> Option<String> {
-    let mut filho = Command::new(cmd)
+/// Resultado de rodar um programa externo, distinguindo "respondeu que não" de "não deu
+/// para saber" (não iniciou ou estourou o tempo).
+#[derive(Debug, PartialEq, Eq)]
+pub(crate) enum Saida {
+    /// Código 0, com o stdout.
+    Ok(String),
+    /// Terminou a tempo com código diferente de 0.
+    Falhou,
+    /// Não iniciou ou estourou o tempo (o processo é morto).
+    Indisponivel,
+}
+
+pub(crate) fn saida_status(cmd: &str, args: &[&str], limite: Duration) -> Saida {
+    let Ok(mut filho) = Command::new(cmd)
         .args(args)
         .stdin(Stdio::null())
         .stdout(Stdio::piped())
         .stderr(Stdio::null())
         .spawn()
-        .ok()?;
-    let mut out = filho.stdout.take()?;
+    else {
+        return Saida::Indisponivel;
+    };
+    let Some(mut out) = filho.stdout.take() else {
+        let _ = filho.kill();
+        let _ = filho.wait();
+        return Saida::Indisponivel;
+    };
     let leitor = std::thread::spawn(move || {
         let mut s = String::new();
         let _ = out.read_to_string(&mut s);
@@ -152,14 +175,25 @@ pub(crate) fn saida_com_timeout(cmd: &str, args: &[&str], limite: Duration) -> O
     let fim = Instant::now() + limite;
     loop {
         match filho.try_wait() {
-            Ok(Some(st)) => return st.success().then(|| leitor.join().ok()).flatten(),
+            Ok(Some(st)) if st.success() => {
+                return leitor.join().map_or(Saida::Indisponivel, Saida::Ok)
+            }
+            Ok(Some(_)) => return Saida::Falhou,
             Ok(None) if Instant::now() < fim => std::thread::sleep(Duration::from_millis(20)),
             _ => {
                 let _ = filho.kill();
                 let _ = filho.wait();
-                return None;
+                return Saida::Indisponivel;
             }
         }
+    }
+}
+
+/// Roda o comando e devolve o stdout se sair com sucesso a tempo; senão mata o processo.
+pub(crate) fn saida_com_timeout(cmd: &str, args: &[&str], limite: Duration) -> Option<String> {
+    match saida_status(cmd, args, limite) {
+        Saida::Ok(s) => Some(s),
+        _ => None,
     }
 }
 

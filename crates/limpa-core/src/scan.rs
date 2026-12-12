@@ -140,6 +140,10 @@ pub fn escanear_com(
             Box::new(move |_, _| plat.limpezas_sistema()),
         ),
         (
+            "Listando o que inicia com o sistema",
+            Box::new(move |_, _| crate::autoinicio::itens(&plat.autoinicio())),
+        ),
+        (
             "Olhando a pasta Downloads",
             Box::new(move |t, ao| {
                 espaco::varrer_downloads_com(plat, 500 * MB, 30, t, ao);
@@ -393,7 +397,7 @@ mod testes {
             .iter()
             .filter(|e| matches!(e, Evento::Progresso { itens: Some(_), .. }))
             .count();
-        assert_eq!((inicios, fins), (7, 7));
+        assert_eq!((inicios, fins), (8, 8));
         assert!(matches!(
             evs.last(),
             Some(Evento::Fim { cancelado: false, total }) if *total == itens.len()

@@ -5,6 +5,7 @@
 
 use super::linux::{saida, sh_path};
 use super::Plataforma;
+use crate::autoinicio::{EntradaAutoinicio, Procedencia};
 use crate::espaco::{add, so_comando};
 use crate::model::{Item, Risco, Secao};
 use crate::processos::Bloqueio;
@@ -372,6 +373,69 @@ impl MacOs {
     }
 }
 
+/// `codesign --verify --strict` (assinatura íntegra) e `spctl --assess` (política do
+/// Gatekeeper). Os dois imprimem nada no stdout: sucesso = `Some`. Arquivo ausente = não verificado.
+fn procedencia_assinatura(exe: &str) -> Procedencia {
+    if !Path::new(exe).exists() {
+        return Procedencia::Desconhecida;
+    }
+    let lim = Duration::from_secs(5);
+    let ok = super::saida_com_timeout("codesign", &["--verify", "--strict", exe], lim).is_some()
+        && super::saida_com_timeout("spctl", &["--assess", "--type", "execute", exe], lim)
+            .is_some();
+    if ok {
+        Procedencia::Assinado
+    } else {
+        Procedencia::NaoAssinado
+    }
+}
+
+/// `*.plist` de uma pasta de LaunchAgents/Daemons (plist binário é ignorado).
+fn ler_launchd(
+    dir: &Path,
+    origem: &str,
+    procedencia: &dyn Fn(&str) -> Procedencia,
+) -> Vec<EntradaAutoinicio> {
+    let mut arqs: Vec<PathBuf> = fs::read_dir(dir)
+        .into_iter()
+        .flatten()
+        .flatten()
+        .map(|e| e.path())
+        .filter(|p| p.extension().is_some_and(|x| x == "plist"))
+        .collect();
+    arqs.sort();
+    let mut v = Vec::new();
+    for p in arqs {
+        let Some(m) = fs::read_to_string(&p)
+            .ok()
+            .map(|t| crate::autoinicio::parse_plist(&t))
+        else {
+            continue;
+        };
+        let Some(exe) = m
+            .get("ProgramArguments")
+            .or_else(|| m.get("Program"))
+            .cloned()
+        else {
+            continue;
+        };
+        let ativa = m.get("Disabled").is_none_or(|d| d != "true");
+        v.push(EntradaAutoinicio {
+            nome: m
+                .get("Label")
+                .cloned()
+                .unwrap_or_else(|| p.file_stem().unwrap_or_default().to_string_lossy().into()),
+            origem: origem.into(),
+            procedencia: procedencia(&exe),
+            comando: exe.clone(),
+            executavel: Some(exe),
+            ativa,
+            desabilitar: format!("launchctl unload -w {}", sh_path(&p)),
+        });
+    }
+    v
+}
+
 impl Plataforma for MacOs {
     fn nome(&self) -> &'static str {
         "macos"
@@ -470,6 +534,27 @@ impl Plataforma for MacOs {
         String::new()
     }
 
+    fn autoinicio(&self) -> Vec<EntradaAutoinicio> {
+        if !self.externo {
+            return Vec::new();
+        }
+        let mut v = Vec::new();
+        if let Some(d) = self.home("Library/LaunchAgents") {
+            v.extend(ler_launchd(
+                &d,
+                "LaunchAgents do usuário",
+                &procedencia_assinatura,
+            ));
+        }
+        for (d, o) in [
+            ("/Library/LaunchAgents", "LaunchAgents do sistema"),
+            ("/Library/LaunchDaemons", "LaunchDaemons do sistema"),
+        ] {
+            v.extend(ler_launchd(Path::new(d), o, &procedencia_assinatura));
+        }
+        v
+    }
+
     fn docker_df(&self) -> Option<String> {
         self.externo.then(super::docker_df_real).flatten()
     }
@@ -492,6 +577,27 @@ impl Plataforma for MacOs {
 #[cfg(test)]
 mod testes {
     use super::*;
+
+    #[test]
+    fn launchd_le_plist_e_gera_unload() {
+        let d = tempfile::tempdir().unwrap();
+        fs::write(
+            d.path().join("a.plist"),
+            "<plist><dict><key>Label</key><string>com.x.a</string><key>ProgramArguments</key><array><string>/tmp/a</string></array><key>Disabled</key><true/></dict></plist>",
+        )
+        .unwrap();
+        fs::write(
+            d.path().join("b.plist"),
+            "<plist><dict><key>Label</key><string>sem</string></dict></plist>",
+        )
+        .unwrap();
+        let v = ler_launchd(d.path(), "teste", &|_| Procedencia::NaoAssinado);
+        assert_eq!(v.len(), 1);
+        assert_eq!(v[0].nome, "com.x.a");
+        assert!(!v[0].ativa);
+        assert!(v[0].desabilitar.starts_with("launchctl unload -w "));
+        assert!(falso(d.path()).autoinicio().is_empty());
+    }
 
     fn falso(d: &Path) -> MacOs {
         MacOs {
