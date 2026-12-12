@@ -223,14 +223,23 @@ fn decodifica(s: &str) -> Option<String> {
 fn origem(ws: &Path) -> Option<PathBuf> {
     let v: serde_json::Value = serde_json::from_str(&fs::read_to_string(ws).ok()?).ok()?;
     let uri = v.get("folder").or_else(|| v.get("workspace"))?.as_str()?;
+    // só `file:///` (host vazio): UNC e `file://host/...` não são caminhos locais
     let p = decodifica(uri.strip_prefix("file://")?)?;
+    if !p.starts_with('/') {
+        return None;
+    }
     // Windows: `file:///c:/x` -> `/c:/x`
     let p = if cfg!(windows) {
         p.strip_prefix('/').unwrap_or(&p).to_string()
     } else {
         p
     };
-    (!p.is_empty()).then(|| PathBuf::from(p))
+    Some(PathBuf::from(p)).filter(|p| p.is_absolute())
+}
+
+/// Órfã: a origem sumiu MAS o pai imediato existe (pendrive/disco de rede fora não conta).
+fn orfa(ws: &Path) -> bool {
+    origem(ws).is_some_and(|o| !o.exists() && o.parent().is_some_and(Path::exists))
 }
 
 /// `workspaceStorage/<hash>` cuja pasta de origem não existe mais (um item só, na Lixeira).
@@ -238,7 +247,7 @@ pub fn vscode(plat: &dyn Plataforma, storages: &[PathBuf]) -> Vec<Item> {
     let orfas: Vec<Option<PathBuf>> = storages
         .iter()
         .flat_map(|s| subpastas(s))
-        .filter(|p| origem(&p.join("workspace.json")).is_some_and(|o| !o.exists()))
+        .filter(|p| orfa(&p.join("workspace.json")))
         .map(Some)
         .collect();
     let mut it = Vec::new();
@@ -443,6 +452,18 @@ mod testes {
         escreve(
             "remota",
             json("folder", "vscode-remote://ssh-remote+x/home/a".into()),
+        );
+        escreve("unc", json("folder", "file://servidor/share/x".into()));
+        escreve(
+            "relativo",
+            json(
+                "folder",
+                "file:///../../sumiu".replacen("file:///", "file://", 1),
+            ),
+        );
+        escreve(
+            "sem-pai",
+            json("folder", uri(&d.path().join("usb-fora/projeto"))),
         );
         enche(&ws.join("sem-json"));
         let it = vscode(&SemSuporte, std::slice::from_ref(&ws));
