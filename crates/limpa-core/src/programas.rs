@@ -47,6 +47,42 @@ fn meses_sem_uso(nome: &str, usos: &[UsoPrograma], agora: u64) -> Option<u32> {
     Some((agora.saturating_sub(ultimo) / MES) as u32)
 }
 
+/// Saída do `mdls -raw -name kMDItemLastUsedDate` (`2024-01-02 10:20:30 +0000`) → segundos
+/// Unix. `(null)` ou qualquer outra coisa = `None` (sem dados, nunca "não usado").
+pub(crate) fn parse_mdls_data(s: &str) -> Option<u64> {
+    let mut it = s.split_whitespace();
+    let (data, hora, fuso) = (it.next()?, it.next()?, it.next()?);
+    if it.next().is_some() {
+        return None;
+    }
+    let num = |t: &str| t.parse::<i64>().ok();
+    let (&[a, m, dia], &[hh, mm, ss]) = (
+        &data.split('-').collect::<Vec<_>>()[..],
+        &hora.split(':').collect::<Vec<_>>()[..],
+    ) else {
+        return None;
+    };
+    let (a, m, dia) = (num(a)?, num(m)?, num(dia)?);
+    let (hh, mm, ss) = (num(hh)?, num(mm)?, num(ss)?);
+    if !(1..=12).contains(&m) || !(1..=31).contains(&dia) || hh > 23 || mm > 59 || ss > 60 {
+        return None;
+    }
+    let f = fuso.as_bytes();
+    if f.len() != 5 || !matches!(f[0], b'+' | b'-') {
+        return None;
+    }
+    let desloc = (num(&fuso[1..3])? * 60 + num(&fuso[3..5])?) * 60;
+    let desloc = if f[0] == b'-' { -desloc } else { desloc };
+    // dias desde 1970-01-01 (algoritmo civil de Howard Hinnant)
+    let a = if m <= 2 { a - 1 } else { a };
+    let era = a.div_euclid(400);
+    let yoe = a - era * 400;
+    let doy = (153 * (if m > 2 { m - 3 } else { m + 9 }) + 2) / 5 + dia - 1;
+    let doe = yoe * 365 + yoe / 4 - yoe / 100 + doy;
+    let dias = era * 146097 + doe - 719468;
+    u64::try_from(dias * 86400 + hh * 3600 + mm * 60 + ss - desloc).ok()
+}
+
 enum Classe {
     Manter,
     Bloat(&'static str),
@@ -179,6 +215,24 @@ mod testes {
             caminho: c.into(),
             quando,
         }
+    }
+
+    #[test]
+    fn mdls_data_valida_null_e_lixo() {
+        assert_eq!(
+            parse_mdls_data("2024-01-02 10:20:30 +0000"),
+            Some(1704190830)
+        );
+        assert_eq!(
+            parse_mdls_data("2024-01-02 10:20:30 +0300\n"),
+            Some(1704180030)
+        );
+        assert_eq!(parse_mdls_data("1969-12-31 23:00:00 -0100"), Some(0));
+        assert_eq!(parse_mdls_data("(null)"), None);
+        assert_eq!(parse_mdls_data(""), None);
+        assert_eq!(parse_mdls_data("lixo qualquer coisa"), None);
+        assert_eq!(parse_mdls_data("2024-13-02 10:20:30 +0000"), None);
+        assert_eq!(parse_mdls_data("2024-01-02 10:20:30 +0000 extra"), None);
     }
 
     #[test]

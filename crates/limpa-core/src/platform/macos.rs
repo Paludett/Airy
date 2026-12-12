@@ -9,7 +9,8 @@ use crate::autoinicio::{EntradaAutoinicio, Procedencia};
 use crate::espaco::{add, so_comando};
 use crate::model::{Item, Risco, Secao};
 use crate::processos::Bloqueio;
-use crate::programas::{AppLoja, ProgramaInstalado};
+use crate::programas::{AppLoja, ProgramaInstalado, UsoPrograma};
+use std::collections::HashMap;
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::time::Duration;
@@ -38,6 +39,75 @@ impl MacOs {
 
     fn home(&self, rel: &str) -> Option<PathBuf> {
         self.home.as_ref().map(|h| h.join(rel))
+    }
+}
+
+/// Info.plist do bundle → `CFBundleIdentifier` e nome. XML lido direto; binário cai no
+/// `plutil -convert xml1` (só com `externo`).
+fn ler_info_plist(app: &Path, externo: bool) -> HashMap<String, String> {
+    let info = app.join("Contents/Info.plist");
+    let m = fs::read_to_string(&info)
+        .map(|t| crate::autoinicio::parse_plist(&t))
+        .unwrap_or_default();
+    if m.contains_key("CFBundleIdentifier") || !externo || !info.is_file() {
+        return m;
+    }
+    super::saida_com_timeout(
+        "plutil",
+        &["-convert", "xml1", "-o", "-", &info.display().to_string()],
+        Duration::from_secs(5),
+    )
+    .map(|t| crate::autoinicio::parse_plist(&t))
+    .unwrap_or_default()
+}
+
+impl MacOs {
+    /// Apps de terceiros em `/Applications` e `~/Applications` (nunca `com.apple.*`).
+    /// O perfil falso só olha o `Applications` do home falso.
+    fn apps_instalados(&self) -> Vec<(ProgramaInstalado, PathBuf)> {
+        let mut dirs: Vec<PathBuf> = self.home("Applications").into_iter().collect();
+        if self.externo {
+            dirs.insert(0, PathBuf::from("/Applications"));
+        }
+        let mut v = Vec::new();
+        for d in dirs {
+            let mut apps: Vec<PathBuf> = fs::read_dir(&d)
+                .into_iter()
+                .flatten()
+                .flatten()
+                .map(|e| e.path())
+                .filter(|p| p.extension().is_some_and(|x| x == "app") && p.is_dir())
+                .collect();
+            apps.sort();
+            for app in apps {
+                let m = ler_info_plist(&app, self.externo);
+                // Sem identificador legível não dá para provar que não é da Apple: fica fora.
+                let Some(id) = m.get("CFBundleIdentifier") else {
+                    continue;
+                };
+                if id.to_lowercase().starts_with("com.apple.") {
+                    continue;
+                }
+                let nome = m
+                    .get("CFBundleDisplayName")
+                    .or_else(|| m.get("CFBundleName"))
+                    .cloned()
+                    .unwrap_or_else(|| {
+                        app.file_stem().unwrap_or_default().to_string_lossy().into()
+                    });
+                v.push((
+                    ProgramaInstalado {
+                        nome,
+                        fabricante: String::new(),
+                        tamanho: Some(crate::util::tamanho(&app)),
+                        uninstall: app.display().to_string(),
+                        quiet_uninstall: String::new(),
+                    },
+                    app,
+                ));
+            }
+        }
+        v
     }
 }
 
@@ -484,9 +554,33 @@ impl Plataforma for MacOs {
             .collect()
     }
 
-    // Apps (/Applications) ainda não são listados: separar os da Apple pede ler o Info.plist.
     fn programas_instalados(&self) -> Vec<ProgramaInstalado> {
-        Vec::new()
+        self.apps_instalados().into_iter().map(|a| a.0).collect()
+    }
+
+    fn usos_programas(&self) -> Vec<UsoPrograma> {
+        if !self.externo {
+            return Vec::new(); // perfil falso (testes) nunca chama mdls
+        }
+        self.apps_instalados()
+            .into_iter()
+            .filter_map(|(p, app)| {
+                let s = super::saida_com_timeout(
+                    "mdls",
+                    &[
+                        "-raw",
+                        "-name",
+                        "kMDItemLastUsedDate",
+                        &app.display().to_string(),
+                    ],
+                    Duration::from_secs(5),
+                )?;
+                Some(UsoPrograma {
+                    caminho: p.nome.to_lowercase(),
+                    quando: crate::programas::parse_mdls_data(&s)?,
+                })
+            })
+            .collect()
     }
 
     fn apps_loja(&self) -> Vec<AppLoja> {
@@ -526,8 +620,14 @@ impl Plataforma for MacOs {
         format!("find {} -mindepth 1 -delete", sh_path(p))
     }
 
-    fn cmd_desinstalar(&self, _: &ProgramaInstalado) -> Vec<String> {
-        Vec::new()
+    /// Só texto: mover o `.app` para a Lixeira pelo Finder. O app nunca executa.
+    fn cmd_desinstalar(&self, p: &ProgramaInstalado) -> Vec<String> {
+        if p.uninstall.is_empty() {
+            return Vec::new();
+        }
+        let as_str = p.uninstall.replace('\\', "\\\\").replace('"', "\\\"");
+        let script = format!("tell application \"Finder\" to delete POSIX file \"{as_str}\"");
+        vec![format!("osascript -e {}", super::linux::sh_str(&script))]
     }
 
     fn cmd_remover_app_loja(&self, _: &str) -> String {
@@ -608,6 +708,40 @@ mod testes {
         assert!(!v[0].ativa);
         assert!(v[0].desabilitar.starts_with("launchctl unload -w "));
         assert!(falso(d.path()).autoinicio().is_empty());
+    }
+
+    fn app_falso(home: &Path, pasta: &str, id: &str, nome: &str) {
+        let c = home.join("Applications").join(pasta).join("Contents");
+        fs::create_dir_all(&c).unwrap();
+        fs::write(
+            c.join("Info.plist"),
+            format!("<plist><dict><key>CFBundleIdentifier</key><string>{id}</string><key>CFBundleName</key><string>{nome}</string></dict></plist>"),
+        )
+        .unwrap();
+        fs::write(c.join("x.bin"), vec![0u8; 1024]).unwrap();
+    }
+
+    #[test]
+    fn apps_de_terceiros_entram_e_os_da_apple_nunca() {
+        let d = tempfile::tempdir().unwrap();
+        let h = d.path().join("home");
+        app_falso(&h, "Slack.app", "com.tinyspeck.slackmacgap", "Slack");
+        app_falso(&h, "Safari.app", "com.Apple.Safari", "Safari");
+        app_falso(&h, "Quebrado.app", "", "x");
+        fs::write(
+            h.join("Applications/Quebrado.app/Contents/Info.plist"),
+            "bin",
+        )
+        .unwrap();
+        let m = falso(d.path());
+        let v = m.programas_instalados();
+        assert_eq!(v.len(), 1);
+        assert_eq!(v[0].nome, "Slack");
+        assert!(v[0].tamanho.unwrap() >= 1024);
+        assert!(m.usos_programas().is_empty()); // perfil falso nunca chama mdls
+        let cmd = m.cmd_desinstalar(&v[0]);
+        assert!(cmd[0].starts_with("osascript -e "));
+        assert!(cmd[0].contains("Finder") && cmd[0].contains("Slack.app"));
     }
 
     fn falso(d: &Path) -> MacOs {
