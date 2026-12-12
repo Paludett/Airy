@@ -174,6 +174,8 @@ fn item_comando_sistema(
         caminhos: Vec::new(),
         so_conteudo: false,
         acao_admin: None,
+        bloqueio: None,
+        bloqueado: None,
     }
 }
 
