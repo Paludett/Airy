@@ -144,6 +144,7 @@ mod testes {
             so_conteudo: false,
             comandos: vec![],
             mantido: None,
+            steam: None,
         }
     }
     fn res(id: &str, ok: bool) -> ResultadoItem {

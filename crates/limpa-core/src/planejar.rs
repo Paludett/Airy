@@ -58,6 +58,10 @@ pub struct ItemPlano {
     #[serde(skip)]
     #[cfg_attr(feature = "ts", ts(skip))]
     pub mantido: Option<PathBuf>,
+    /// Steam órfã: pasta principal da Steam (revalidada na execução).
+    #[serde(skip)]
+    #[cfg_attr(feature = "ts", ts(skip))]
+    pub steam: Option<PathBuf>,
 }
 
 #[derive(Clone, Debug, Serialize)]
@@ -119,6 +123,7 @@ impl Sessao {
                 so_conteudo: i.so_conteudo,
                 comandos: i.comandos.clone(),
                 mantido: i.mantido.clone(),
+                steam: i.steam.clone(),
             });
         }
         // Seleção cruzada: apagar a cópia que outro item selecionado precisa manter.
@@ -220,6 +225,7 @@ mod testes {
             bloqueio: None,
             bloqueado: None,
             mantido: None,
+            steam: None,
         }
     }
 

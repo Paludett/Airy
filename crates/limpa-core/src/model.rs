@@ -120,4 +120,8 @@ pub struct Item {
     #[cfg_attr(feature = "ts", ts(type = "string | null"))]
     #[serde(default)]
     pub mantido: Option<std::path::PathBuf>,
+    /// Steam órfã: pasta PRINCIPAL da Steam, para revalidar com todas as bibliotecas.
+    #[serde(skip)]
+    #[cfg_attr(feature = "ts", ts(skip))]
+    pub steam: Option<std::path::PathBuf>,
 }
