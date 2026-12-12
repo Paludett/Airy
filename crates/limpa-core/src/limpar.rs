@@ -51,6 +51,8 @@ pub struct Ambiente<'a> {
     pub rem: &'a dyn Remocao,
     pub elevar: &'a dyn Elevacao,
     pub processos: &'a dyn Fn() -> Result<Vec<String>, String>,
+    /// Pastas de jogos GOG registradas agora (`None`: registro ilegível).
+    pub gog: &'a dyn Fn() -> Option<Vec<PathBuf>>,
 }
 
 /// Elevação que sempre recusa: para quem não executa ações de administrador (e testes).
@@ -281,6 +283,17 @@ pub fn executar_cancelavel(
             out.push(r);
             continue;
         }
+        // Epic/GOG órfã: idem.
+        if i.launcher.as_ref().is_some_and(|o| {
+            i.caminhos
+                .iter()
+                .any(|c| crate::launchers::instalado_agora(c, o, amb.gog))
+        }) {
+            r.ok = false;
+            r.erro = Some("o jogo voltou a estar instalado no launcher: nada foi apagado".into());
+            out.push(r);
+            continue;
+        }
         let mut erros = Vec::new();
         // Ação de administrador: só as do enum fechado, e no lugar dos caminhos.
         let caminhos: &[PathBuf] = if i.acao_admin.is_some() {
@@ -402,6 +415,7 @@ mod testes {
                 rem: &self.fake,
                 elevar: &self.elev,
                 processos: &|| Ok(Vec::new()),
+                gog: &|| None,
             };
             executar(itens, conf, &amb)
         }
@@ -421,6 +435,7 @@ mod testes {
             comandos: vec![],
             mantido: None,
             steam: None,
+            launcher: None,
         }
     }
 
@@ -442,6 +457,30 @@ mod testes {
         let r = c.run(&[p], false);
         assert!(!r.itens[0].ok);
         assert!(c.fake.chamadas.borrow().iter().all(|(_, x)| x != &velho));
+    }
+
+    #[test]
+    fn epic_orfa_sai_e_jogo_que_volta_a_ter_manifesto_e_recusado() {
+        let c = cena();
+        let m = c.home.join("Manifests");
+        fs::create_dir_all(&m).unwrap();
+        let velho = c.home.join("Epic Games/Velho");
+        fs::create_dir_all(&velho).unwrap();
+        fs::write(velho.join("a.bin"), b"x").unwrap();
+        let mut p = plano("e", vec![velho.clone()], Destino::Lixeira, false);
+        p.launcher = Some(crate::launchers::Origem::Epic(m.clone()));
+        let r = c.run(&[p.clone()], false);
+        assert!(r.itens[0].ok, "{:?}", r.itens[0].erro);
+        assert!(c.fake.chamadas.borrow().iter().any(|(_, x)| x == &velho));
+        let outro = c.home.join("Epic Games/Volta");
+        fs::create_dir_all(&outro).unwrap();
+        let j = format!("{{\"InstallLocation\": {:?}}}", outro.display().to_string());
+        fs::write(m.join("v.item"), j).unwrap();
+        let mut p = plano("e2", vec![outro.clone()], Destino::Lixeira, false);
+        p.launcher = Some(crate::launchers::Origem::Epic(m));
+        let r = c.run(&[p], false);
+        assert!(!r.itens[0].ok);
+        assert!(c.fake.chamadas.borrow().iter().all(|(_, x)| x != &outro));
     }
 
     #[test]
@@ -494,6 +533,7 @@ mod testes {
                 consultas.set(consultas.get() + 1);
                 Ok(vec!["chrome.exe".into()])
             },
+            gog: &|| None,
         };
         let comum = c.home.join("temporario");
         fs::write(&comum, b"dados").unwrap();
@@ -789,6 +829,7 @@ mod testes {
             rem: &rem,
             elevar: &c.elev,
             processos: &|| Ok(Vec::new()),
+            gog: &|| None,
         };
         let itens: Vec<_> = [("a", &a), ("b", &b), ("d", &d)]
             .iter()

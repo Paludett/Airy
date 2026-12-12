@@ -145,6 +145,7 @@ mod testes {
             comandos: vec![],
             mantido: None,
             steam: None,
+            launcher: None,
         }
     }
     fn res(id: &str, ok: bool) -> ResultadoItem {

@@ -178,6 +178,7 @@ fn item_comando_sistema(
         bloqueado: None,
         mantido: None,
         steam: None,
+        launcher: None,
     }
 }
 
@@ -645,6 +646,7 @@ impl Linux {
                     bloqueado: None,
                     mantido: None,
                     steam: None,
+                    launcher: None,
                     bloqueio: None,
                 });
             }
@@ -668,6 +670,7 @@ impl Linux {
                 bloqueado: None,
                 mantido: None,
                 steam: None,
+                launcher: None,
             });
         }
         for (nome, sub, cmd, ger) in [

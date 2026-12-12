@@ -301,6 +301,40 @@ fn pasta_steam() -> Option<std::path::PathBuf> {
         .filter(|p| p.is_dir())
 }
 
+/// Pastas de jogos do GOG Galaxy (`path` de cada jogo no registro). `None` se ilegível.
+#[cfg(windows)]
+fn gog_registrados() -> Option<Vec<PathBuf>> {
+    use winreg::enums::{HKEY_LOCAL_MACHINE, KEY_READ};
+    use winreg::RegKey;
+    let k = RegKey::predef(HKEY_LOCAL_MACHINE)
+        .open_subkey_with_flags(r"SOFTWARE\WOW6432Node\GOG.com\Games", KEY_READ)
+        .ok()?;
+    Some(
+        k.enum_keys()
+            .flatten()
+            .filter_map(|id| k.open_subkey(id).ok()?.get_value::<String, _>("path").ok())
+            .map(PathBuf::from)
+            .collect(),
+    )
+}
+#[cfg(not(windows))]
+fn gog_registrados() -> Option<Vec<PathBuf>> {
+    None
+}
+
+/// (manifestos Epic, pasta de jogos Epic, pasta de jogos GOG) nos locais padrão.
+fn pastas_launchers() -> (PathBuf, PathBuf, PathBuf) {
+    let pf = env_dir("ProgramFiles").unwrap_or_else(|| PathBuf::from(r"C:\Program Files"));
+    let pf86 =
+        env_dir("ProgramFiles(x86)").unwrap_or_else(|| PathBuf::from(r"C:\Program Files (x86)"));
+    let pd = env_dir("ProgramData").unwrap_or_else(|| PathBuf::from(r"C:\ProgramData"));
+    (
+        pd.join(r"Epic\EpicGamesLauncher\Data\Manifests"),
+        pf.join("Epic Games"),
+        pf86.join(r"GOG Galaxy\Games"),
+    )
+}
+
 struct Ctx {
     local: Option<PathBuf>,   // %LOCALAPPDATA%
     roaming: Option<PathBuf>, // %APPDATA%
@@ -679,6 +713,15 @@ fn varrer_caches(steam: Option<PathBuf>) -> Vec<Item> {
         it.extend(crate::steam::itens(&Windows, s));
     }
 
+    // --- Epic e GOG: jogos desinstalados ---
+    let (manifestos, epic, gog) = pastas_launchers();
+    it.extend(crate::launchers::itens_epic(&Windows, &manifestos, &epic));
+    it.extend(crate::launchers::itens_gog(
+        &Windows,
+        gog_registrados(),
+        &gog,
+    ));
+
     // --- Navegadores e apps ---
     if let Some(item) = add(
         &Windows,
@@ -1012,6 +1055,7 @@ fn varrer_sistema() -> Vec<Item> {
         bloqueado: None,
         mantido: None,
         steam: None,
+        launcher: None,
         bloqueio: None,
     });
     it.push(Item {
@@ -1028,6 +1072,7 @@ fn varrer_sistema() -> Vec<Item> {
         bloqueado: None,
         mantido: None,
         steam: None,
+        launcher: None,
         bloqueio: None,
     });
     it
@@ -1186,7 +1231,13 @@ impl Plataforma for Windows {
             PathBuf::from(r"C:\ProgramData\Microsoft\Windows\WER\ReportQueue"),
         ]);
         r.extend(pasta_steam().iter().flat_map(|s| crate::steam::raizes(s)));
+        let (_, epic, gog) = pastas_launchers();
+        r.extend([epic, gog]);
         r
+    }
+
+    fn pastas_gog(&self) -> Option<Vec<PathBuf>> {
+        gog_registrados()
     }
 
     fn cmd_remover_app_loja(&self, nome: &str) -> String {
