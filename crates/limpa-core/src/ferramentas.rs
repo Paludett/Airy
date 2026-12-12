@@ -437,7 +437,12 @@ mod testes {
         let ws = d.path().join("User/workspaceStorage");
         let viva = d.path().join("projeto vivo");
         fs::create_dir_all(&viva).unwrap();
-        let uri = |p: &Path| format!("file://{}", p.display()).replace(' ', "%20");
+        // Como o VS Code grava: `file:///home/a` ou `file:///c%3A/Users/a` (sempre `/`).
+        let uri = |p: &Path| {
+            let s = p.display().to_string().replace('\\', "/");
+            let s = s.replace(' ', "%20").replacen(':', "%3A", 1);
+            format!("file:///{}", s.trim_start_matches('/'))
+        };
         let escreve = |hash: &str, json: String| {
             enche(&ws.join(hash));
             fs::write(ws.join(hash).join("workspace.json"), json).unwrap();
