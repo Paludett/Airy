@@ -64,7 +64,7 @@ fn ler_info_plist(app: &Path, externo: bool) -> HashMap<String, String> {
 impl MacOs {
     /// Apps de terceiros em `/Applications` e `~/Applications` (nunca `com.apple.*`).
     /// O perfil falso só olha o `Applications` do home falso.
-    fn apps_instalados(&self) -> Vec<(ProgramaInstalado, PathBuf)> {
+    fn apps_instalados(&self) -> Vec<(String, PathBuf)> {
         let mut dirs: Vec<PathBuf> = self.home("Applications").into_iter().collect();
         if self.externo {
             dirs.insert(0, PathBuf::from("/Applications"));
@@ -95,16 +95,7 @@ impl MacOs {
                     .unwrap_or_else(|| {
                         app.file_stem().unwrap_or_default().to_string_lossy().into()
                     });
-                v.push((
-                    ProgramaInstalado {
-                        nome,
-                        fabricante: String::new(),
-                        tamanho: Some(crate::util::tamanho(&app)),
-                        uninstall: app.display().to_string(),
-                        quiet_uninstall: String::new(),
-                    },
-                    app,
-                ));
+                v.push((nome, app));
             }
         }
         v
@@ -555,7 +546,16 @@ impl Plataforma for MacOs {
     }
 
     fn programas_instalados(&self) -> Vec<ProgramaInstalado> {
-        self.apps_instalados().into_iter().map(|a| a.0).collect()
+        self.apps_instalados()
+            .into_iter()
+            .map(|(nome, app)| ProgramaInstalado {
+                nome,
+                fabricante: String::new(),
+                tamanho: Some(crate::util::tamanho(&app)), // só aqui: medir bundle é caro
+                uninstall: app.display().to_string(),
+                quiet_uninstall: String::new(),
+            })
+            .collect()
     }
 
     fn usos_programas(&self) -> Vec<UsoPrograma> {
@@ -564,7 +564,7 @@ impl Plataforma for MacOs {
         }
         self.apps_instalados()
             .into_iter()
-            .filter_map(|(p, app)| {
+            .filter_map(|(nome, app)| {
                 let s = super::saida_com_timeout(
                     "mdls",
                     &[
@@ -576,7 +576,8 @@ impl Plataforma for MacOs {
                     Duration::from_secs(5),
                 )?;
                 Some(UsoPrograma {
-                    caminho: p.nome.to_lowercase(),
+                    caminho: format!("{} {nome}", app.display()).to_lowercase(),
+                    exato: true,
                     quando: crate::programas::parse_mdls_data(&s)?,
                 })
             })

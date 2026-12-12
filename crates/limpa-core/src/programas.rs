@@ -18,6 +18,8 @@ pub struct ProgramaInstalado {
 pub struct UsoPrograma {
     pub caminho: String,
     pub quando: u64,
+    /// Casamento app↔uso conhecido (macOS): vale o nome inteiro, mesmo curto (VLC, Zed).
+    pub exato: bool,
 }
 
 const MES: u64 = 30 * 24 * 3600;
@@ -41,7 +43,9 @@ fn meses_sem_uso(nome: &str, usos: &[UsoPrograma], agora: u64) -> Option<u32> {
         .collect();
     let ultimo = usos
         .iter()
-        .filter(|u| palavras.iter().any(|w| u.caminho.contains(w)))
+        .filter(|u| {
+            palavras.iter().any(|w| u.caminho.contains(w)) || (u.exato && u.caminho.contains(&nome))
+        })
         .map(|u| u.quando)
         .max()?;
     Some((agora.saturating_sub(ultimo) / MES) as u32)
@@ -214,7 +218,20 @@ mod testes {
         UsoPrograma {
             caminho: c.into(),
             quando,
+            exato: false,
         }
+    }
+
+    #[test]
+    fn nome_curto_so_casa_com_uso_exato() {
+        let agora = 100 * MES;
+        let mut u = uso("/applications/vlc.app vlc", 97 * MES);
+        assert_eq!(
+            meses_sem_uso("VLC", &[uso("/applications/vlc.app vlc", 97 * MES)], agora),
+            None
+        );
+        u.exato = true;
+        assert_eq!(meses_sem_uso("VLC", &[u], agora), Some(3));
     }
 
     #[test]

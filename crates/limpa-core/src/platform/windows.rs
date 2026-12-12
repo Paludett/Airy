@@ -62,6 +62,7 @@ fn parse_userassist(nome_rot13: &str, dados: &[u8]) -> Option<UsoPrograma> {
     Some(UsoPrograma {
         caminho: rot13(nome_rot13).to_lowercase(),
         quando: secs,
+        exato: false,
     })
 }
 
