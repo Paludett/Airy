@@ -9,6 +9,8 @@ use std::process::{Command, Stdio};
 use std::time::{Duration, Instant};
 
 pub mod arquivo;
+#[cfg(windows)]
+mod autoinicio_win;
 pub mod linux;
 pub mod macos;
 mod processos;

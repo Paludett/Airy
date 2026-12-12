@@ -397,7 +397,7 @@ mod testes {
             .iter()
             .filter(|e| matches!(e, Evento::Progresso { itens: Some(_), .. }))
             .count();
-        assert_eq!((inicios, fins), (7, 7));
+        assert_eq!((inicios, fins), (8, 8));
         assert!(matches!(
             evs.last(),
             Some(Evento::Fim { cancelado: false, total }) if *total == itens.len()
