@@ -269,6 +269,13 @@ pub fn executar_cancelavel(
                 continue;
             }
         }
+        // Steam órfã: o jogo pode ter sido reinstalado depois da varredura.
+        if i.caminhos.iter().any(|c| crate::steam::instalado_agora(c)) {
+            r.ok = false;
+            r.erro = Some("o jogo voltou a estar instalado na Steam: nada foi apagado".into());
+            out.push(r);
+            continue;
+        }
         let mut erros = Vec::new();
         // Ação de administrador: só as do enum fechado, e no lugar dos caminhos.
         let caminhos: &[PathBuf] = if i.acao_admin.is_some() {

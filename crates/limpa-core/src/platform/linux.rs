@@ -543,6 +543,13 @@ impl Linux {
             "Próximo build Maven baixa tudo de novo.",
             None,
         );
+        let steam = [".local/share/Steam", ".steam/steam"]
+            .into_iter()
+            .filter_map(|r| self.home(r))
+            .find(|p| p.is_dir());
+        if let Some(s) = steam {
+            it.extend(crate::steam::itens(self, &s));
+        }
         it
     }
 
@@ -768,6 +775,37 @@ mod testes {
     fn encher(p: PathBuf) {
         fs::create_dir_all(&p).unwrap();
         fs::write(p.join("x.bin"), vec![0u8; 2 * 1024 * 1024]).unwrap();
+    }
+
+    #[test]
+    fn steam_orfas_so_pastas_orfas_com_bloqueio_e_na_lixeira() {
+        let d = tempfile::tempdir().unwrap();
+        let l = falso(d.path());
+        let (steam, _) = crate::steam::testes::cena(&d.path().join("home/.local/share"));
+        // a cena usa `Steam` como nome: confere que é a pasta que o Linux procura
+        assert!(steam.ends_with("Steam"));
+        let itens = crate::steam::itens(&l, &steam);
+        let nomes: Vec<_> = itens.iter().map(|i| i.nome.as_str()).collect();
+        assert_eq!(
+            nomes,
+            [
+                "Steam órfã: Velho",
+                "Steam órfã: 99",
+                "Steam órfã: Velho2",
+                "Steam órfã: 77"
+            ]
+        );
+        for i in &itens {
+            assert!(i.bloqueio.is_some() && !i.so_conteudo);
+            assert_eq!(i.risco, Risco::Revisar);
+            assert_eq!(
+                crate::planejar::destino(i),
+                crate::planejar::Destino::Lixeira
+            );
+            assert!(i.caminhos.iter().all(|p| p != &steam
+                && !p.ends_with("steamapps")
+                && crate::denylist::casa(p).is_none()));
+        }
     }
 
     #[test]
