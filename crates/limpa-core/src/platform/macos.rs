@@ -231,6 +231,7 @@ impl MacOs {
                 bloqueado: None,
                 mantido: None,
                 steam: None,
+                launcher: None,
             });
         }
 
@@ -578,6 +579,7 @@ mod testes {
             bloqueado: None,
             mantido: None,
             steam: None,
+            launcher: None,
         }));
         assert!(
             todos.is_empty(),

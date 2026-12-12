@@ -32,6 +32,11 @@ pub trait Plataforma: Sync {
     /// Allowlist da limpeza (#32): pasta do usuário e só as pastas de sistema que os itens
     /// usam. Nada fora destas raízes é apagado pelo app.
     fn raizes_limpeza(&self) -> Vec<PathBuf>;
+    /// Pastas de jogos registradas no GOG Galaxy. `None`: sem GOG nesta plataforma ou
+    /// registro ilegível (então nada é sugerido nem apagado).
+    fn pastas_gog(&self) -> Option<Vec<PathBuf>> {
+        None
+    }
     fn programas_instalados(&self) -> Vec<ProgramaInstalado>;
     fn apps_loja(&self) -> Vec<AppLoja>;
     fn caches_conhecidos(&self) -> Vec<Item>;

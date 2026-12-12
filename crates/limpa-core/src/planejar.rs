@@ -62,6 +62,10 @@ pub struct ItemPlano {
     #[serde(skip)]
     #[cfg_attr(feature = "ts", ts(skip))]
     pub steam: Option<PathBuf>,
+    /// Epic/GOG órfã: origem revalidada na execução.
+    #[serde(skip)]
+    #[cfg_attr(feature = "ts", ts(skip))]
+    pub launcher: Option<crate::launchers::Origem>,
 }
 
 #[derive(Clone, Debug, Serialize)]
@@ -124,6 +128,7 @@ impl Sessao {
                 comandos: i.comandos.clone(),
                 mantido: i.mantido.clone(),
                 steam: i.steam.clone(),
+                launcher: i.launcher.clone(),
             });
         }
         // Seleção cruzada: apagar a cópia que outro item selecionado precisa manter.
@@ -226,6 +231,7 @@ mod testes {
             bloqueado: None,
             mantido: None,
             steam: None,
+            launcher: None,
         }
     }
 
@@ -260,6 +266,7 @@ mod testes {
             rem: &RemocaoReal,
             elevar: &Recusa,
             processos: &listar,
+            gog: &|| None,
         };
         let mut sessao = Sessao::default();
         sessao.substituir(&[cache_item]);
@@ -396,6 +403,7 @@ mod testes {
             rem: &RemocaoReal,
             elevar: &Recusa,
             processos: &|| Ok(Vec::new()),
+            gog: &|| None,
         };
         assert!(
             s.executar_limpeza(&id, true, &amb, None).is_err(),
@@ -444,6 +452,7 @@ mod testes {
             rem: &Rem,
             elevar: &Recusa,
             processos: &|| Ok(Vec::new()),
+            gog: &|| None,
         };
         let res = s.executar_limpeza(&ids, false, &amb, None).unwrap();
         assert!(res.itens[0].ok && !res.itens[1].ok && !bom.exists() && ruim.exists());
@@ -484,6 +493,7 @@ mod testes {
             rem: &rem,
             elevar: &Recusa,
             processos: &|| Ok(Vec::new()),
+            gog: &|| None,
         };
         fs::write(&cfg, r#"{"modo_seguro": true}"#).unwrap();
         let e = s.executar_limpeza(&id, true, &amb, Some(&cfg)).unwrap_err();
@@ -544,6 +554,7 @@ mod testes {
             rem: &RemocaoReal,
             elevar: &e,
             processos: &|| Ok(Vec::new()),
+            gog: &|| None,
         };
         assert!(s.executar_limpeza(&id, false, &amb, None).is_err());
         assert_eq!(e.0.get(), 0, "sem dry-run nunca eleva");

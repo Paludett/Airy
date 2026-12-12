@@ -8,6 +8,7 @@ pub mod docker;
 pub mod duplicados;
 pub mod espaco;
 pub mod historico;
+pub mod launchers;
 pub mod limpar;
 pub mod listas;
 pub mod model;

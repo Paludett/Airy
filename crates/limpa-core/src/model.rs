@@ -124,4 +124,8 @@ pub struct Item {
     #[serde(skip)]
     #[cfg_attr(feature = "ts", ts(skip))]
     pub steam: Option<std::path::PathBuf>,
+    /// Epic/GOG órfã: de onde revalidar na hora de apagar.
+    #[serde(skip)]
+    #[cfg_attr(feature = "ts", ts(skip))]
+    pub launcher: Option<crate::launchers::Origem>,
 }

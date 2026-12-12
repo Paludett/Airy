@@ -134,6 +134,7 @@ mod testes {
             bloqueado: None,
             mantido: None,
             steam: None,
+            launcher: None,
         }
     }
 

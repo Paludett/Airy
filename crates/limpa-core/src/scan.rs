@@ -291,6 +291,7 @@ mod testes {
                 bloqueado: None,
                 mantido: None,
                 steam: None,
+                launcher: None,
             }]
         }
         fn limpezas_sistema(&self) -> Vec<Item> {
@@ -541,6 +542,7 @@ mod testes {
             bloqueado: None,
             mantido: None,
             steam: None,
+            launcher: None,
         }
     }
 

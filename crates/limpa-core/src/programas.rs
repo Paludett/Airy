@@ -75,6 +75,7 @@ pub fn itens_win32(
             bloqueado: None,
             mantido: None,
             steam: None,
+            launcher: None,
         });
     }
     itens
@@ -124,6 +125,7 @@ pub fn itens_appx(plat: &dyn Plataforma) -> Vec<Item> {
             bloqueado: None,
             mantido: None,
             steam: None,
+            launcher: None,
         });
     }
     itens

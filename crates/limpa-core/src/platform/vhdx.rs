@@ -123,6 +123,7 @@ fn item(d: &DiscoVhdx) -> Item {
         bloqueado: None,
         mantido: None,
         steam: None,
+        launcher: None,
     }
 }
 
