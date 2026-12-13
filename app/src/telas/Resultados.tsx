@@ -1,3 +1,4 @@
+import { formatarTamanho } from "../formato";
 import { useEffect, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import Confirmacao from "./Confirmacao";
@@ -14,8 +15,6 @@ const TAG: Record<Risco, { texto: Chave; cor: string }> = {
   Info: { texto: "res.info", cor: "#57606a" },
 };
 
-const mb = (b: number) =>
-  b >= 1073741824 ? `${(b / 1073741824).toFixed(1)} GB` : `${(b / 1048576).toFixed(0)} MB`;
 
 // Chave estável do item (não há id): reaproveitável por dry-run/limpeza.
 const ehPrograma = (i: Item) => i.secao === "ProgramasGrandes" || i.secao === "Bloatware";
@@ -159,7 +158,7 @@ export default function Resultados({
                 checked={selecionaveis.length > 0 && selecionaveis.every((i) => sel.has(chaveItem(i)))}
                 onChange={(e) => alternar(selecionaveis, e.target.checked)}
               />{" "}
-              {titulo} — {lista.length} {lista.length === 1 ? t("res.item") : t("res.itens")}, {mb(total)}
+              {titulo} — {lista.length} {lista.length === 1 ? t("res.item") : t("res.itens")}, {formatarTamanho(total)}
             </h2>
             {lista.map((i) => {
               const tag = TAG[i.risco];
@@ -179,7 +178,7 @@ export default function Resultados({
                     />{" "}
                     {i.nome}
                   </label>
-                  {i.tamanho != null && ` (${mb(i.tamanho)})`}
+                  {i.tamanho != null && ` (${formatarTamanho(i.tamanho)})`}
                   {i.bloqueado && <div>{i.bloqueado}</div>}
                   {ehPrograma(i) && (
                     <div>
@@ -214,7 +213,7 @@ export default function Resultados({
         );
       })}
       <footer style={{ position: "sticky", bottom: 0, background: "var(--fundo)", borderTop: "1px solid var(--borda)", padding: 8 }}>
-        {marcados.length} {marcados.length === 1 ? t("res.selecionado") : t("res.selecionados")} — {mb(totalSel)}{" "}
+        {marcados.length} {marcados.length === 1 ? t("res.selecionado") : t("res.selecionados")} — {formatarTamanho(totalSel)}{" "}
         <button onClick={exportar}>{t("res.exportar")}</button>{" "}
         {aviso && <span role="status">{aviso}</span>}{" "}
         {modoSeguro ? (

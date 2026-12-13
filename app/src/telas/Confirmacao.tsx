@@ -1,11 +1,10 @@
+import { formatarTamanho } from "../formato";
 import { useEffect, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import type { Plano } from "../bindings/Plano";
 import type { Resumo } from "../bindings/Resumo";
 import { useT } from "../i18n";
 
-const mb = (b: number) =>
-  b >= 1073741824 ? `${(b / 1073741824).toFixed(1)} GB` : `${(b / 1048576).toFixed(0)} MB`;
 
 // Tela de confirmação (dry-run) + execução (#32) + resumo. O backend revalida tudo.
 export default function Confirmacao({
@@ -51,7 +50,7 @@ export default function Confirmacao({
         <button onClick={onVoltar}>{t("conf.voltar")}</button>
         <h2>{t("conf.resumo")}</h2>
         <p>
-          {t("conf.recuperado", { mb: mb(resumo.recuperado) })}
+          {t("conf.recuperado", { mb: formatarTamanho(resumo.recuperado) })}
         </p>
         {resumo.aviso && <p role="alert">{t("conf.avisoFeita", { aviso: resumo.aviso })}</p>}
         <ul>
@@ -59,8 +58,8 @@ export default function Confirmacao({
             <li key={r.id}>
               {r.ok ? "✔" : "✖"} {r.nome} — {r.ok
                 ? r.admin
-                  ? `${t("conf.admin")}${r.recuperado ? ` (${mb(r.recuperado)})` : ""}`
-                  : `${mb(r.recuperado)} (${r.destino === "Lixeira" ? t("conf.lixeira") : t("conf.excluidoDeVez")})`
+                  ? `${t("conf.admin")}${r.recuperado ? ` (${formatarTamanho(r.recuperado)})` : ""}`
+                  : `${formatarTamanho(r.recuperado)} (${r.destino === "Lixeira" ? t("conf.lixeira") : t("conf.excluidoDeVez")})`
                 : r.erro}
             </li>
           ))}
@@ -78,13 +77,13 @@ export default function Confirmacao({
       {plano && (
         <>
           <p>
-            {t("conf.nadaApagado", { mb: mb(plano.total) })}
+            {t("conf.nadaApagado", { mb: formatarTamanho(plano.total) })}
           </p>
           {plano.itens.map((i) => (
             <section key={i.id} style={{ marginBottom: 16 }}>
               <h3>
                 {i.nome}
-                {i.tamanho != null && ` (${mb(i.tamanho)})`}
+                {i.tamanho != null && ` (${formatarTamanho(i.tamanho)})`}
               </h3>
               {i.so_comando ? (
                 <>
