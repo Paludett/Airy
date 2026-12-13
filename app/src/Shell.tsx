@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import { History, ScanSearch, Settings, ShieldCheck } from "lucide-react";
 import { Banner } from "./ui/Banner";
 import { useT } from "./i18n";
+import "./shell.css";
 
 export type Tela = "varredura" | "historico" | "config";
 
