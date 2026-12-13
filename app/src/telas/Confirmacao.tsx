@@ -1,10 +1,9 @@
-import { formatarTamanho } from "../formato";
 import { useEffect, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import type { Plano } from "../bindings/Plano";
 import type { Resumo } from "../bindings/Resumo";
 import { useT } from "../i18n";
-
+import { formatarTamanho } from "../formato";
 
 // Tela de confirmação (dry-run) + execução (#32) + resumo. O backend revalida tudo.
 export default function Confirmacao({

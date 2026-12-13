@@ -1,4 +1,3 @@
-import { formatarTamanho } from "../formato";
 import { useEffect, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import Confirmacao from "./Confirmacao";
@@ -7,6 +6,7 @@ import type { Item } from "../bindings/Item";
 import type { Risco } from "../bindings/Risco";
 import type { Secao } from "../bindings/Secao";
 import { useT, type Chave } from "../i18n";
+import { formatarTamanho } from "../formato";
 
 const TAG: Record<Risco, { texto: Chave; cor: string }> = {
   Seguro: { texto: "res.seguro", cor: "#1a7f37" },
@@ -14,7 +14,6 @@ const TAG: Record<Risco, { texto: Chave; cor: string }> = {
   Cuidado: { texto: "res.cuidado", cor: "#cf222e" },
   Info: { texto: "res.info", cor: "#57606a" },
 };
-
 
 // Chave estável do item (não há id): reaproveitável por dry-run/limpeza.
 const ehPrograma = (i: Item) => i.secao === "ProgramasGrandes" || i.secao === "Bloatware";

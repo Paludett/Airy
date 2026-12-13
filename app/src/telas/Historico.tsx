@@ -1,9 +1,9 @@
-import { formatarTamanho } from "../formato";
 import { useEffect, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import type { Filtro } from "../bindings/Filtro";
 import type { Registro } from "../bindings/Registro";
 import { useT } from "../i18n";
+import { formatarTamanho } from "../formato";
 
 // <input type="date"> dá "AAAA-MM-DD" local; "de" = 00:00, "até" = 23:59:59 desse dia.
 const seg = (d: string, fim: boolean) =>
