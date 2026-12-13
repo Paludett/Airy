@@ -91,6 +91,9 @@ export const pt = {
   "res.avCancelar": "Cancelar verificação",
   "res.seguroMsg": "Modo seguro: só varredura e relatório",
   "res.revisar.btn": "Revisar limpeza",
+  // shell (#120)
+  "shell.nav": "Navegação principal",
+  "shell.seguro": "Modo seguro",
 } as const;
 
 export type Chave = keyof typeof pt;
@@ -183,6 +186,9 @@ export const en: Record<Chave, string> = {
   "res.avCancelar": "Cancel scan",
   "res.seguroMsg": "Safe mode: scan and report only",
   "res.revisar.btn": "Review cleanup",
+  // shell (#120)
+  "shell.nav": "Main navigation",
+  "shell.seguro": "Safe mode",
 };
 
 export type Idioma = "pt-BR" | "en";
