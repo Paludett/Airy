@@ -66,6 +66,69 @@ fn parse_userassist(nome_rot13: &str, dados: &[u8]) -> Option<UsoPrograma> {
     })
 }
 
+/// CRC-64 do shell para AppIDs de Jump List: polinômio 0x92C64265D32139A4 (refletido),
+/// init todo em 1, xorout 0. Confirmado contra os AppIDs públicos do
+/// Notepad (Hexacorn, 2013).
+#[cfg_attr(not(windows), allow(dead_code))]
+fn crc64_appid(dados: &[u8]) -> u64 {
+    const POLI: u64 = 0x92C6_4265_D321_39A4; // forma refletida (algoritmo LSB-first)
+    let mut crc = u64::MAX;
+    for &b in dados {
+        crc ^= b as u64;
+        for _ in 0..8 {
+            crc = if crc & 1 == 1 {
+                (crc >> 1) ^ POLI
+            } else {
+                crc >> 1
+            };
+        }
+    }
+    crc
+}
+
+/// AppID (16 hex maiúsculos) de um executável: prefixo de pasta conhecida trocado pelo
+/// KNOWNFOLDERID, tudo em maiúsculas, UTF-16LE. `pastas` = (pasta, GUID), maior prefixo primeiro.
+#[cfg_attr(not(windows), allow(dead_code))]
+fn app_id(exe: &str, pastas: &[(String, &str)]) -> String {
+    let norm = pastas
+        .iter()
+        .find_map(|(pasta, guid)| {
+            let (e, p) = (exe.to_lowercase(), pasta.to_lowercase());
+            let resto = e.strip_prefix(&p)?;
+            (resto.is_empty() || resto.starts_with('\\')).then(|| format!("{guid}{resto}"))
+        })
+        .unwrap_or_else(|| exe.to_string());
+    let bytes: Vec<u8> = norm
+        .to_uppercase()
+        .encode_utf16()
+        .flat_map(u16::to_le_bytes)
+        .collect();
+    format!("{:016X}", crc64_appid(&bytes))
+}
+
+/// Último uso pela Jump List: mtime de `<dir>/<AppID>.automaticDestinations-ms` de cada
+/// executável candidato. Pasta ausente/ilegível ou arquivo sem mtime = nada (sem erro).
+#[cfg_attr(not(windows), allow(dead_code))]
+fn usos_jumplist(exes: &[String], dir: &Path, pastas: &[(String, &str)]) -> Vec<UsoPrograma> {
+    exes.iter()
+        .filter_map(|exe| {
+            let arq = dir.join(format!("{}.automaticDestinations-ms", app_id(exe, pastas)));
+            let quando = fs::metadata(arq)
+                .ok()?
+                .modified()
+                .ok()?
+                .duration_since(std::time::UNIX_EPOCH)
+                .ok()?
+                .as_secs();
+            Some(UsoPrograma {
+                caminho: exe.to_lowercase(),
+                quando,
+                exato: false,
+            })
+        })
+        .collect()
+}
+
 /// Lê HKCU\...\Explorer\UserAssist\*\Count (sem admin).
 #[cfg(windows)]
 fn listar_usos() -> Vec<UsoPrograma> {
@@ -84,7 +147,87 @@ fn listar_usos() -> Vec<UsoPrograma> {
             usos.extend(parse_userassist(&nome, &v.bytes));
         }
     }
+    // Jump Lists somam como segunda fonte; `meses_sem_uso` já usa o mais recente.
+    let mut exes: Vec<String> = usos.iter().map(|u| u.caminho.clone()).collect();
+    exes.extend(exes_instalados());
+    let pastas = pastas_conhecidas();
+    if let Some(dir) =
+        env_dir("APPDATA").map(|a| a.join(r"Microsoft\Windows\Recent\AutomaticDestinations"))
+    {
+        usos.extend(usos_jumplist(&exes, &dir, &pastas));
+    }
     usos
+}
+
+/// Pastas do sistema e seus KNOWNFOLDERID (maior prefixo primeiro).
+#[cfg(windows)]
+fn pastas_conhecidas() -> Vec<(String, &'static str)> {
+    let sr = env_dir("SystemRoot").unwrap_or_default();
+    let mut v: Vec<(String, &str)> = vec![
+        (
+            sr.join("SysWOW64"),
+            "{D65231B0-B2F1-4857-A4CE-A8E7C6EA7D27}",
+        ),
+        (
+            sr.join("System32"),
+            "{1AC14E77-02E7-4E5D-B744-2EB1AE5198B7}",
+        ),
+        (sr.clone(), "{F38BF404-1D43-42F2-9305-67DE0B28FC23}"),
+    ]
+    .into_iter()
+    .map(|(p, g)| (p.display().to_string(), g))
+    .collect();
+    for (var, guid) in [
+        (
+            "ProgramFiles(x86)",
+            "{7C5A40EF-A0FB-4BFC-874A-C0F2E0B9FA8E}",
+        ),
+        ("ProgramFiles", "{905E63B6-C1BF-494E-B29C-65B732D3D21A}"),
+        ("LOCALAPPDATA", "{F1B32785-6FBA-4FCF-9D55-7B8E7F157091}"),
+        ("APPDATA", "{3EB685DB-65F9-4CF6-A03A-E3EF65729F3D}"),
+        ("ProgramData", "{62AB5D82-FDC1-4DC3-A9DD-070D1D495D97}"),
+    ] {
+        if let Some(d) = env_dir(var) {
+            v.push((d.display().to_string(), guid));
+        }
+    }
+    v.sort_by_key(|(p, _)| std::cmp::Reverse(p.len()));
+    v
+}
+
+/// `.exe` na raiz do `InstallLocation` de cada programa instalado (candidatos à Jump List).
+#[cfg(windows)]
+fn exes_instalados() -> Vec<String> {
+    use winreg::enums::{HKEY_CURRENT_USER, HKEY_LOCAL_MACHINE, KEY_READ};
+    use winreg::RegKey;
+    let sub = r"SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall";
+    let sub32 = r"SOFTWARE\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall";
+    let mut exes = Vec::new();
+    for (raiz, caminho) in [
+        (RegKey::predef(HKEY_LOCAL_MACHINE), sub),
+        (RegKey::predef(HKEY_LOCAL_MACHINE), sub32),
+        (RegKey::predef(HKEY_CURRENT_USER), sub),
+    ] {
+        let Ok(un) = raiz.open_subkey_with_flags(caminho, KEY_READ) else {
+            continue;
+        };
+        for k in un.enum_keys().filter_map(Result::ok) {
+            let Ok(k) = un.open_subkey_with_flags(&k, KEY_READ) else {
+                continue;
+            };
+            let local: String = k.get_value("InstallLocation").unwrap_or_default();
+            let Ok(rd) = fs::read_dir(local.trim().trim_matches('"')) else {
+                continue;
+            };
+            exes.extend(
+                rd.filter_map(Result::ok)
+                    .map(|e| e.path())
+                    .filter(|p| p.extension().is_some_and(|x| x.eq_ignore_ascii_case("exe")))
+                    .map(|p| p.display().to_string()),
+            );
+        }
+    }
+    exes
 }
 
 #[cfg(not(windows))]
@@ -1454,6 +1597,49 @@ impl Plataforma for Windows {
 #[cfg(test)]
 mod testes {
     use super::*;
+
+    #[test]
+    fn app_id_bate_com_notepad_publico() {
+        let pastas = vec![
+            (
+                r"C:\Windows\System32".to_string(),
+                "{1AC14E77-02E7-4E5D-B744-2EB1AE5198B7}",
+            ),
+            (
+                r"C:\Windows\SysWOW64".to_string(),
+                "{D65231B0-B2F1-4857-A4CE-A8E7C6EA7D27}",
+            ),
+        ];
+        // Pares públicos (Hexacorn, 2013): Notepad 64 e 32 bits.
+        assert_eq!(
+            app_id(r"C:\Windows\System32\notepad.exe", &pastas),
+            "9B9CDC69C1C24E2B"
+        );
+        assert_eq!(
+            app_id(r"c:\windows\syswow64\notepad.exe", &pastas),
+            "918E0ECB43D17E23"
+        );
+    }
+
+    #[test]
+    fn jumplist_usa_mtime_e_pasta_ausente_nao_da_erro() {
+        let pastas = vec![(
+            r"C:\Windows\System32".to_string(),
+            "{1AC14E77-02E7-4E5D-B744-2EB1AE5198B7}",
+        )];
+        let exes = vec![r"c:\windows\system32\notepad.exe".to_string()];
+        let tmp = tempfile::tempdir().unwrap();
+        assert!(usos_jumplist(&exes, tmp.path(), &pastas).is_empty());
+        assert!(usos_jumplist(&exes, &tmp.path().join("nao-existe"), &pastas).is_empty());
+        fs::write(
+            tmp.path().join("9B9CDC69C1C24E2B.automaticDestinations-ms"),
+            b"x",
+        )
+        .unwrap();
+        let usos = usos_jumplist(&exes, tmp.path(), &pastas);
+        assert_eq!(usos.len(), 1);
+        assert!(usos[0].quando > 1_600_000_000);
+    }
 
     #[test]
     fn userassist_rot13_e_filetime() {
