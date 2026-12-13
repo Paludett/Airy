@@ -182,7 +182,7 @@ fn pastas_conhecidas() -> Vec<(String, &'static str)> {
             "ProgramFiles(x86)",
             "{7C5A40EF-A0FB-4BFC-874A-C0F2E0B9FA8E}",
         ),
-        ("ProgramFiles", "{905E63B6-C1BF-494E-B29C-65B732D3D21A}"),
+        ("ProgramFiles", "{6D809377-6AF0-444B-8957-A3773F02200E}"),
         ("LOCALAPPDATA", "{F1B32785-6FBA-4FCF-9D55-7B8E7F157091}"),
         ("APPDATA", "{3EB685DB-65F9-4CF6-A03A-E3EF65729F3D}"),
         ("ProgramData", "{62AB5D82-FDC1-4DC3-A9DD-070D1D495D97}"),
@@ -1618,6 +1618,14 @@ mod testes {
         assert_eq!(
             app_id(r"c:\windows\syswow64\notepad.exe", &pastas),
             "918E0ECB43D17E23"
+        );
+        let x86 = vec![(
+            r"C:\Program Files (x86)".to_string(),
+            "{7C5A40EF-A0FB-4BFC-874A-C0F2E0B9FA8E}",
+        )];
+        assert_eq!(
+            app_id(r"C:\Program Files (x86)\VideoLAN\VLC\vlc.exe", &x86),
+            "9FDA41B86DDCF1DB"
         );
     }
 
