@@ -188,6 +188,7 @@ fn usos_desktop(home: &Path, mountinfo: &str) -> Vec<UsoPrograma> {
             Some(UsoPrograma {
                 caminho: format!("{nome} {}", bin.display()).to_lowercase(),
                 quando,
+                exato: false,
             })
         })
         .collect()
