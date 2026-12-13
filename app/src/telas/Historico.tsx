@@ -3,9 +3,8 @@ import { invoke } from "@tauri-apps/api/core";
 import type { Filtro } from "../bindings/Filtro";
 import type { Registro } from "../bindings/Registro";
 import { useT } from "../i18n";
+import { formatarTamanho } from "../formato";
 
-const mb = (b: number) =>
-  b >= 1073741824 ? `${(b / 1073741824).toFixed(1)} GB` : `${(b / 1048576).toFixed(0)} MB`;
 // <input type="date"> dá "AAAA-MM-DD" local; "de" = 00:00, "até" = 23:59:59 desse dia.
 const seg = (d: string, fim: boolean) =>
   d ? Math.floor(new Date(`${d}T${fim ? "23:59:59" : "00:00:00"}`).getTime() / 1000) : null;
@@ -85,7 +84,7 @@ export default function Historico() {
                       ))}
                 </td>
                 <td>{r.destino === "Lixeira" ? t("conf.lixeira") : t("hist.excluido")}</td>
-                <td>{mb(r.recuperado)}</td>
+                <td>{formatarTamanho(r.recuperado)}</td>
               </tr>
             ))}
           </tbody>
