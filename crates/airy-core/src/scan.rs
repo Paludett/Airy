@@ -584,7 +584,7 @@ mod testes {
     #[test]
     fn config_local_estende_e_filtra_no_escanear() {
         let d = perfil();
-        let cfg = d.path().join(".limpa-pc");
+        let cfg = d.path().join(".airy");
         fs::create_dir_all(&cfg).unwrap();
         fs::write(cfg.join("config.json"), r#"{"protegidos":["cache falso"]}"#).unwrap();
         let itens = escanear_com(&Falsa(d.path().into()), &opcoes(), None, &Token::novo());
@@ -640,7 +640,7 @@ mod testes {
         let antes = escanear_com(&plat, &o, None, &Token::novo());
         assert!(tem(&antes, Secao::Projetos) && tem(&antes, Secao::Gigantes));
 
-        let cfg = d.path().join(".limpa-pc");
+        let cfg = d.path().join(".airy");
         fs::create_dir_all(&cfg).unwrap();
         let json = format!(
             r#"{{"pastas_ignoradas":[{:?},{:?}]}}"#,
@@ -659,7 +659,7 @@ mod testes {
     fn config_antiga_le_com_defaults_e_salva() {
         let d = tempfile::tempdir().unwrap();
         let plat = Falsa(d.path().into());
-        let cfg = d.path().join(".limpa-pc");
+        let cfg = d.path().join(".airy");
         fs::create_dir_all(&cfg).unwrap();
         fs::write(cfg.join("config.json"), r#"{"protegidos":["x"]}"#).unwrap();
         let mut c = Config::carregar(&plat);
@@ -678,7 +678,7 @@ mod testes {
     #[test]
     fn config_invalida_nao_quebra() {
         let d = perfil();
-        let cfg = d.path().join(".limpa-pc");
+        let cfg = d.path().join(".airy");
         fs::create_dir_all(&cfg).unwrap();
         fs::write(cfg.join("config.json"), "{lixo").unwrap();
         let itens = escanear_com(&Falsa(d.path().into()), &opcoes(), None, &Token::novo());

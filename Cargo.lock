@@ -18,6 +18,46 @@ dependencies = [
 ]
 
 [[package]]
+name = "airy-app"
+version = "0.1.0"
+dependencies = [
+ "airy-core",
+ "serde",
+ "serde_json",
+ "tauri",
+ "tauri-build",
+ "tauri-plugin-dialog",
+ "tauri-plugin-updater",
+]
+
+[[package]]
+name = "airy-cli"
+version = "0.1.0"
+dependencies = [
+ "airy-core",
+ "colored",
+]
+
+[[package]]
+name = "airy-core"
+version = "0.1.0"
+dependencies = [
+ "blake3",
+ "keyvalues-parser",
+ "rayon",
+ "serde",
+ "serde_json",
+ "sysinfo",
+ "tempfile",
+ "trash",
+ "ts-rs",
+ "walkdir",
+ "windows-sys 0.59.0",
+ "winreg 0.52.0",
+ "xxhash-rust",
+]
+
+[[package]]
 name = "alloc-no-stdlib"
 version = "3.0.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1924,46 +1964,6 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "61ff90caf6077a803a240f62fdbe88645a890bbca49ef8174c3cb0404362171d"
 dependencies = [
  "libc",
-]
-
-[[package]]
-name = "limpa-app"
-version = "0.1.0"
-dependencies = [
- "limpa-core",
- "serde",
- "serde_json",
- "tauri",
- "tauri-build",
- "tauri-plugin-dialog",
- "tauri-plugin-updater",
-]
-
-[[package]]
-name = "limpa-cli"
-version = "0.1.0"
-dependencies = [
- "colored",
- "limpa-core",
-]
-
-[[package]]
-name = "limpa-core"
-version = "0.1.0"
-dependencies = [
- "blake3",
- "keyvalues-parser",
- "rayon",
- "serde",
- "serde_json",
- "sysinfo",
- "tempfile",
- "trash",
- "ts-rs",
- "walkdir",
- "windows-sys 0.59.0",
- "winreg 0.52.0",
- "xxhash-rust",
 ]
 
 [[package]]

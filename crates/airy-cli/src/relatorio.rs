@@ -1,9 +1,9 @@
 //! Saída no terminal colorido (relatório HTML e script comentado vêm do core).
 
+use airy_core::model::{Item, Risco};
+use airy_core::relatorio::{por_secao, totais};
+use airy_core::util::{humano, humano_opt, truncar};
 use colored::{ColoredString, Colorize};
-use limpa_core::model::{Item, Risco};
-use limpa_core::relatorio::{por_secao, totais};
-use limpa_core::util::{humano, humano_opt, truncar};
 
 fn selo(r: Risco) -> ColoredString {
     let txt = format!("{:<7}", r.rotulo());

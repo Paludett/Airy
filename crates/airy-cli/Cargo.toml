@@ -1,14 +1,14 @@
 [package]
-name = "limpa-cli"
+name = "airy-cli"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
 description = "Varre o Windows atrás de bloatware e coisas que ocupam espaço, e gera um relatório + script de limpeza (sem apagar nada)."
 
 [[bin]]
-name = "limpa-pc"
+name = "airy"
 path = "src/main.rs"
 
 [dependencies]
-limpa-core = { path = "../limpa-core" }
+airy-core = { path = "../airy-core" }
 colored = "2"

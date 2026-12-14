@@ -46,7 +46,7 @@ O que **não** faz: não apaga nada sem sua confirmação, não mexe em drivers,
 - **Nada é apagado sem confirmação.** A tela de Confirmação mostra o que sai, o destino de cada item e o espaço a liberar.
 - **Lixeira por padrão.** O espaço só volta quando você esvazia a Lixeira.
 - **Exclusão definitiva só para item regenerável** (caches, `node_modules`, `target/`...), e só com a caixa de confirmação extra marcada.
-- **Itens protegidos nunca viram sugestão:** drivers, runtimes (Visual C++, .NET), Steam, winget e o app de desempenho do notebook. As listas estão em `crates/limpa-core/src/listas.rs`; você soma as suas em Configurações.
+- **Itens protegidos nunca viram sugestão:** drivers, runtimes (Visual C++, .NET), Steam, winget e o app de desempenho do notebook. As listas estão em `crates/airy-core/src/listas.rs`; você soma as suas em Configurações.
 - **Modo seguro** (Configurações): só varredura e relatório. O backend recusa executar limpeza, não é só um botão escondido.
 - **Allowlist de pastas.** O backend revalida todo caminho vindo da interface: só aceita o que está dentro das raízes permitidas, nunca a própria pasta do usuário, nunca segue link simbólico.
 - **Relatório e script para revisar antes:** HTML e script `.ps1`/`.sh` com todos os comandos comentados.
@@ -85,7 +85,7 @@ O app verifica a última release ao abrir e oferece instalar a nova versão. O p
 3. **Confirmação**: revisão final. **Nada foi apagado até aqui.**
 4. **Limpeza**: executa; um item que falha não interrompe os outros.
 
-Além disso: **Histórico** (limpezas feitas, com filtros de data e de caminho) e **Configurações** (tema claro/escuro/sistema, idioma pt-BR/English, limiares de "programa grande" e "arquivo gigante", pastas ignoradas, protegidos extras, modo seguro). Ficam em `~/.limpa-pc/config.json`; o histórico em `~/.limpa-pc/historico.jsonl`.
+Além disso: **Histórico** (limpezas feitas, com filtros de data e de caminho) e **Configurações** (tema claro/escuro/sistema, idioma pt-BR/English, limiares de "programa grande" e "arquivo gigante", pastas ignoradas, protegidos extras, modo seguro). Ficam em `~/.airy/config.json`; o histórico em `~/.airy/historico.jsonl`.
 
 ![Confirmação (tema escuro)](docs/capturas/confirmacao-escuro.png)
 
@@ -145,8 +145,8 @@ cd app && npm run typecheck && npm run lint && npm run check-types
 
 Estrutura do workspace:
 
-- `crates/limpa-core`: varredura, planejamento e limpeza; código de sistema só em `platform/`
-- `crates/limpa-cli`: a CLI (`limpa-pc`)
+- `crates/airy-core`: varredura, planejamento e limpeza; código de sistema só em `platform/`
+- `crates/airy-cli`: a CLI (`airy`)
 - `app/src-tauri`: backend do app (Tauri)
 - `app`: interface (React + TypeScript + Vite)
 

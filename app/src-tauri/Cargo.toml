@@ -1,19 +1,19 @@
 [package]
-name = "limpa-app"
+name = "airy-app"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
-description = "App desktop (Tauri) do limpa-pc."
+description = "App desktop (Tauri) do Airy."
 
 [lib]
-name = "limpa_app_lib"
+name = "airy_app_lib"
 crate-type = ["staticlib", "cdylib", "rlib"]
 
 [build-dependencies]
 tauri-build = { version = "2", features = [] }
 
 [dependencies]
-limpa-core = { path = "../../crates/limpa-core" }
+airy-core = { path = "../../crates/airy-core" }
 tauri = { version = "2", features = [] }
 tauri-plugin-dialog = "2"
 tauri-plugin-updater = "2"

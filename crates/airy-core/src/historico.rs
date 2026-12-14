@@ -1,4 +1,4 @@
-//! Histórico de limpezas (#36): JSON Lines local em `<pasta do usuário>/.limpa-pc/historico.jsonl`.
+//! Histórico de limpezas (#36): JSON Lines local em `<pasta do usuário>/.airy/historico.jsonl`.
 //! Só append, nunca rede. Falha ao gravar vira aviso e nunca desfaz a limpeza.
 //! Leitura tolerante: linha corrompida é pulada. A interface só pede `listar` com filtro;
 //! o caminho do arquivo é sempre do backend.
@@ -38,8 +38,7 @@ pub struct Filtro {
 }
 
 pub fn caminho_historico(plat: &dyn Plataforma) -> Option<PathBuf> {
-    plat.pasta_usuario()
-        .map(|p| p.join(".limpa-pc").join("historico.jsonl"))
+    crate::config::pasta_dados(plat).map(|p| p.join("historico.jsonl"))
 }
 
 fn agora() -> u64 {
