@@ -69,7 +69,7 @@ jobs:
         shell: bash
         run: |
           mkdir out
-          find target/release/bundle -type f -name 'limpa-pc*' \( -name '*.msi' -o -name '*.exe' -o -name '*.AppImage' -o -name '*.deb' -o -name '*.dmg' \) -exec cp {} out/ \;
+          find target/release/bundle -type f -iname 'airy*' \( -name '*.msi' -o -name '*.exe' -o -name '*.AppImage' -o -name '*.deb' -o -name '*.dmg' \) -exec cp {} out/ \;
           ls -l out
           test -n "$(ls out)" || { echo "nenhum instalador gerado"; exit 1; }
           for f in out/*; do
@@ -81,7 +81,7 @@ jobs:
         if: startsWith(github.ref, 'refs/tags/v')
         shell: bash
         run: |
-          find target/release/bundle -type f -name 'limpa-pc*' \
+          find target/release/bundle -type f -iname 'airy*' \
             \( -name '*.sig' -o -name '*.app.tar.gz' \) -exec cp {} out/ \;
       - uses: actions/upload-artifact@v4
         with:

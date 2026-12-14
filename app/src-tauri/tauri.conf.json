@@ -1,6 +1,6 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
-  "productName": "limpa-pc",
+  "productName": "Airy",
   "version": "0.1.0",
   "identifier": "dev.limpa-pc.app",
   "build": {
@@ -10,7 +10,7 @@
     "frontendDist": "../dist"
   },
   "app": {
-    "windows": [{ "title": "limpa-pc", "width": 900, "height": 640, "minWidth": 760, "minHeight": 520 }],
+    "windows": [{ "title": "Airy", "width": 900, "height": 640, "minWidth": 760, "minHeight": 520 }],
     "security": { "csp": "default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'" }
   },
   "plugins": {

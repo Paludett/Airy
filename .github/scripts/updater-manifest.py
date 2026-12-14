@@ -21,7 +21,7 @@ def main():
     out = Path("out")
     platforms = {}
     for platform, suffix in ASSETS.items():
-        signatures = list(out.glob(f"limpa-pc*{suffix}.sig"))
+        signatures = [f for f in out.glob(f"*{suffix}.sig") if f.name.lower().startswith("airy")]
         if len(signatures) != 1:
             raise SystemExit(f"{platform}: esperada uma assinatura, encontradas {len(signatures)}")
         signature = signatures[0]

@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import { History, ScanSearch, Settings, ShieldCheck } from "lucide-react";
 import { Banner } from "./ui/Banner";
+import { Marca } from "./ui/Marca";
 import { useT } from "./i18n";
 import "./shell.css";
 
@@ -29,7 +30,7 @@ export default function Shell({
   return (
     <div className="shell">
       <aside className="shell-lado vidro">
-        <div className="shell-marca">limpa-pc</div>
+        <div className="shell-marca"><Marca /></div>
         <nav aria-label={t("shell.nav")}>
           {ABAS.map(({ id, chave, Icone }) => (
             <button
