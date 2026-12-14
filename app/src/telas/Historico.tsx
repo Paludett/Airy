@@ -4,6 +4,11 @@ import type { Filtro } from "../bindings/Filtro";
 import type { Registro } from "../bindings/Registro";
 import { useT } from "../i18n";
 import { formatarTamanho } from "../formato";
+import { Lock } from "lucide-react";
+import { Busca, Campo } from "../ui/Campos";
+import { Painel } from "../ui/Painel";
+import { TagDestino } from "../ui/Tags";
+import "./historico.css";
 
 // <input type="date"> dá "AAAA-MM-DD" local; "de" = 00:00, "até" = 23:59:59 desse dia.
 const seg = (d: string, fim: boolean) =>
@@ -31,64 +36,58 @@ export default function Historico() {
 
   const filtrando = de !== "" || ate !== "" || texto.trim() !== "";
   return (
-    <div>
+    <div className="hist">
       <h2>{t("hist.titulo")}</h2>
-      <p>
-        <label>
-          {t("hist.de")} <input type="date" value={de} onChange={(e) => setDe(e.target.value)} />
-        </label>{" "}
-        <label>
-          {t("hist.ate")} <input type="date" value={ate} onChange={(e) => setAte(e.target.value)} />
-        </label>{" "}
-        <input
-          type="search"
-          placeholder={t("hist.texto")}
-          value={texto}
-          onChange={(e) => setTexto(e.target.value)}
-        />
-      </p>
+      <div className="hist-filtros">
+        <Campo rotulo={t("hist.de")} type="date" value={de} onChange={(e) => setDe(e.target.value)} />
+        <Campo rotulo={t("hist.ate")} type="date" value={ate} onChange={(e) => setAte(e.target.value)} />
+        <Busca placeholder={t("hist.texto")} aria-label={t("hist.texto")} value={texto} onChange={(e) => setTexto(e.target.value)} />
+      </div>
       {erro && <p role="alert">{t("app.erro", { e: erro })}</p>}
-      {regs && regs.length === 0 && (
-        <p>
-          {filtrando
-            ? t("hist.nadaFiltro")
-            : t("hist.nada")}
-        </p>
-      )}
+      {regs && regs.length === 0 && <p>{filtrando ? t("hist.nadaFiltro") : t("hist.nada")}</p>}
       {regs && regs.length > 0 && (
-        <table>
-          <thead>
-            <tr>
-              <th>{t("hist.data")}</th>
-              <th>{t("hist.item")}</th>
-              <th>{t("hist.caminhos")}</th>
-              <th>{t("hist.destino")}</th>
-              <th>{t("hist.recuperado")}</th>
-            </tr>
-          </thead>
-          <tbody>
-            {regs.map((r, i) => (
-              <tr key={i}>
-                <td>{new Date(r.quando * 1000).toLocaleString(idioma)}</td>
-                <td>
-                  {r.admin && <span title={t("hist.adminTitulo")}>🔒 </span>}
-                  {r.nome}
-                </td>
-                <td>
-                  {r.caminhos.length === 0
-                    ? "—"
-                    : r.caminhos.map((c) => (
-                        <div key={c}>
-                          <code>{c}</code>
-                        </div>
-                      ))}
-                </td>
-                <td>{r.destino === "Lixeira" ? t("conf.lixeira") : t("hist.excluido")}</td>
-                <td>{formatarTamanho(r.recuperado)}</td>
+        <Painel className="hist-painel">
+          <table className="hist-tabela">
+            <thead>
+              <tr>
+                <th>{t("hist.data")}</th>
+                <th>{t("hist.item")}</th>
+                <th>{t("hist.caminhos")}</th>
+                <th>{t("hist.destino")}</th>
+                <th className="num hist-tam">{t("hist.recuperado")}</th>
               </tr>
-            ))}
-          </tbody>
-        </table>
+            </thead>
+            <tbody>
+              {regs.map((r, i) => (
+                <tr key={i}>
+                  <td>{new Date(r.quando * 1000).toLocaleString(idioma)}</td>
+                  <td>
+                    {r.admin && <Lock size={14} aria-label={t("hist.adminTitulo")} className="hist-admin"><title>{t("hist.adminTitulo")}</title></Lock>}
+                    {r.nome}
+                  </td>
+                  <td>
+                    {r.caminhos.length === 0 ? (
+                      "—"
+                    ) : r.caminhos.length === 1 ? (
+                      <code className="hist-cam">{r.caminhos[0]}</code>
+                    ) : (
+                      <details className="hist-cams">
+                        <summary>
+                          <code className="hist-cam">{r.caminhos[0]}</code> <span>+{r.caminhos.length - 1}</span>
+                        </summary>
+                        {r.caminhos.slice(1).map((c) => (
+                          <div key={c}><code className="hist-cam">{c}</code></div>
+                        ))}
+                      </details>
+                    )}
+                  </td>
+                  <td><TagDestino destino={r.destino} /></td>
+                  <td className="num hist-tam">{formatarTamanho(r.recuperado)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </Painel>
       )}
     </div>
   );
