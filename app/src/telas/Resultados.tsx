@@ -31,10 +31,12 @@ export default function Resultados({
   itens,
   onRemovidos,
   ativa,
+  semPassos,
 }: {
   itens: Item[];
   onRemovidos: (ids: string[]) => void;
   ativa: boolean;
+  semPassos?: boolean;
 }) {
   const { t } = useT();
   const [secoes, setSecoes] = useState<[Secao, string][]>([]);
@@ -121,7 +123,7 @@ export default function Resultados({
 
   return (
     <div className="res">
-      <Passos atual={2} />
+      {!semPassos && <Passos atual={2} />}
       <div className="res-filtros">
         <Busca placeholder={t("res.buscar")} aria-label={t("res.buscar")} value={busca} onChange={(e) => setBusca(e.target.value)} />
         <div className="ui-linha">

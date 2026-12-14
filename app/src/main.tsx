@@ -1,6 +1,7 @@
 import { lazy, Suspense } from "react";
 import { createRoot } from "react-dom/client";
 import "./tema.css";
+import "./ui/ui.css";
 import App from "./App";
 
 // catálogo só em dev: o bloco inteiro some do build de produção
