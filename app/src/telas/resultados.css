@@ -1,5 +1,5 @@
 .res { display: grid; gap: var(--e4); padding-bottom: var(--e4); }
-.res-filtros { display: grid; gap: var(--e3); }
+.res-filtros { display: flex; flex-wrap: wrap; align-items: center; gap: var(--e3); }
 .res-secao { padding: var(--e3) var(--e4); }
 .res-cab { display: flex; align-items: center; gap: var(--e3); }
 .res-toggle { flex: 1; display: flex; align-items: baseline; gap: var(--e3); background: none; border: 0; color: var(--texto); font: inherit; cursor: pointer; text-align: left; padding: var(--e2) 0; }

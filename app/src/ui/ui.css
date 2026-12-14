@@ -17,17 +17,23 @@
 .ui-campo .ui-erro { color: var(--perigo); }
 .ui-input { font: 400 var(--t3) var(--fonte); color: var(--texto); background: var(--painel-solido); border: 1px solid var(--linha); border-radius: var(--raio-controle); padding: var(--e2) var(--e3); }
 .ui-input[aria-invalid="true"] { border-color: var(--perigo); }
-.ui-seletor { cursor: pointer; }
-.ui-busca { display: flex; align-items: center; gap: var(--e2); color: var(--texto-2); background: var(--painel-solido); border: 1px solid var(--linha); border-radius: var(--raio-pilula); padding: 0 var(--e4); }
+/* controles de filtro (chip, seletor, busca) com a mesma altura/fonte/borda */
+.ui-seletor-caixa { position: relative; display: inline-flex; align-items: center; color: var(--texto-2); }
+.ui-seletor-caixa svg { position: absolute; right: var(--e3); pointer-events: none; }
+.ui-seletor { appearance: none; -webkit-appearance: none; font: 400 var(--t2) var(--fonte); color: var(--texto); background: var(--painel-solido); border: 1px solid var(--linha); border-radius: var(--raio-pilula); min-height: 30px; box-sizing: border-box; padding: var(--e1) calc(var(--e3) + 22px) var(--e1) var(--e3); cursor: pointer; }
+.ui-seletor:hover { background: var(--trilho); }
+.ui-seletor:focus-visible { outline: 2px solid var(--acento); outline-offset: 2px; }
+.ui-seletor option { background: var(--painel-solido); color: var(--texto); }
+.ui-busca { display: flex; align-items: center; gap: var(--e2); color: var(--texto-2); background: var(--painel-solido); border: 1px solid var(--linha); border-radius: var(--raio-pilula); padding: 0 var(--e3); min-height: 30px; box-sizing: border-box; flex: 1 1 200px; min-width: 160px; }
 .ui-busca:focus-within { outline: 2px solid var(--acento); outline-offset: 2px; }
-.ui-busca input { flex: 1; font: 400 var(--t3) var(--fonte); color: var(--texto); background: none; border: 0; outline: 0; padding: var(--e2) 0; }
+.ui-busca input { flex: 1; min-width: 0; font: 400 var(--t2) var(--fonte); color: var(--texto); background: none; border: 0; outline: 0; padding: var(--e1) 0; }
 
 .ui-switch { width: 44px; height: 26px; padding: 2px; border-radius: var(--raio-pilula); border: 1px solid var(--linha); background: var(--trilho); cursor: pointer; transition: background var(--dur) var(--curva); }
 .ui-switch[aria-checked="true"] { background: var(--primario-fundo); }
 .ui-switch-bola { display: block; width: 20px; height: 20px; border-radius: 50%; background: var(--texto-2); transition: transform var(--dur) var(--curva); }
 .ui-switch[aria-checked="true"] .ui-switch-bola { transform: translateX(18px); background: var(--primario-texto); }
 
-.ui-chip { font: 400 var(--t2) var(--fonte); color: var(--texto); background: transparent; border: 1px solid var(--linha); border-radius: var(--raio-pilula); padding: var(--e1) var(--e3); cursor: pointer; }
+.ui-chip { min-height: 30px; box-sizing: border-box; font: 400 var(--t2) var(--fonte); color: var(--texto); background: transparent; border: 1px solid var(--linha); border-radius: var(--raio-pilula); padding: var(--e1) var(--e3); cursor: pointer; }
 .ui-chip[aria-pressed="true"] { background: var(--primario-fundo); color: var(--primario-texto); border-color: var(--primario-fundo); }
 
 .ui-banner { display: flex; gap: var(--e3); align-items: flex-start; padding: var(--e3) var(--e4); border: 1px solid; border-radius: var(--raio-controle); background: var(--painel-solido); color: var(--texto); font-size: var(--t2); }
