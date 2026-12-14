@@ -5,6 +5,7 @@ import Historico from "./telas/Historico";
 import Configuracoes, { aplicarTema } from "./telas/Configuracoes";
 import type { Config } from "./bindings/Config";
 import Shell, { type Tela } from "./Shell";
+import Atualizacao from "./Atualizacao";
 import { I18nProvider, resolver } from "./i18n";
 
 export default function App() {
@@ -36,6 +37,7 @@ function Conteudo({ onIdioma }: { onIdioma: (i: string) => void }) {
 
   return (
     <Shell tela={tela} onTela={setTela} modoSeguro={modoSeguro} aviso={aviso}>
+      <Atualizacao />
       {tela === "config" && <Configuracoes onIdioma={onIdioma} />}
       {tela === "historico" && <Historico />}
       {/* sempre montado, só escondido: preserva seleção/filtros/revisão ao trocar de aba */}
