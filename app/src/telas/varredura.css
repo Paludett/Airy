@@ -8,3 +8,4 @@
 .varr-gira { animation: varr-gira 1s linear infinite; }
 @keyframes varr-gira { to { transform: rotate(360deg); } }
 @media (prefers-reduced-motion: reduce) { .varr-gira { animation: none; } }
+.varr-acoes { display: flex; align-items: center; gap: var(--e4); }

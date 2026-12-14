@@ -59,6 +59,13 @@ export default function Varredura({ ativa }: { ativa: boolean }) {
   const total = itens.reduce((s, i) => s + (i.tamanho ?? 0), 0);
   const iniciou = carregando || fim || etapas.length > 0;
 
+  const opcaoProjetos = (
+    <label className="varr-opcao">
+      <Switch marcado={projetos} onChange={setProjetos} disabled={carregando} aria-label={t("varr.projetos")} />
+      {t("varr.projetos")}
+    </label>
+  );
+
   return (
     <div className="varr">
       {!iniciou && (
@@ -66,10 +73,7 @@ export default function Varredura({ ativa }: { ativa: boolean }) {
           <div className="varr-ilustracao" aria-hidden="true" />
           <p className="varr-texto">{t("varr.texto")}</p>
           <Botao variante="primario" tamanho="grande" onClick={varrer}>{t("app.varrer")}</Botao>
-          <label className="varr-opcao">
-            <Switch marcado={projetos} onChange={setProjetos} aria-label={t("varr.projetos")} />
-            {t("varr.projetos")}
-          </label>
+          {opcaoProjetos}
         </div>
       )}
       {erro && <Banner tipo="perigo">{t("app.erro", { e: erro })}</Banner>}
@@ -86,11 +90,14 @@ export default function Varredura({ ativa }: { ativa: boolean }) {
               </li>
             ))}
           </ul>
-          {carregando ? (
-            <Botao onClick={() => invoke("cancelar_varredura")}>{t("app.cancelar")}</Botao>
-          ) : (
-            <Botao variante="primario" onClick={varrer}>{t("app.varrer")}</Botao>
-          )}
+          <div className="varr-acoes">
+            {carregando ? (
+              <Botao onClick={() => invoke("cancelar_varredura")}>{t("app.cancelar")}</Botao>
+            ) : (
+              <Botao variante="primario" onClick={varrer}>{t("app.varrer")}</Botao>
+            )}
+            {opcaoProjetos}
+          </div>
         </>
       )}
       {(carregando || fim) && (
