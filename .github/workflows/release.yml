@@ -7,6 +7,8 @@ on:
   pull_request:
     paths:
       - .github/workflows/release.yml
+      - .github/scripts/updater-manifest.py
+      - app/src-tauri/capabilities/**
       - app/src-tauri/tauri.conf.json
       - app/src-tauri/Cargo.toml
 
@@ -36,9 +38,33 @@ jobs:
           cache-dependency-path: app/package-lock.json
       - run: npm ci
         working-directory: app
-      - name: Build dos instaladores
-        run: npm run tauri build
+      - name: Preparar configuração de build
+        shell: bash
         working-directory: app
+        run: |
+          node <<'JS'
+          const fs = require("node:fs");
+          const tagged = process.env.GITHUB_REF.startsWith("refs/tags/v");
+          const config = tagged
+            ? { version: process.env.GITHUB_REF_NAME.slice(1) }
+            : { bundle: { createUpdaterArtifacts: false } };
+          fs.writeFileSync("src-tauri/tauri.release.conf.json", JSON.stringify(config));
+          JS
+      - name: Build dos instaladores sem assinatura
+        if: "!startsWith(github.ref, 'refs/tags/v')"
+        run: npm run tauri build -- --ci --config src-tauri/tauri.release.conf.json
+        working-directory: app
+      - name: Build dos instaladores com assinatura do updater
+        if: startsWith(github.ref, 'refs/tags/v')
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+        shell: bash
+        working-directory: app
+        run: |
+          : "${TAURI_SIGNING_PRIVATE_KEY:?Configure o secret TAURI_SIGNING_PRIVATE_KEY}"
+          : "${TAURI_SIGNING_PRIVATE_KEY_PASSWORD:?Configure o secret TAURI_SIGNING_PRIVATE_KEY_PASSWORD}"
+          npm run tauri build -- --ci --config src-tauri/tauri.release.conf.json
       - name: Reunir instaladores e conferir tamanho (< 15 MB, exceto AppImage)
         shell: bash
         run: |
@@ -51,6 +77,12 @@ jobs:
             size=$(wc -c < "$f")
             [ "$size" -lt 15728640 ] || { echo "$f passa de 15 MB ($size bytes)"; exit 1; }
           done
+      - name: Reunir artefatos e assinaturas do updater
+        if: startsWith(github.ref, 'refs/tags/v')
+        shell: bash
+        run: |
+          find target/release/bundle -type f -name 'limpa-pc*' \
+            \( -name '*.sig' -o -name '*.app.tar.gz' \) -exec cp {} out/ \;
       - uses: actions/upload-artifact@v4
         with:
           name: instaladores-${{ matrix.os }}
@@ -65,10 +97,13 @@ jobs:
     permissions:
       contents: write
     steps:
+      - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
         with:
           path: out
           merge-multiple: true
+      - name: Gerar latest.json
+        run: python3 .github/scripts/updater-manifest.py
       - name: Criar Release em rascunho
         env:
           GH_TOKEN: ${{ github.token }}
