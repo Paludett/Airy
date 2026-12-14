@@ -17,10 +17,13 @@ com nível de risco e só remove o que <strong>você</strong> marcar e confirmar
 
 App desktop (Tauri) para **Windows, macOS e Linux**, mais uma **CLI** que só gera relatório e script, sem apagar nada.
 
-| Escuro | Claro |
-| --- | --- |
-| ![Varredura (escuro)](docs/capturas/varredura-escuro.png) | ![Varredura (claro)](docs/capturas/varredura-claro.png) |
-| ![Resultados (escuro)](docs/capturas/resultados-escuro.png) | ![Resultados (claro)](docs/capturas/resultados-claro.png) |
+![Varredura (tema escuro)](docs/capturas/varredura-escuro.png)
+
+![Resultados (tema escuro)](docs/capturas/resultados-escuro.png)
+
+O app também tem tema claro, seguindo o do sistema ou escolhido em Configurações:
+
+![Varredura (tema claro)](docs/capturas/varredura-claro.png)
 
 ## O que ele faz
 
@@ -84,11 +87,9 @@ O app verifica a última release ao abrir e oferece instalar a nova versão. O p
 
 Além disso: **Histórico** (limpezas feitas, com filtros de data e de caminho) e **Configurações** (tema claro/escuro/sistema, idioma pt-BR/English, limiares de "programa grande" e "arquivo gigante", pastas ignoradas, protegidos extras, modo seguro). Ficam em `~/.limpa-pc/config.json`; o histórico em `~/.limpa-pc/historico.jsonl`.
 
-| Escuro | Claro |
-| --- | --- |
-| ![Confirmação (escuro)](docs/capturas/confirmacao-escuro.png) | ![Confirmação (claro)](docs/capturas/confirmacao-claro.png) |
-| ![Histórico (escuro)](docs/capturas/historico-escuro.png) | ![Histórico (claro)](docs/capturas/historico-claro.png) |
-| ![Configurações (escuro)](docs/capturas/configuracoes-escuro.png) | ![Configurações (claro)](docs/capturas/configuracoes-claro.png) |
+![Confirmação (tema escuro)](docs/capturas/confirmacao-escuro.png)
+
+![Histórico (tema escuro)](docs/capturas/historico-escuro.png)
 
 ### CLI (só relatório, não apaga nada)
 
