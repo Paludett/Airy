@@ -1,0 +1,8 @@
+.cfg { display: grid; gap: var(--e4); align-content: start; }
+.cfg-grupo { display: grid; gap: var(--e3); }
+.cfg-area { resize: vertical; font-family: var(--mono); }
+.cfg small { color: var(--texto-3); }
+.cfg-seguro { display: flex; align-items: flex-start; gap: var(--e3); font-size: var(--t3); }
+.cfg-seguro small { display: block; font-size: var(--t2); }
+.cfg-rodape { position: sticky; bottom: 0; z-index: 1; display: flex; align-items: center; justify-content: flex-end; gap: var(--e4); padding: var(--e3) var(--e4); }
+@media (prefers-reduced-motion: reduce) { .cfg .ui-switch, .cfg .ui-switch-bola { transition: none; } }
