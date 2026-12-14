@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Channel, invoke } from "@tauri-apps/api/core";
 import { Check, Loader2 } from "lucide-react";
 import Resultados from "./Resultados";
+import Computador from "../hero/Computador";
 import type { Evento } from "../bindings/Evento";
 import type { Item } from "../bindings/Item";
 import type { Opcoes } from "../bindings/Opcoes";
@@ -24,8 +25,11 @@ export default function Varredura({ ativa }: { ativa: boolean }) {
   const [carregando, setCarregando] = useState(false);
   const [fim, setFim] = useState(false);
   const [projetos, setProjetos] = useState(true);
+  const [saindo, setSaindo] = useState(false); // clicou em Varrer: computador se desfaz
+  const [desfeito, setDesfeito] = useState(false); // já se desfez; não volta até reabrir o app
 
   async function varrer() {
+    setSaindo(true); // a varredura começa já; o computador se desfaz em paralelo
     setCarregando(true);
     setFim(false);
     setErro(null);
@@ -57,7 +61,6 @@ export default function Varredura({ ativa }: { ativa: boolean }) {
   }
 
   const total = itens.reduce((s, i) => s + (i.tamanho ?? 0), 0);
-  const iniciou = carregando || fim || etapas.length > 0;
 
   const opcaoProjetos = (
     <label className="varr-opcao">
@@ -68,18 +71,22 @@ export default function Varredura({ ativa }: { ativa: boolean }) {
 
   return (
     <div className="varr">
-      {!iniciou && (
+      {!desfeito && (
         <div className="varr-inicio">
-          <div className="varr-ilustracao" aria-hidden="true" />
-          <p className="varr-texto">{t("varr.texto")}</p>
-          <Botao variante="primario" tamanho="grande" onClick={varrer}>{t("app.varrer")}</Botao>
-          {opcaoProjetos}
+          <Computador desfazer={saindo} onDesmontado={() => setDesfeito(true)} />
+          {!saindo && (
+            <>
+              <p className="varr-texto">{t("varr.texto")}</p>
+              <Botao variante="primario" tamanho="grande" onClick={varrer}>{t("app.varrer")}</Botao>
+              {opcaoProjetos}
+            </>
+          )}
         </div>
       )}
       {erro && <Banner tipo="perigo">{t("app.erro", { e: erro })}</Banner>}
-      {iniciou && (
-        <>
-          {!fim && <Passos atual={1} nomes={[t("varr.passo1"), t("varr.passo2"), t("varr.passo3"), t("varr.passo4")]} />}
+      {desfeito && (
+        <div className="varr varr-fade">
+          <Passos atual={fim ? 2 : 1} nomes={[t("varr.passo1"), t("varr.passo2"), t("varr.passo3"), t("varr.passo4")]} />
           <Numero valor={formatarTamanho(total)} rolar rotulo={t("varr.encontrado")} />
           <ul className="varr-etapas">
             {etapas.map((x) => (
@@ -98,15 +105,15 @@ export default function Varredura({ ativa }: { ativa: boolean }) {
             )}
             {opcaoProjetos}
           </div>
-        </>
-      )}
-      {(carregando || fim) && (
-        <Resultados
-          itens={itens}
-          onRemovidos={(ok) => setItens((v) => v.filter((i) => !ok.includes(`${i.secao}|${i.nome}|${i.detalhe}`)))}
-          ativa={ativa}
-          semPassos={!fim}
-        />
+          {(carregando || fim) && (
+            <Resultados
+              itens={itens}
+              onRemovidos={(ok) => setItens((v) => v.filter((i) => !ok.includes(`${i.secao}|${i.nome}|${i.detalhe}`)))}
+              ativa={ativa}
+              semPassos
+            />
+          )}
+        </div>
       )}
     </div>
   );
