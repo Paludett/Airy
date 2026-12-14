@@ -1,0 +1,10 @@
+.varr { display: flex; flex-direction: column; gap: var(--e4); }
+.varr-inicio { display: flex; flex-direction: column; align-items: center; gap: var(--e4); padding: var(--e8) 0; text-align: center; }
+.varr-ilustracao { min-height: 160px; } /* reservado para a ilustração (#125) */
+.varr-texto { color: var(--texto-2); max-width: 40ch; }
+.varr-opcao { display: flex; align-items: center; gap: var(--e2); font-size: var(--t2); }
+.varr-etapas { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--e2); }
+.varr-etapas li { display: flex; align-items: center; gap: var(--e2); }
+.varr-gira { animation: varr-gira 1s linear infinite; }
+@keyframes varr-gira { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .varr-gira { animation: none; } }
