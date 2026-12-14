@@ -1,5 +1,5 @@
 import { useId, type InputHTMLAttributes, type SelectHTMLAttributes } from "react";
-import { Search } from "lucide-react";
+import { ChevronDown, Search } from "lucide-react";
 
 export function Campo({ rotulo, ajuda, erro, ...input }: InputHTMLAttributes<HTMLInputElement> & { rotulo: string; ajuda?: string; erro?: string }) {
   const id = useId();
@@ -23,5 +23,10 @@ export function Busca({ className, ...input }: Omit<InputHTMLAttributes<HTMLInpu
 }
 
 export function Seletor({ className, ...select }: SelectHTMLAttributes<HTMLSelectElement>) {
-  return <select className={`ui-input ui-seletor ${className ?? ""}`} {...select} />;
+  return (
+    <span className="ui-seletor-caixa">
+      <select className={`ui-seletor ${className ?? ""}`} {...select} />
+      <ChevronDown size={14} aria-hidden="true" />
+    </span>
+  );
 }
