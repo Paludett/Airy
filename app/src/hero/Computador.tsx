@@ -17,7 +17,7 @@ function Quadro() {
   );
 }
 
-export default function Computador() {
+export default function Computador({ variante = 0 }: { variante?: number }) {
   const raiz = useRef<HTMLDivElement>(null);
   const [reduzido, setReduzido] = useState(() => matchMedia("(prefers-reduced-motion: reduce)").matches);
   const [falhou, setFalhou] = useState(false);
@@ -61,7 +61,7 @@ export default function Computador() {
     import("./cena")
       .then(({ criarCena }) => {
         if (cancelado) return;
-        cena = criarCena(el, () => { parar(); setFalhou(true); });
+        cena = criarCena(el, () => { parar(); setFalhou(true); }, variante);
         if (reduzido) cena.quadro(2); // 1 quadro estático, sem rAF
         else atualiza();
       })
@@ -75,7 +75,7 @@ export default function Computador() {
       document.removeEventListener("visibilitychange", vis);
       cena?.dispose();
     };
-  }, [reduzido]);
+  }, [reduzido, variante]);
 
   return (
     <div className="hero" aria-hidden="true">
