@@ -133,14 +133,19 @@ export default function Confirmacao({
     );
   }
 
-  const rotuloCta =
+  const base =
     nLix > 0 && nDef > 0
       ? t("conf.ctaLixeiraDef", { n: nLix, m: nDef })
       : nLix > 0
         ? t("conf.ctaLixeira", { n: nLix })
         : nDef > 0
           ? t("conf.ctaDef", { m: nDef })
-          : t("conf.ctaAdmin", { n: admins.length });
+          : "";
+  const rotuloCta = !base
+    ? t("conf.ctaAdmin", { n: admins.length })
+    : admins.length > 0
+      ? t("conf.eAdmin", { base, n: admins.length })
+      : base;
 
   return (
     <div className="conf">
