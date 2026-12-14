@@ -1,10 +1,13 @@
-/* shell (#120) */
-.shell { display: flex; gap: var(--e4); height: 100vh; padding: var(--e4); box-sizing: border-box; font-family: var(--fonte); color: var(--texto); }
-.shell-lado { display: flex; flex-direction: column; gap: var(--e4); width: 200px; flex: none; padding: var(--e4); box-sizing: border-box; }
-.shell-marca { font-size: var(--t4); font-weight: 600; padding: var(--e2) var(--e3); }
-.shell-lado nav { display: grid; gap: var(--e1); }
-.shell-item { display: flex; align-items: center; gap: var(--e3); font: 400 var(--t3) var(--fonte); color: var(--texto); background: transparent; border: 0; border-radius: var(--raio-pilula); padding: var(--e2) var(--e3); text-align: left; cursor: pointer; transition: background var(--dur) var(--curva); }
-.shell-item:hover { background: var(--trilho); }
-.shell-item[aria-current="page"] { background: var(--primario-fundo); color: var(--primario-texto); }
-.shell-selo { display: flex; align-items: center; gap: var(--e2); margin-top: auto; font-size: var(--t2); font-weight: 600; padding: var(--e2) var(--e3); border: 1px solid var(--linha); border-radius: var(--raio-pilula); }
+/* shell (#120, #138: fluxo único; Histórico/Config em tela cheia) */
+.shell { display: flex; flex-direction: column; gap: var(--e3); height: 100vh; padding: var(--e4); box-sizing: border-box; font-family: var(--fonte); color: var(--texto); }
+.shell-topo { display: flex; align-items: center; gap: var(--e3); flex: none; min-height: 40px; }
+.shell-fim { flex: 1; }
+.shell-marca { font-size: var(--t4); font-weight: 600; padding: 0 var(--e2); }
+.shell-acoes { display: flex; gap: var(--e1); }
+.shell-icone, .shell-voltar { display: flex; align-items: center; gap: var(--e2); font: 400 var(--t3) var(--fonte); color: var(--texto); background: transparent; border: 0; border-radius: var(--raio-pilula); padding: var(--e2) var(--e3); cursor: pointer; transition: background var(--dur) var(--curva); }
+.shell-voltar { border: 1px solid var(--linha); background: var(--painel-solido); }
+.shell-icone:hover, .shell-voltar:hover { background: var(--trilho); }
+.shell-icone:focus-visible, .shell-voltar:focus-visible { outline: 2px solid var(--acento); outline-offset: 2px; }
+.shell-selo { display: flex; align-items: center; gap: var(--e2); font-size: var(--t2); font-weight: 600; padding: var(--e1) var(--e3); border: 1px solid var(--linha); border-radius: var(--raio-pilula); color: var(--seguro); }
 .shell-conteudo { flex: 1; min-width: 0; overflow: auto; padding: var(--e3) var(--e4); display: flex; flex-direction: column; gap: var(--e4); }
+@media (prefers-reduced-motion: reduce) { .shell * { transition: none !important; } }

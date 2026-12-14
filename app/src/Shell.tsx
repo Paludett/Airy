@@ -1,13 +1,14 @@
-import type { ReactNode } from "react";
-import { History, ScanSearch, Settings, ShieldCheck } from "lucide-react";
+import { useEffect, useRef, type ReactNode } from "react";
+import { ArrowLeft, History, Settings, ShieldCheck } from "lucide-react";
 import { Banner } from "./ui/Banner";
+import Marca from "./Marca";
 import { useT } from "./i18n";
 import "./shell.css";
 
 export type Tela = "varredura" | "historico" | "config";
 
-const ABAS = [
-  { id: "varredura", chave: "nav.varredura", Icone: ScanSearch },
+// destinos secundários: abrem em tela cheia, com «‹ Varredura» para voltar
+const DESTINOS = [
   { id: "historico", chave: "nav.historico", Icone: History },
   { id: "config", chave: "nav.config", Icone: Settings },
 ] as const;
@@ -26,30 +27,50 @@ export default function Shell({
   children: ReactNode;
 }) {
   const { t } = useT();
+  const fora = tela !== "varredura";
+  const voltar = useRef<HTMLButtonElement>(null);
+
+  // Esc ou Alt+← voltam à varredura; o foco vai ao botão ao entrar na tela
+  useEffect(() => {
+    if (!fora) return;
+    voltar.current?.focus();
+    const tecla = (e: KeyboardEvent) => {
+      if (e.key === "Escape" || (e.altKey && e.key === "ArrowLeft")) onTela("varredura");
+    };
+    window.addEventListener("keydown", tecla);
+    return () => window.removeEventListener("keydown", tecla);
+  }, [fora, onTela]);
+
   return (
     <div className="shell">
-      <aside className="shell-lado vidro">
-        <div className="shell-marca">limpa-pc</div>
-        <nav aria-label={t("shell.nav")}>
-          {ABAS.map(({ id, chave, Icone }) => (
-            <button
-              key={id}
-              className="shell-item"
-              aria-current={tela === id ? "page" : undefined}
-              onClick={() => onTela(id)}
-            >
-              <Icone size={18} aria-hidden="true" />
-              {t(chave)}
+      <header className="shell-topo">
+        {fora ? (
+          <>
+            <button ref={voltar} className="shell-voltar" onClick={() => onTela("varredura")}>
+              <ArrowLeft size={16} aria-hidden="true" />
+              {t("nav.varredura")}
             </button>
-          ))}
-        </nav>
+          </>
+        ) : (
+          <Marca />
+        )}
+        <span className="shell-fim" />
         {modoSeguro && (
           <div className="shell-selo">
             <ShieldCheck size={16} aria-hidden="true" />
             {t("shell.seguro")}
           </div>
         )}
-      </aside>
+        {!fora && (
+          <nav className="shell-acoes" aria-label={t("shell.nav")}>
+            {DESTINOS.map(({ id, chave, Icone }) => (
+              <button key={id} className="shell-icone" aria-label={t(chave)} title={t(chave)} onClick={() => onTela(id)}>
+                <Icone size={18} aria-hidden="true" />
+              </button>
+            ))}
+          </nav>
+        )}
+      </header>
       <main className="shell-conteudo">
         {aviso && <Banner tipo="aviso">{aviso}</Banner>}
         {children}
