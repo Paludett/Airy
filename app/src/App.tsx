@@ -41,7 +41,7 @@ function Conteudo({ onIdioma }: { onIdioma: (i: string) => void }) {
       {tela === "config" && <Configuracoes onIdioma={onIdioma} />}
       {tela === "historico" && <Historico />}
       {/* sempre montado, só escondido: preserva seleção/filtros/revisão ao trocar de aba */}
-      <div hidden={tela !== "varredura"}>
+      <div className="app-varr" hidden={tela !== "varredura"}>
         <Varredura ativa={tela === "varredura"} />
       </div>
     </Shell>
