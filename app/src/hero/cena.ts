@@ -15,6 +15,7 @@ const PONTOS = 14000;
 const TAM = 6;
 const Y_MIN = -0.55, Y_ALT = 2.0;
 const T_MONTA = 2.6, T_DESFAZ = 1.0; // segundos
+const R_NUVEM = 1.5; // raio da nuvem de partículas espalhadas
 const LIM_X = 0.6; // limite da inclinação (eixo X) ao arrastar
 
 const rnd = (a: number) => (Math.random() - 0.5) * a;
@@ -44,13 +45,19 @@ function amostrar(): { pos: Float32Array; seed: Float32Array; origem: Float32Arr
     seed[i] = Math.random();
   }
   // posição espalhada de onde as partículas partem (montagem) e para onde vão (dissolução)
-  const origem = Float32Array.from(pos, (_, i) => (i % 3 === 1 ? 0.35 : 0) + (Math.random() - 0.5) * 7);
+  // nuvem esférica (cabe no quadro), não um retângulo
+  const origem = new Float32Array(PONTOS * 3);
+  for (let i = 0; i < PONTOS; i++) {
+    const u = Math.random() * 2 - 1, a = Math.random() * Math.PI * 2, r = R_NUVEM * Math.cbrt(Math.random());
+    const q = Math.sqrt(1 - u * u);
+    origem.set([r * q * Math.cos(a), 0.35 + r * u, r * q * Math.sin(a)], i * 3);
+  }
   return { pos, seed, origem };
 }
 
 const VERT = `
 uniform float uTempo; uniform float uTam; uniform float uPixel; uniform float uScan; uniform float uProg;
-attribute float aSeed; attribute vec3 aOrigem; varying float vBrilho;
+attribute float aSeed; attribute vec3 aOrigem; varying float vBrilho; varying float vBorda;
 void main() {
   vec3 p = mix(aOrigem, position, uProg);
   p += 0.012 * vec3(sin(uTempo * 2.0 + aSeed * 40.0), cos(uTempo * 1.7 + aSeed * 23.0), sin(uTempo * 1.3 + aSeed * 11.0));
@@ -59,14 +66,16 @@ void main() {
   vec4 mv = modelViewMatrix * vec4(p, 1.0);
   gl_PointSize = uTam * uPixel * (1.0 + 1.2 * vBrilho) / -mv.z;
   gl_Position = projectionMatrix * mv;
+  vec2 n = gl_Position.xy / gl_Position.w;
+  vBorda = 1.0 - smoothstep(0.8, 1.0, length(n)); // alfa ~0 perto das bordas do quadro
 }`;
 const FRAG = `
-uniform vec3 uBase; uniform vec3 uAcento; uniform float uAlfa; varying float vBrilho;
+uniform vec3 uBase; uniform vec3 uAcento; uniform float uAlfa; varying float vBrilho; varying float vBorda;
 void main() {
   float d = length(gl_PointCoord - 0.5);
   if (d > 0.5) discard;
   vec3 c = mix(uBase, uAcento, clamp(0.35 + vBrilho, 0.0, 1.0));
-  gl_FragColor = vec4(c, uAlfa * (0.55 + 0.45 * vBrilho) * smoothstep(0.5, 0.3, d));
+  gl_FragColor = vec4(c, uAlfa * vBorda * (0.55 + 0.45 * vBrilho) * smoothstep(0.5, 0.3, d));
 }`;
 
 export type Cena = {
@@ -90,7 +99,7 @@ export function criarCena(el: HTMLElement, onPerdeu: () => void, op: Opcoes): Ce
 
   const cena = new Scene();
   const cam = new PerspectiveCamera(32, 4 / 3, 0.1, 50);
-  cam.position.set(0, 0.5, 7.2);
+  cam.position.set(0, 0.5, 6.6);
   cam.lookAt(0, 0.35, 0);
 
   const { pos, seed, origem } = amostrar();
