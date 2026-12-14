@@ -1,0 +1,17 @@
+.conf { display: grid; gap: var(--e4); padding-bottom: var(--e4); }
+.conf-resumo { display: flex; flex-wrap: wrap; align-items: flex-end; gap: var(--e6); padding: var(--e4) var(--e5); }
+.conf-cont { display: flex; flex-wrap: wrap; gap: var(--e2) var(--e4); color: var(--texto-2); font-size: var(--t2); }
+.conf-grupo { padding: var(--e3) var(--e4); display: grid; gap: var(--e2); }
+.conf-perigo { border: 2px solid var(--perigo); }
+.conf-perigo .ui-painel-titulo { display: flex; align-items: center; gap: var(--e2); color: var(--perigo); }
+.conf-item { display: grid; gap: var(--e1); padding: var(--e2) 0; }
+.conf-item + .conf-item { border-top: 1px solid var(--linha); }
+.conf-nome { display: flex; flex-wrap: wrap; align-items: center; gap: var(--e3); }
+.conf-tam { margin-left: auto; color: var(--texto-2); font-variant-numeric: tabular-nums; }
+.conf-item summary { cursor: pointer; color: var(--texto-2); font-size: var(--t2); }
+.conf-item ul { margin: var(--e1) 0 0; padding-left: var(--e5); }
+.conf code, .conf pre { font-family: var(--mono); font-size: var(--t2); overflow-wrap: anywhere; white-space: pre-wrap; }
+.conf pre { margin: var(--e1) 0 0; padding: var(--e2) var(--e3); background: var(--painel-solido); border-radius: var(--raio-controle); }
+.conf-entendo { display: flex; align-items: flex-start; gap: var(--e3); }
+.conf-acoes { display: flex; flex-wrap: wrap; align-items: center; gap: var(--e3); }
+.conf-nota { color: var(--texto-2); font-size: var(--t2); margin: 0; }
