@@ -45,3 +45,7 @@ Abra `comandos-limpeza.ps1` (Windows) ou `comandos-limpeza.sh` (Linux), tire o `
 ```
 powershell -ExecutionPolicy Bypass -File .\comandos-limpeza.ps1
 ```
+
+## Licença
+
+[MIT](LICENSE).
