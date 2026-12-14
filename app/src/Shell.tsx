@@ -35,6 +35,8 @@ export default function Shell({
     if (!fora) return;
     voltar.current?.focus();
     const tecla = (e: KeyboardEvent) => {
+      const alvo = e.target as HTMLElement | null;
+      if (e.defaultPrevented || alvo?.closest("input, select, textarea, [contenteditable]")) return;
       if (e.key === "Escape" || (e.altKey && e.key === "ArrowLeft")) onTela("varredura");
     };
     window.addEventListener("keydown", tecla);
@@ -45,12 +47,10 @@ export default function Shell({
     <div className="shell">
       <header className="shell-topo">
         {fora ? (
-          <>
-            <button ref={voltar} className="shell-voltar" onClick={() => onTela("varredura")}>
-              <ArrowLeft size={16} aria-hidden="true" />
-              {t("nav.varredura")}
-            </button>
-          </>
+          <button ref={voltar} className="shell-voltar" onClick={() => onTela("varredura")}>
+            <ArrowLeft size={16} aria-hidden="true" />
+            {t("nav.varredura")}
+          </button>
         ) : (
           <span className="shell-marca"><Marca /></span>
         )}
