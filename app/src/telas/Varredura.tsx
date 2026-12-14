@@ -98,6 +98,7 @@ export default function Varredura({ ativa }: { ativa: boolean }) {
           itens={itens}
           onRemovidos={(ok) => setItens((v) => v.filter((i) => !ok.includes(`${i.secao}|${i.nome}|${i.detalhe}`)))}
           ativa={ativa}
+          semPassos={!fim}
         />
       )}
     </div>
