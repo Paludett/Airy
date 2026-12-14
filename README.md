@@ -32,7 +32,9 @@ Opções: `--saida <pasta>`, `--sem-projetos`, `--min-programa <MB>`, `--min-gig
 
 Tag `v*` gera um Release **em rascunho** com `.msi`/`.exe` (Windows), `.AppImage`/`.deb` (Linux) e `.dmg` (macOS); publicar é manual. O `.AppImage` é bem maior (~86 MB) porque já vem com o WebKitGTK embutido; os demais instaladores ficam em poucos MB. O workflow `Release` também roda por `workflow_dispatch` (sem tag): só builda e sobe os instaladores como artifacts.
 
-Os instaladores **não são assinados** ainda, então o sistema avisa na primeira abertura:
+O workflow usa a versão da tag no app e no `latest.json`. Builds de tag exigem os secrets `TAURI_SIGNING_PRIVATE_KEY` e `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`. Após a publicação, versões com updater verificam o GitHub ao abrir e oferecem a instalação. O Tauri valida a assinatura do pacote e a versão assinada antes de instalar.
+
+A assinatura do updater é própria do Tauri. Os instaladores ainda podem gerar avisos do sistema na primeira abertura:
 
 - **Windows (SmartScreen):** "O Windows protegeu seu computador" → **Mais informações** → **Executar assim mesmo**.
 - **macOS (Gatekeeper):** "não pode ser aberto porque o desenvolvedor não pode ser verificado" → clique com o botão direito no app → **Abrir** → **Abrir**. Ou em Ajustes do Sistema → Privacidade e Segurança → **Abrir Mesmo Assim**. Se disser que o app está "danificado": `xattr -cr /Applications/limpa-pc.app`.
