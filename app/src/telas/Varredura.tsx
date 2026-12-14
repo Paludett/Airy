@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Channel, invoke } from "@tauri-apps/api/core";
 import { Check, Loader2 } from "lucide-react";
 import Resultados from "./Resultados";
+import Computador from "../hero/Computador";
 import type { Evento } from "../bindings/Evento";
 import type { Item } from "../bindings/Item";
 import type { Opcoes } from "../bindings/Opcoes";
@@ -70,7 +71,7 @@ export default function Varredura({ ativa }: { ativa: boolean }) {
     <div className="varr">
       {!iniciou && (
         <div className="varr-inicio">
-          <div className="varr-ilustracao" aria-hidden="true" />
+          <Computador />
           <p className="varr-texto">{t("varr.texto")}</p>
           <Botao variante="primario" tamanho="grande" onClick={varrer}>{t("app.varrer")}</Botao>
           {opcaoProjetos}
