@@ -1,4 +1,6 @@
-# limpa-pc
+<p align="center"><img src="app/src/ui/marca.svg" alt="Airy" height="56"></p>
+
+# Airy
 
 Varre o Windows atrás de bloatware e de coisas que ocupam espaço à toa.
 **Não apaga nada**: mostra no terminal, gera `relatorio-limpeza.html` e
@@ -37,8 +39,8 @@ O workflow usa a versão da tag no app e no `latest.json`. Builds de tag exigem 
 A assinatura do updater é própria do Tauri. Os instaladores ainda podem gerar avisos do sistema na primeira abertura:
 
 - **Windows (SmartScreen):** "O Windows protegeu seu computador" → **Mais informações** → **Executar assim mesmo**.
-- **macOS (Gatekeeper):** "não pode ser aberto porque o desenvolvedor não pode ser verificado" → clique com o botão direito no app → **Abrir** → **Abrir**. Ou em Ajustes do Sistema → Privacidade e Segurança → **Abrir Mesmo Assim**. Se disser que o app está "danificado": `xattr -cr /Applications/limpa-pc.app`.
-- **Linux:** `chmod +x limpa-pc*.AppImage` e execute, ou `sudo apt install ./limpa-pc*.deb`.
+- **macOS (Gatekeeper):** "não pode ser aberto porque o desenvolvedor não pode ser verificado" → clique com o botão direito no app → **Abrir** → **Abrir**. Ou em Ajustes do Sistema → Privacidade e Segurança → **Abrir Mesmo Assim**. Se disser que o app está "danificado": `xattr -cr /Applications/Airy.app`.
+- **Linux:** `chmod +x Airy*.AppImage` e execute, ou `sudo apt install ./Airy*.deb`.
 
 ## Rodar os comandos
 

@@ -1,7 +1,7 @@
 import { useEffect, useRef, type ReactNode } from "react";
 import { ArrowLeft, History, Settings, ShieldCheck } from "lucide-react";
 import { Banner } from "./ui/Banner";
-import Marca from "./Marca";
+import { Marca } from "./ui/Marca";
 import { useT } from "./i18n";
 import "./shell.css";
 
@@ -52,7 +52,7 @@ export default function Shell({
             </button>
           </>
         ) : (
-          <Marca />
+          <span className="shell-marca"><Marca /></span>
         )}
         <span className="shell-fim" />
         {modoSeguro && (
