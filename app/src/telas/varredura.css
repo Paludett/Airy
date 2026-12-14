@@ -8,3 +8,7 @@
 @keyframes varr-gira { to { transform: rotate(360deg); } }
 @media (prefers-reduced-motion: reduce) { .varr-gira { animation: none; } }
 .varr-acoes { display: flex; align-items: center; gap: var(--e4); }
+
+.varr-fade { animation: varr-fade 350ms var(--curva) both; }
+@keyframes varr-fade { from { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .varr-fade { animation: none; } }

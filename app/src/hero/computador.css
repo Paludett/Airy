@@ -1,9 +1,11 @@
-.hero { width: min(320px, 70vw); aspect-ratio: 4 / 3; pointer-events: none; }
+.hero { width: min(320px, 70vw); aspect-ratio: 4 / 3; transition: opacity var(--dur) var(--curva); }
+.hero-oculto { opacity: 0; }
 .hero-cena, .hero-quadro { width: 100%; height: 100%; display: block; }
 .hero-corpo { fill: var(--texto-3); }
 .hero-pe { fill: var(--texto-2); }
 .hero-tela { fill: var(--painel-solido); stroke: var(--linha); }
-.hero-canvas { width: 100%; height: 100%; display: block; }
+.hero-canvas { width: 100%; height: 100%; display: block; cursor: grab; touch-action: none; }
+.hero-arrasta { cursor: grabbing; }
 .hero-b1 { fill: var(--acento); }
 .hero-b2 { fill: var(--texto-3); }
 .hero-b3 { fill: var(--texto-2); }

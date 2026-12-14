@@ -17,10 +17,26 @@ function Quadro() {
   );
 }
 
-export default function Computador({ variante = 0 }: { variante?: number }) {
+type Props = { desfazer?: boolean; onDesmontado?: () => void };
+
+// Monta ao abrir; com `desfazer` dissolve (~1 s) e chama onDesmontado.
+export default function Computador({ desfazer = false, onDesmontado }: Props) {
   const raiz = useRef<HTMLDivElement>(null);
+  const cenaRef = useRef<Cena>(undefined);
+  const desfazerRef = useRef(desfazer);
+  const cbRef = useRef(onDesmontado);
+  const fimFeito = useRef(false);
   const [reduzido, setReduzido] = useState(() => matchMedia("(prefers-reduced-motion: reduce)").matches);
   const [falhou, setFalhou] = useState(false);
+  const [oculto, setOculto] = useState(false);
+  desfazerRef.current = desfazer;
+  cbRef.current = onDesmontado;
+
+  const fim = () => {
+    if (fimFeito.current) return;
+    fimFeito.current = true;
+    cbRef.current?.();
+  };
 
   useEffect(() => {
     const mq = matchMedia("(prefers-reduced-motion: reduce)");
@@ -52,18 +68,22 @@ export default function Computador({ variante = 0 }: { variante?: number }) {
     io.observe(el);
     document.addEventListener("visibilitychange", vis);
     // troca de tema: atributo data-tema ou preferência do sistema
-    const mo = new MutationObserver(() => { cena?.tema(); if (reduzido) cena?.quadro(2); });
+    const aoTema = () => { cena?.tema(); if (reduzido) cena?.quadro(2); };
+    const mo = new MutationObserver(aoTema);
     mo.observe(document.documentElement, { attributes: true, attributeFilter: ["data-tema"] });
     const mq = matchMedia("(prefers-color-scheme: dark)");
-    const aoTema = () => { cena?.tema(); if (reduzido) cena?.quadro(2); };
     mq.addEventListener("change", aoTema);
     // three só no chunk lazy
     import("./cena")
       .then(({ criarCena }) => {
         if (cancelado) return;
-        cena = criarCena(el, () => { parar(); setFalhou(true); }, variante);
+        cena = criarCena(el, () => { parar(); setFalhou(true); }, { montar: !reduzido, parado: reduzido });
+        cenaRef.current = cena;
         if (reduzido) cena.quadro(2); // 1 quadro estático, sem rAF
-        else atualiza();
+        else {
+          if (desfazerRef.current) cena.desfazer(fim);
+          atualiza();
+        }
       })
       .catch(() => !cancelado && setFalhou(true));
     return () => {
@@ -73,12 +93,26 @@ export default function Computador({ variante = 0 }: { variante?: number }) {
       mo.disconnect();
       mq.removeEventListener("change", aoTema);
       document.removeEventListener("visibilitychange", vis);
+      cenaRef.current = undefined;
       cena?.dispose();
     };
-  }, [reduzido, variante]);
+  }, [reduzido]);
+
+  // dissolução: avisa quando terminou; reduced-motion/falha só trocam com fade simples
+  useEffect(() => {
+    if (!desfazer) return; // depois de dissolver não volta: só ao reabrir o app
+    if (reduzido || falhou) {
+      setOculto(true);
+      fim();
+      return;
+    }
+    cenaRef.current?.desfazer(fim);
+    const id = setTimeout(fim, 1600); // rAF pausado (aba oculta/fora da tela): não trava a varredura
+    return () => clearTimeout(id);
+  }, [desfazer, reduzido, falhou]);
 
   return (
-    <div className="hero" aria-hidden="true">
+    <div className={oculto ? "hero hero-oculto" : "hero"} aria-hidden="true">
       {falhou ? <Quadro /> : <div ref={raiz} className="hero-cena" />}
     </div>
   );
