@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from "react";
+import type { Cena } from "./cena";
 import "./computador.css";
 
-// Quadro estático (SVG simples): reduced-motion e falha ao carregar o player.
+// Quadro estático (SVG simples): sem WebGL ou falha ao carregar o chunk 3D.
 function Quadro() {
   return (
     <svg viewBox="0 0 400 300" className="hero-quadro" focusable="false">
@@ -30,41 +31,55 @@ export default function Computador() {
 
   useEffect(() => {
     const el = raiz.current;
-    if (reduzido || !el) return;
-    let anim: { destroy(): void; play(): void; pause(): void } | undefined;
+    if (!el) return;
+    let cena: Cena | undefined;
+    let raf = 0;
     let cancelado = false;
     let visivel = !document.hidden;
     let naTela = true;
-    const atualiza = () => (visivel && naTela ? anim?.play() : anim?.pause());
-    const io = new IntersectionObserver(([e]) => {
-      naTela = e.isIntersecting;
-      atualiza();
-    });
-    const vis = () => {
-      visivel = !document.hidden;
-      atualiza();
+    const t0 = performance.now();
+    const parar = () => { cancelAnimationFrame(raf); raf = 0; };
+    const laco = () => {
+      cena?.quadro((performance.now() - t0) / 1000);
+      raf = requestAnimationFrame(laco);
     };
+    const atualiza = () => {
+      if (!cena || reduzido) return;
+      if (visivel && naTela) { if (!raf) raf = requestAnimationFrame(laco); } else parar();
+    };
+    const io = new IntersectionObserver(([e]) => { naTela = e.isIntersecting; atualiza(); });
+    const vis = () => { visivel = !document.hidden; atualiza(); };
     io.observe(el);
     document.addEventListener("visibilitychange", vis);
-    // lottie_light: sem expressões do After Effects, logo sem eval (CSP)
-    Promise.all([import("lottie-web/build/player/lottie_light"), import("./computador.json")])
-      .then(([{ default: lottie }, { default: dados }]) => {
+    // troca de tema: atributo data-tema ou preferência do sistema
+    const mo = new MutationObserver(() => { cena?.tema(); if (reduzido) cena?.quadro(2); });
+    mo.observe(document.documentElement, { attributes: true, attributeFilter: ["data-tema"] });
+    const mq = matchMedia("(prefers-color-scheme: dark)");
+    const aoTema = () => { cena?.tema(); if (reduzido) cena?.quadro(2); };
+    mq.addEventListener("change", aoTema);
+    // three só no chunk lazy
+    import("./cena")
+      .then(({ criarCena }) => {
         if (cancelado) return;
-        anim = lottie.loadAnimation({ container: el, renderer: "svg", loop: true, autoplay: false, animationData: dados });
-        atualiza();
+        cena = criarCena(el, () => { parar(); setFalhou(true); });
+        if (reduzido) cena.quadro(2); // 1 quadro estático, sem rAF
+        else atualiza();
       })
       .catch(() => !cancelado && setFalhou(true));
     return () => {
       cancelado = true;
+      parar();
       io.disconnect();
+      mo.disconnect();
+      mq.removeEventListener("change", aoTema);
       document.removeEventListener("visibilitychange", vis);
-      anim?.destroy();
+      cena?.dispose();
     };
   }, [reduzido]);
 
   return (
     <div className="hero" aria-hidden="true">
-      {reduzido || falhou ? <Quadro /> : <div ref={raiz} className="hero-lottie" />}
+      {falhou ? <Quadro /> : <div ref={raiz} className="hero-cena" />}
     </div>
   );
 }
