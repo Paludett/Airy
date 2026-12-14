@@ -91,6 +91,8 @@ export const pt = {
   "res.avCancelar": "Cancelar verificação",
   "res.seguroMsg": "Modo seguro: só varredura e relatório",
   "res.revisar.btn": "Revisar limpeza",
+  // #122 (Resultados)
+  "res.detalhes": "Detalhes",
   // shell (#120)
   "shell.nav": "Navegação principal",
   "shell.seguro": "Modo seguro",
@@ -186,6 +188,8 @@ export const en: Record<Chave, string> = {
   "res.avCancelar": "Cancel scan",
   "res.seguroMsg": "Safe mode: scan and report only",
   "res.revisar.btn": "Review cleanup",
+  // #122 (Resultados)
+  "res.detalhes": "Details",
   // shell (#120)
   "shell.nav": "Main navigation",
   "shell.seguro": "Safe mode",

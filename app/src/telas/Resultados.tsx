@@ -3,17 +3,23 @@ import { invoke } from "@tauri-apps/api/core";
 import Confirmacao from "./Confirmacao";
 import type { Config } from "../bindings/Config";
 import type { Item } from "../bindings/Item";
+import { ChevronDown, ChevronRight, Lock } from "lucide-react";
+import { Banner } from "../ui/Banner";
+import { Botao } from "../ui/Botao";
+import { Busca, Seletor } from "../ui/Campos";
+import { Checkbox } from "../ui/Checkbox";
+import { Chip } from "../ui/Chip";
+import { Numero } from "../ui/Numero";
+import { Painel } from "../ui/Painel";
+import { Passos } from "../ui/Passos";
+import { TagRisco } from "../ui/Tags";
+import "./resultados.css";
 import type { Risco } from "../bindings/Risco";
 import type { Secao } from "../bindings/Secao";
-import { useT, type Chave } from "../i18n";
+import { useT } from "../i18n";
 import { formatarTamanho } from "../formato";
 
-const TAG: Record<Risco, { texto: Chave; cor: string }> = {
-  Seguro: { texto: "res.seguro", cor: "#1a7f37" },
-  Revisar: { texto: "res.revisar", cor: "#9a6700" },
-  Cuidado: { texto: "res.cuidado", cor: "#cf222e" },
-  Info: { texto: "res.info", cor: "#57606a" },
-};
+const COR: Record<Risco, string> = { Seguro: "var(--seguro)", Revisar: "var(--revisar)", Cuidado: "var(--cuidado)", Info: "var(--info)" };
 
 // Chave estável do item (não há id): reaproveitável por dry-run/limpeza.
 const ehPrograma = (i: Item) => i.secao === "ProgramasGrandes" || i.secao === "Bloatware";
@@ -38,6 +44,8 @@ export default function Resultados({
   const [semUso, setSemUso] = useState(0); // 0 = sem filtro; N = só programas sem uso há N+ meses
   const [revisando, setRevisando] = useState(false);
   const [modoSeguro, setModoSeguro] = useState(false);
+  const [fechadas, setFechadas] = useState<Set<Secao>>(new Set());
+  const [abertos, setAbertos] = useState<Set<string>>(new Set());
   const [aviso, setAviso] = useState("");
   const [av, setAv] = useState<string | null>(null); // antivírus disponível (null = esconde o botão)
   const [avAtual, setAvAtual] = useState(""); // id em verificação (uma por vez)
@@ -81,6 +89,11 @@ export default function Resultados({
   );
   const marcados = itens.filter((i) => !i.bloqueado && sel.has(chaveItem(i)));
   const totalSel = marcados.reduce((t, i) => t + (i.tamanho ?? 0), 0);
+  const virar = <K,>(set: Set<K>, k: K) => {
+    const n = new Set(set);
+    if (!n.delete(k)) n.add(k);
+    return n;
+  };
   const alternar = (lista: Item[], ligar: boolean) =>
     setSel((v) => {
       const n = new Set(v);
@@ -107,32 +120,27 @@ export default function Resultados({
     );
 
   return (
-    <div>
-      <div style={{ margin: "12px 0" }}>
-        <input
-          type="search"
-          placeholder={t("res.buscar")}
-          value={busca}
-          onChange={(e) => setBusca(e.target.value)}
-        />{" "}
-        <select value={risco} onChange={(e) => setRisco(e.target.value as Risco | "")}>
-          <option value="">{t("res.todosRiscos")}</option>
+    <div className="res">
+      <Passos atual={2} />
+      <div className="res-filtros">
+        <Busca placeholder={t("res.buscar")} aria-label={t("res.buscar")} value={busca} onChange={(e) => setBusca(e.target.value)} />
+        <div className="ui-linha">
           {RISCOS.map((r) => (
-            <option key={r} value={r}>
-              {t(TAG[r].texto)}
-            </option>
+            <Chip key={r} ativo={risco === r} onClick={() => setRisco(risco === r ? "" : r)}>
+              {t(`res.${r.toLowerCase()}` as "res.seguro")}
+            </Chip>
           ))}
-        </select>{" "}
-        {itens.some(ehPrograma) && (
-          <select value={semUso} onChange={(e) => setSemUso(Number(e.target.value))}>
-            <option value={0}>{t("res.semUso")}</option>
-            {[3, 6, 12].map((n) => (
-              <option key={n} value={n}>
-                {t("res.semUsoMais", { n })}
-              </option>
-            ))}
-          </select>
-        )}
+          {itens.some(ehPrograma) && (
+            <Seletor aria-label={t("res.semUso")} value={semUso} onChange={(e) => setSemUso(Number(e.target.value))}>
+              <option value={0}>{t("res.semUso")}</option>
+              {[3, 6, 12].map((n) => (
+                <option key={n} value={n}>
+                  {t("res.semUsoMais", { n })}
+                </option>
+              ))}
+            </Seletor>
+          )}
+        </div>
       </div>
       {!visiveis.length && <p>{t("res.nenhum")}</p>}
       {secoes.map(([secao, titulo]) => {
@@ -146,82 +154,107 @@ export default function Resultados({
           });
         if (!lista.length) return null;
         const selecionaveis = lista.filter((i) => !i.bloqueado);
+        const nSel = selecionaveis.filter((i) => sel.has(chaveItem(i))).length;
         const total = lista.reduce((t, i) => t + (i.tamanho ?? 0), 0);
+        const aberta = !fechadas.has(secao);
         return (
-          <section key={secao}>
-            <h2>
-              <input
-                type="checkbox"
+          <Painel key={secao} className="res-secao">
+            <div className="res-cab">
+              <Checkbox
                 aria-label={t("res.selSecao", { t: titulo })}
                 disabled={!selecionaveis.length}
-                checked={selecionaveis.length > 0 && selecionaveis.every((i) => sel.has(chaveItem(i)))}
-                onChange={(e) => alternar(selecionaveis, e.target.checked)}
-              />{" "}
-              {titulo} — {lista.length} {lista.length === 1 ? t("res.item") : t("res.itens")}, {formatarTamanho(total)}
-            </h2>
-            {lista.map((i) => {
-              const tag = TAG[i.risco];
-              return (
-                <div key={chaveItem(i)} style={{ marginBottom: 8 }}>
-                  <span
-                    style={{ background: tag.cor, color: "#fff", borderRadius: 4, padding: "0 6px", marginRight: 8, fontSize: 12 }}
-                  >
-                    {t(tag.texto)}
-                  </span>
-                  <label>
-                    <input
-                      type="checkbox"
-                      disabled={!!i.bloqueado}
-                      checked={!i.bloqueado && sel.has(chaveItem(i))}
-                      onChange={(e) => alternar([i], e.target.checked)}
-                    />{" "}
-                    {i.nome}
-                  </label>
-                  {i.tamanho != null && ` (${formatarTamanho(i.tamanho)})`}
-                  {i.bloqueado && <div>{i.bloqueado}</div>}
-                  {ehPrograma(i) && (
-                    <div>
-                      {i.uso_meses == null
-                        ? t("res.usoNenhum")
-                        : i.uso_meses === 0
-                          ? t("res.usoRecente")
-                          : t(i.uso_meses === 1 ? "res.usoMes" : "res.usoMeses", { n: i.uso_meses })}
-                    </div>
-                  )}
-                  {av && secao === "Autoinicio" && i.risco === "Revisar" && (
-                    <div>
-                      <button disabled={!!avAtual} onClick={() => verificar(chaveItem(i))}>
-                        {avAtual === chaveItem(i) ? t("res.avVerificando") : t("res.av")}
-                      </button>{" "}
-                      {avAtual === chaveItem(i) && (
-                        <button onClick={() => invoke("cancelar_antivirus")}>{t("res.avCancelar")}</button>
-                      )}
-                      {avRes[chaveItem(i)] && <div role="status">{avRes[chaveItem(i)]}</div>}
-                    </div>
-                  )}
-                  {secao === "Projetos" && i.nota && <div>{i.nota}</div>}
-                  <div style={{ background: "var(--trilho)", height: 6, borderRadius: 3 }}>
+                indeterminado={nSel > 0 && nSel < selecionaveis.length}
+                checked={selecionaveis.length > 0 && nSel === selecionaveis.length}
+                onChange={() => alternar(selecionaveis, nSel < selecionaveis.length)}
+              />
+              <button className="res-toggle" aria-expanded={aberta} onClick={() => setFechadas(virar(fechadas, secao))}>
+                {aberta ? <ChevronDown size={16} aria-hidden="true" /> : <ChevronRight size={16} aria-hidden="true" />}
+                <Painel.Titulo>{titulo}</Painel.Titulo>
+                <span className="res-sub num">
+                  {lista.length} {lista.length === 1 ? t("res.item") : t("res.itens")} · {formatarTamanho(total)}
+                </span>
+              </button>
+            </div>
+            {aberta &&
+              lista.map((i) => {
+                const k = chaveItem(i);
+                const aberto = abertos.has(k);
+                const uso = ehPrograma(i)
+                  ? i.uso_meses == null
+                    ? t("res.usoNenhum")
+                    : i.uso_meses === 0
+                      ? t("res.usoRecente")
+                      : t(i.uso_meses === 1 ? "res.usoMes" : "res.usoMeses", { n: i.uso_meses })
+                  : "";
+                const temAv = av && secao === "Autoinicio" && i.risco === "Revisar";
+                const temDetalhe = !!(i.detalhe || (secao === "Projetos" && i.nota) || temAv);
+                return (
+                  <div key={k}>
                     <div
-                      style={{ width: `${((i.tamanho ?? 0) / maior) * 100}%`, height: 6, borderRadius: 3, background: tag.cor }}
-                    />
+                      className={`res-linha${i.bloqueado ? " res-bloq" : ""}`}
+                      style={{ ["--cor" as string]: COR[i.risco], ["--p" as string]: `${((i.tamanho ?? 0) / maior) * 100}%` }}
+                    >
+                      <Checkbox
+                        aria-label={i.nome}
+                        disabled={!!i.bloqueado}
+                        checked={!i.bloqueado && sel.has(k)}
+                        onChange={(e) => alternar([i], e.target.checked)}
+                      />
+                      <TagRisco risco={i.risco} />
+                      <span className="res-nome">
+                        <span className="res-n">{i.nome}</span>
+                        {i.bloqueado && (
+                          <span className="res-motivo">
+                            <Lock size={12} aria-hidden="true" /> {i.bloqueado}
+                          </span>
+                        )}
+                      </span>
+                      <span className="res-uso">{uso}</span>
+                      <span className="res-tam num">{i.tamanho != null && formatarTamanho(i.tamanho)}</span>
+                      {temDetalhe ? (
+                        <button className="res-seta" aria-expanded={aberto} aria-label={`${t("res.detalhes")}: ${i.nome}`} onClick={() => setAbertos(virar(abertos, k))}>
+                          {aberto ? <ChevronDown size={16} aria-hidden="true" /> : <ChevronRight size={16} aria-hidden="true" />}
+                        </button>
+                      ) : (
+                        <span />
+                      )}
+                    </div>
+                    {aberto && (
+                      <div className="res-detalhe">
+                        {i.detalhe && <div>{i.detalhe}</div>}
+                        {secao === "Projetos" && i.nota && <div>{i.nota}</div>}
+                        {temAv && (
+                          <div className="ui-linha">
+                            <Botao variante="fantasma" disabled={!!avAtual} onClick={() => verificar(k)}>
+                              {avAtual === k ? t("res.avVerificando") : t("res.av")}
+                            </Botao>
+                            {avAtual === k && <Botao variante="fantasma" onClick={() => invoke("cancelar_antivirus")}>{t("res.avCancelar")}</Botao>}
+                            {avRes[k] && <div role="status">{avRes[k]}</div>}
+                          </div>
+                        )}
+                      </div>
+                    )}
                   </div>
-                </div>
-              );
-            })}
-          </section>
+                );
+              })}
+          </Painel>
         );
       })}
-      <footer style={{ position: "sticky", bottom: 0, background: "var(--fundo)", borderTop: "1px solid var(--borda)", padding: 8 }}>
-        {marcados.length} {marcados.length === 1 ? t("res.selecionado") : t("res.selecionados")} — {formatarTamanho(totalSel)}{" "}
-        <button onClick={exportar}>{t("res.exportar")}</button>{" "}
-        {aviso && <span role="status">{aviso}</span>}{" "}
-        {modoSeguro ? (
-          <strong role="status">{t("res.seguroMsg")}</strong>
-        ) : (
-          <button disabled={!marcados.length} onClick={() => setRevisando(true)}>
-            {t("res.revisar.btn")}
-          </button>
-        )}
+      <footer className="vidro res-rodape">
+        <Numero
+          valor={formatarTamanho(totalSel)}
+          rotulo={`${marcados.length} ${marcados.length === 1 ? t("res.selecionado") : t("res.selecionados")}`}
+        />
+        {modoSeguro && <Banner tipo="info">{t("res.seguroMsg")}</Banner>}
+        {aviso && <span role="status">{aviso}</span>}
+        <div className="ui-linha">
+          <Botao onClick={exportar}>{t("res.exportar")}</Botao>
+          {!modoSeguro && (
+            <Botao variante="primario" disabled={!marcados.length} onClick={() => setRevisando(true)}>
+              {t("res.revisar.btn")}
+            </Botao>
+          )}
+        </div>
       </footer>
     </div>
   );
