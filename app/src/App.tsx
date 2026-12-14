@@ -7,6 +7,7 @@ import type { Config } from "./bindings/Config";
 import type { Evento } from "./bindings/Evento";
 import type { Item } from "./bindings/Item";
 import type { Opcoes } from "./bindings/Opcoes";
+import Shell, { type Tela } from "./Shell";
 import { I18nProvider, resolver, useT } from "./i18n";
 
 type Etapa = { nome: string; itens: number | null };
@@ -30,14 +31,19 @@ function Conteudo({ onIdioma }: { onIdioma: (i: string) => void }) {
   const [erro, setErro] = useState<string | null>(null);
   const [carregando, setCarregando] = useState(false);
   const [fim, setFim] = useState(false);
-  const [tela, setTela] = useState<"varredura" | "historico" | "config">("varredura");
+  const [tela, setTela] = useState<Tela>("varredura");
 
+  const [modoSeguro, setModoSeguro] = useState(false);
   const [aviso, setAviso] = useState<string | null>(null);
 
   useEffect(() => {
     invoke<string | null>("aviso_permissao").then(setAviso);
     invoke<Config>("ler_config").then((c) => aplicarTema(c.tema));
   }, []);
+  // relê ao trocar de aba: o modo seguro pode ter mudado em Configurações
+  useEffect(() => {
+    invoke<Config>("ler_config").then((c) => setModoSeguro(c.modo_seguro));
+  }, [tela]);
 
   async function varrer() {
     setCarregando(true);
@@ -70,20 +76,7 @@ function Conteudo({ onIdioma }: { onIdioma: (i: string) => void }) {
   }
 
   return (
-    <main style={{ fontFamily: "sans-serif", padding: 24 }}>
-      <h1>limpa-pc</h1>
-      {aviso && <p role="alert">⚠ {aviso}</p>}
-      <nav>
-        <button onClick={() => setTela("varredura")} disabled={tela === "varredura"}>
-          {t("nav.varredura")}
-        </button>{" "}
-        <button onClick={() => setTela("historico")} disabled={tela === "historico"}>
-          {t("nav.historico")}
-        </button>{" "}
-        <button onClick={() => setTela("config")} disabled={tela === "config"}>
-          {t("nav.config")}
-        </button>
-      </nav>
+    <Shell tela={tela} onTela={setTela} modoSeguro={modoSeguro} aviso={aviso}>
       {tela === "config" && <Configuracoes onIdioma={onIdioma} />}
       {tela === "historico" && <Historico />}
       {/* sempre montado, só escondido: preserva seleção/filtros/revisão ao trocar de aba */}
@@ -108,6 +101,6 @@ function Conteudo({ onIdioma }: { onIdioma: (i: string) => void }) {
           ativa={tela === "varredura"}
         />}
       </div>
-    </main>
+    </Shell>
   );
 }
