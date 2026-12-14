@@ -2,6 +2,7 @@
 name = "limpa-core"
 version.workspace = true
 edition.workspace = true
+license.workspace = true
 description = "Núcleo do limpa-pc: varredura de bloatware e espaço em disco, independente de interface."
 
 [dependencies]
