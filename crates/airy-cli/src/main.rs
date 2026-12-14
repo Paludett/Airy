@@ -1,4 +1,4 @@
-//! airy — varre o Windows atrás de bloatware e coisas que ocupam espaço.
+//! Airy — varre o Windows atrás de bloatware e coisas que ocupam espaço.
 //! Não apaga NADA: mostra no terminal, gera um relatório HTML e um .ps1
 //! com os comandos de limpeza comentados pra você escolher o que rodar.
 

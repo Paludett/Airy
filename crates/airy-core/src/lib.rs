@@ -1,4 +1,4 @@
-//! Núcleo do airy: varreduras, modelo e o trait `Plataforma`.
+//! Núcleo do Airy: varreduras, modelo e o trait `Plataforma`.
 //! Tudo que depende do sistema operacional vive em `platform/`.
 
 pub mod admin;

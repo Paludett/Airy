@@ -1413,7 +1413,7 @@ impl Plataforma for Windows {
             arquivo: "comandos-limpeza.ps1",
             cabecalho: vec![
                 c("# ====================================================================="),
-                c("#  Script de limpeza gerado pelo airy"),
+                c("#  Script de limpeza gerado pelo Airy"),
                 c("#"),
                 c("#  NADA aqui roda sozinho: todos os comandos estão comentados."),
                 c("#  Tire o '#' do começo SÓ das linhas que você quer executar."),
@@ -1424,7 +1424,7 @@ impl Plataforma for Windows {
                 c("#Requires -RunAsAdministrator"),
                 String::new(),
                 c("# Recomendado antes de qualquer coisa: ponto de restauração"),
-                c("# Checkpoint-Computer -Description 'Antes do airy' -RestorePointType MODIFY_SETTINGS"),
+                c("# Checkpoint-Computer -Description 'Antes do Airy' -RestorePointType MODIFY_SETTINGS"),
             ],
             rodape: "Write-Host 'Pronto. Reinicie o PC se removeu programas ou mexeu no Windows Update.'",
             bom_crlf: true,

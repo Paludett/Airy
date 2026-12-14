@@ -3,7 +3,7 @@ name = "airy-core"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
-description = "Núcleo do airy: varredura de bloatware e espaço em disco, independente de interface."
+description = "Núcleo do Airy: varredura de bloatware e espaço em disco, independente de interface."
 
 [dependencies]
 walkdir = "2"

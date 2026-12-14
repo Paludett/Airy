@@ -679,7 +679,7 @@ impl Plataforma for MacOs {
         let h = self.home.as_ref().filter(|_| self.externo)?;
         sem_acesso_total(h).then(|| {
             "Sem Acesso Total ao Disco, parte dos caches e logs não é medida. Para liberar: \
-             Ajustes do Sistema → Privacidade e Segurança → Acesso Total ao Disco → ative o airy \
+             Ajustes do Sistema → Privacidade e Segurança → Acesso Total ao Disco → ative o Airy \
              e reabra o app."
                 .into()
         })
