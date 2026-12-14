@@ -14,7 +14,7 @@ const CAIXAS: number[][] = [
 const PONTOS = 14000;
 const TAM = 6;
 const Y_MIN = -0.55, Y_ALT = 2.0;
-const T_MONTA = 2.6, T_DESFAZ = 1.0; // segundos
+const T_MONTA = 1.7, T_DESFAZ = 0.65; // segundos
 const R_NUVEM = 1.5; // raio da nuvem de partículas espalhadas
 const LIM_X = 0.6; // limite da inclinação (eixo X) ao arrastar
 

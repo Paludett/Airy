@@ -107,7 +107,7 @@ export default function Computador({ desfazer = false, onDesmontado }: Props) {
       return;
     }
     cenaRef.current?.desfazer(fim);
-    const id = setTimeout(fim, 1600); // rAF pausado (aba oculta/fora da tela): não trava a varredura
+    const id = setTimeout(fim, 1100); // rAF pausado (aba oculta/fora da tela): não trava a varredura
     return () => clearTimeout(id);
   }, [desfazer, reduzido, falhou]);
 

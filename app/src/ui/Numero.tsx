@@ -10,7 +10,7 @@ export function Numero({ valor, rolar, rotulo }: { valor: string; rolar?: boolea
                   <span style={{ transform: `translateY(-${Number(c)}em)` }}>{"0123456789".replace(/(.)/g, "$1\n")}</span>
                 </span>
               ) : (
-                <span key={i} aria-hidden="true">{c}</span>
+                <span key={i} aria-hidden="true">{c === " " ? "\u00a0" : c}</span>
               ),
             )
           : <span aria-hidden="true">{valor}</span>}

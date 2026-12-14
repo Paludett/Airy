@@ -86,7 +86,7 @@ export default function Varredura({ ativa }: { ativa: boolean }) {
       {erro && <Banner tipo="perigo">{t("app.erro", { e: erro })}</Banner>}
       {desfeito && (
         <div className="varr varr-fade">
-          {!fim && <Passos atual={1} nomes={[t("varr.passo1"), t("varr.passo2"), t("varr.passo3"), t("varr.passo4")]} />}
+          <Passos atual={fim ? 2 : 1} nomes={[t("varr.passo1"), t("varr.passo2"), t("varr.passo3"), t("varr.passo4")]} />
           <Numero valor={formatarTamanho(total)} rolar rotulo={t("varr.encontrado")} />
           <ul className="varr-etapas">
             {etapas.map((x) => (
@@ -110,7 +110,7 @@ export default function Varredura({ ativa }: { ativa: boolean }) {
               itens={itens}
               onRemovidos={(ok) => setItens((v) => v.filter((i) => !ok.includes(`${i.secao}|${i.nome}|${i.detalhe}`)))}
               ativa={ativa}
-              semPassos={!fim}
+              semPassos
             />
           )}
         </div>
