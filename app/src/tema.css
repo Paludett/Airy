@@ -22,6 +22,7 @@
   --perigo: var(--cuidado);
   --sombra: 0 8px 32px rgba(0, 0, 0, 0.05);
   --cena-opacidade: 0.14;
+  --marca-a: #d4219c; --marca-b: #6d28d9;
 
   --regua: linear-gradient(to right, #0091ff, #00aaff, #8000ff, #ff0099, #ff0000);
   --raio-pilula: 999px;
@@ -60,6 +61,7 @@
     --info: #7fa3d9;
     --sombra: 0 8px 32px rgba(0, 0, 0, 0.4);
     --cena-opacidade: 0.12;
+    --marca-a: #ff6ad5; --marca-b: #a78bfa;
     --trilho: rgba(255, 255, 255, 0.08);
   }
 }
@@ -82,6 +84,7 @@
   --info: #7fa3d9;
   --sombra: 0 8px 32px rgba(0, 0, 0, 0.4);
   --cena-opacidade: 0.12;
+  --marca-a: #ff6ad5; --marca-b: #a78bfa;
   --trilho: rgba(255, 255, 255, 0.08);
 }
 @media (prefers-reduced-motion: reduce) {
