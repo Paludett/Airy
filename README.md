@@ -20,7 +20,7 @@ Varre o Windows atrás de bloatware e de coisas que ocupam espaço à toa.
 
 Drivers (NVIDIA, Realtek, Intel), runtimes (Visual C++, .NET), Steam, winget
 e o app de controle de desempenho do notebook ficam numa lista de proteção
-e nunca aparecem como sugestão. As listas estão em `crates/limpa-core/src/listas.rs`.
+e nunca aparecem como sugestão. As listas estão em `crates/airy-core/src/listas.rs`.
 
 ## Compilar e rodar
 

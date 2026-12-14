@@ -1,4 +1,4 @@
-//! Configuração do usuário em `<pasta do usuário>/.limpa-pc/config.json`.
+//! Configuração do usuário em `<pasta do usuário>/.airy/config.json`.
 //! Todo campo tem `default`, então arquivos antigos (só `protegidos`) continuam valendo.
 
 use crate::model::Item;
@@ -50,9 +50,27 @@ impl Default for Config {
     }
 }
 
+/// Pasta de dados do usuário (`~/.airy`). Na primeira chamada migra a antiga `~/.limpa-pc`.
+pub fn pasta_dados(plat: &dyn Plataforma) -> Option<PathBuf> {
+    let home = plat.pasta_usuario()?;
+    migrar_pasta_antiga(&home);
+    Some(home.join(".airy"))
+}
+
+/// Se `.limpa-pc` existe e `.airy` não, copia `config.json` e `historico.jsonl` (mantém a antiga).
+/// Falha silenciosa: sem a migração o app só começa com dados vazios.
+pub fn migrar_pasta_antiga(home: &Path) {
+    let (antiga, nova) = (home.join(".limpa-pc"), home.join(".airy"));
+    if !antiga.is_dir() || nova.exists() || std::fs::create_dir(&nova).is_err() {
+        return;
+    }
+    for nome in ["config.json", "historico.jsonl"] {
+        let _ = std::fs::copy(antiga.join(nome), nova.join(nome));
+    }
+}
+
 pub fn caminho_config(plat: &dyn Plataforma) -> Option<PathBuf> {
-    plat.pasta_usuario()
-        .map(|p| p.join(".limpa-pc").join("config.json"))
+    pasta_dados(plat).map(|p| p.join("config.json"))
 }
 
 /// Guarda de qualquer comando que apague ou eleve (#34). Relê o disco a cada chamada.
@@ -134,5 +152,30 @@ mod testes_idioma {
     fn config_antiga_sem_idioma_vira_auto() {
         let c: Config = serde_json::from_str(r#"{"protegidos":["x"]}"#).unwrap();
         assert_eq!(c.idioma, "auto");
+    }
+}
+
+#[cfg(test)]
+mod migracao {
+    #[test]
+    fn migra_pasta_antiga_uma_vez() {
+        let d = tempfile::tempdir().unwrap();
+        let antiga = d.path().join(".limpa-pc");
+        std::fs::create_dir(&antiga).unwrap();
+        std::fs::write(antiga.join("config.json"), "{}").unwrap();
+        std::fs::write(antiga.join("historico.jsonl"), "h\n").unwrap();
+        super::migrar_pasta_antiga(d.path());
+        let nova = d.path().join(".airy");
+        assert_eq!(
+            std::fs::read_to_string(nova.join("historico.jsonl")).unwrap(),
+            "h\n"
+        );
+        assert!(nova.join("config.json").exists() && antiga.exists());
+        std::fs::write(nova.join("config.json"), "novo").unwrap();
+        super::migrar_pasta_antiga(d.path());
+        assert_eq!(
+            std::fs::read_to_string(nova.join("config.json")).unwrap(),
+            "novo"
+        );
     }
 }

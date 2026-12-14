@@ -291,7 +291,7 @@ mod testes {
 
     #[test]
     fn exporta_so_os_dois_nomes_e_nao_sobrescreve() {
-        let d = std::env::temp_dir().join(format!("limpa-exp-{}", std::process::id()));
+        let d = std::env::temp_dir().join(format!("airy-exp-{}", std::process::id()));
         std::fs::create_dir_all(&d).unwrap();
         let plat = platform::atual();
         let r = exportar(&[], &*plat, &d, true, false).unwrap();
@@ -307,7 +307,7 @@ mod testes {
     #[cfg(unix)]
     #[test]
     fn recusa_link_simbolico_pendurado_mesmo_sobrescrevendo() {
-        let d = std::env::temp_dir().join(format!("limpa-exp-link-{}", std::process::id()));
+        let d = std::env::temp_dir().join(format!("airy-exp-link-{}", std::process::id()));
         let fora = d.join("fora.txt");
         let pasta = d.join("pasta");
         std::fs::create_dir_all(&pasta).unwrap();

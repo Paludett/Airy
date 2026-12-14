@@ -29,7 +29,7 @@ impl FormatoScript {
             cabecalho: vec![
                 c("#!/usr/bin/env bash"),
                 c("# ====================================================================="),
-                c("#  Script de limpeza gerado pelo limpa-pc"),
+                c("#  Script de limpeza gerado pelo airy"),
                 c("#"),
                 c("#  NADA aqui roda sozinho: todos os comandos estão comentados."),
                 c("#  Tire o '#' do começo SÓ das linhas que você quer executar."),

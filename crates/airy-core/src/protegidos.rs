@@ -1,5 +1,5 @@
 //! Filtro de itens protegidos: lista embutida (`listas.rs`) + extras do usuário
-//! em `<pasta do usuário>/.limpa-pc/config.json`:
+//! em `<pasta do usuário>/.airy/config.json`:
 //! `{ "protegidos": ["meu programa", "c:\\tools\\x"] }` (texto em minúsculas, "contém").
 
 use crate::config::Config;

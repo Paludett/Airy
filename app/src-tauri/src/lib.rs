@@ -1,11 +1,11 @@
-use limpa_core::admin::ElevacaoReal;
-use limpa_core::config::Config;
-use limpa_core::historico::{self, Filtro, Registro};
-use limpa_core::limpar::{Ambiente, RemocaoReal, Resumo};
-use limpa_core::model::Secao;
-use limpa_core::planejar::{Plano, Sessao};
-use limpa_core::platform;
-use limpa_core::scan::{escanear as core_escanear, Evento, Opcoes, Token};
+use airy_core::admin::ElevacaoReal;
+use airy_core::config::Config;
+use airy_core::historico::{self, Filtro, Registro};
+use airy_core::limpar::{Ambiente, RemocaoReal, Resumo};
+use airy_core::model::Secao;
+use airy_core::planejar::{Plano, Sessao};
+use airy_core::platform;
+use airy_core::scan::{escanear as core_escanear, Evento, Opcoes, Token};
 use std::sync::Mutex;
 use tauri::ipc::Channel;
 use tauri::State;
@@ -38,9 +38,9 @@ async fn verificar_antivirus(id: String, canc: State<'_, Cancelamento>) -> Resul
         let scanner = plat
             .scanner_antivirus()
             .ok_or("nenhum antivírus disponível")?;
-        let arq = limpa_core::antivirus::arquivo_do_item(&plat.autoinicio(), &id)?;
-        let v = scanner.verificar(&arq, limpa_core::antivirus::LIMITE, &token);
-        Ok(limpa_core::antivirus::texto(scanner.nome(), &v))
+        let arq = airy_core::antivirus::arquivo_do_item(&plat.autoinicio(), &id)?;
+        let v = scanner.verificar(&arq, airy_core::antivirus::LIMITE, &token);
+        Ok(airy_core::antivirus::texto(scanner.nome(), &v))
     })
     .await
     .map_err(|e| e.to_string())?
@@ -157,7 +157,7 @@ async fn executar_limpeza(
         &ids,
         confirmou_definitivo,
         &amb,
-        limpa_core::config::caminho_config(&*plat).as_deref(),
+        airy_core::config::caminho_config(&*plat).as_deref(),
         &token,
     )
 }
@@ -217,7 +217,7 @@ fn exportar_relatorio(
 ) -> Result<Vec<String>, String> {
     let itens = sessao.lock().map_err(|e| e.to_string())?.itens();
     let plat = platform::atual();
-    limpa_core::relatorio::exportar(
+    airy_core::relatorio::exportar(
         &itens,
         &*plat,
         std::path::Path::new(&pasta),

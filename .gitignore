@@ -7,4 +7,4 @@ comandos-limpeza.ps1
 node_modules/
 dist/
 app/src-tauri/gen/
-crates/limpa-core/bindings/
+crates/airy-core/bindings/

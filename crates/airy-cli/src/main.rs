@@ -1,12 +1,12 @@
-//! limpa-pc — varre o Windows atrás de bloatware e coisas que ocupam espaço.
+//! airy — varre o Windows atrás de bloatware e coisas que ocupam espaço.
 //! Não apaga NADA: mostra no terminal, gera um relatório HTML e um .ps1
 //! com os comandos de limpeza comentados pra você escolher o que rodar.
 
 mod relatorio;
 
+use airy_core::platform;
+use airy_core::scan::{self, Evento, Opcoes, Token};
 use colored::Colorize;
-use limpa_core::platform;
-use limpa_core::scan::{self, Evento, Opcoes, Token};
 use std::path::PathBuf;
 
 const GB: u64 = 1024 * 1024 * 1024;
@@ -21,10 +21,10 @@ struct Args {
 
 fn ajuda() -> ! {
     println!(
-        "limpa-pc — encontra bloatware e lixo que ocupa espaço (não apaga nada)
+        "airy — encontra bloatware e lixo que ocupa espaço (não apaga nada)
 
 USO:
-  limpa-pc [opções]
+  airy [opções]
 
 OPÇÕES:
   --saida <pasta>        Onde salvar relatorio-limpeza.html e comandos-limpeza.ps1/.sh (padrão: pasta atual)
@@ -84,7 +84,7 @@ fn main() -> std::io::Result<()> {
     let admin = plat.is_admin();
     println!(
         "{}",
-        "limpa-pc: procurando o que dá pra limpar (nada será apagado)".bold()
+        "airy: procurando o que dá pra limpar (nada será apagado)".bold()
     );
     if !admin {
         println!(
@@ -124,7 +124,7 @@ fn main() -> std::io::Result<()> {
     let formato = plat.formato_script();
     let ps1 = args.saida.join(formato.arquivo);
     let maquina = plat.nome_maquina();
-    limpa_core::relatorio::html_para(
+    airy_core::relatorio::html_para(
         &itens,
         &html,
         admin,
@@ -132,7 +132,7 @@ fn main() -> std::io::Result<()> {
         &plat.data_hora(),
         formato.arquivo,
     )?;
-    limpa_core::script::gerar(&itens, &*plat, &ps1)?;
+    airy_core::script::gerar(&itens, &*plat, &ps1)?;
 
     println!();
     println!("{} {}", "Relatório:".bold(), html.display());

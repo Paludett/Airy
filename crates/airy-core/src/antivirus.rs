@@ -294,7 +294,7 @@ mod testes {
     #[cfg(unix)]
     #[test]
     fn revalida_item_e_arquivo() {
-        let d = std::env::temp_dir().join(format!("limpa-av-{}", std::process::id()));
+        let d = std::env::temp_dir().join(format!("airy-av-{}", std::process::id()));
         let tmp = d.join("tmp");
         std::fs::create_dir_all(&tmp).unwrap();
         let exe = tmp.join("a.bin");
