@@ -253,12 +253,17 @@ echo 'Pronto.'</code></pre></div>
 
 <section id="sistemas">
   <h2><span data-i18n="so.h">Um core,</span> <em data-i18n="so.h2">três sistemas</em></h2>
-  <div class="dg-m" role="img" aria-label="Diagrama: o app e a CLI usam o airy-core, que fala com Windows, Linux e macOS" data-i18n-aria="dg.d">
-    <div class="dg-l"><span class="chip">{{os:tauri|16}} <span data-i18n="dg.app">App (Tauri)</span></span><span class="chip">{{os:terminal|16}} <span data-i18n="dg.cli">CLI (só relatório)</span></span></div>
-    <div class="dg-fio"></div>
-    <span class="chip dg-core"><b>{{os:rust|20}} airy-core</b><small data-i18n="dg.core">Rust · regras, risco, allowlist</small></span>
-    <div class="dg-fio"></div>
-    <div class="dg-l dg-os"><span class="chip">{{os:windows|16}} Windows</span><span class="chip">{{os:linux|16}} Linux</span><span class="chip">{{os:apple|16}} macOS</span></div>
+  <div class="dg-m dg2" role="img" aria-label="Diagrama: o app e a CLI usam o airy-core, que fala com Windows, Linux e macOS" data-i18n-aria="dg.d">
+    <span class="dg2-no dg2-app">{{os:tauri|18}}<span>App<small>Tauri</small></span></span>
+    <span class="dg2-no dg2-cli">{{os:terminal|18}}<span>CLI<small data-i18n="dg.cli2">só relatório</small></span></span>
+    <span class="dg2-no dg2-core">{{os:rust|22}}<span><b>airy-core</b><small data-i18n="dg.core">Rust · regras, risco, allowlist</small></span></span>
+    <span class="dg2-no dg2-os dg2-o1">{{os:windows|18}}Windows</span>
+    <span class="dg2-no dg2-os dg2-o2">{{os:linux|18}}Linux</span>
+    <span class="dg2-no dg2-os dg2-o3">{{os:apple|18}}macOS</span>
+    <svg class="dg2-f dg2-f1" viewBox="0 0 600 44" preserveAspectRatio="none" aria-hidden="true"><path d="M150 0V16H450V0M300 16V44"/></svg>
+    <span class="dg2-rot dg2-rot1" aria-hidden="true" data-i18n="dg.usa">usam</span>
+    <svg class="dg2-f dg2-f2" viewBox="0 0 600 44" preserveAspectRatio="none" aria-hidden="true"><path d="M300 0V28M100 44V28H500V44"/></svg>
+    <span class="dg2-rot dg2-rot2" aria-hidden="true" data-i18n="dg.roda">roda em</span>
   </div>
   <figure class="diagrama">
     <svg viewBox="0 0 960 300" role="img" aria-labelledby="dg-t" aria-describedby="dg-d">
