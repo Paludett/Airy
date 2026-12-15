@@ -48,10 +48,16 @@ fn partes(p: &Path) -> Vec<String> {
         .collect()
 }
 
-/// Devolve o que casou, ou `None`. Só olha o próprio caminho (nenhum descendente).
-pub fn casa(p: &Path) -> Option<String> {
+/// Nomes com falso positivo conhecido em código de pacote: `node_modules/cookies` é só uma
+/// dependência. Dentro de `node_modules`/`site-packages` só estes deixam de valer.
+const FRACOS: &[&str] = &["cookies", "login data", "local storage", "indexeddb"];
+
+fn casa_com(p: &Path, so_fortes: bool) -> Option<String> {
     let c = partes(p);
     for n in &c {
+        if so_fortes && FRACOS.contains(&n.as_str()) {
+            continue;
+        }
         if NOMES.contains(&n.as_str()) || (n.starts_with("appmanifest_") && n.ends_with(".acf")) {
             return Some(n.clone());
         }
@@ -71,28 +77,36 @@ pub fn casa(p: &Path) -> Option<String> {
     None
 }
 
-/// Código de pacote (npm/pip) nunca é dado sensível: `node_modules/cookies` é só uma dependência.
-fn pacotes(n: &std::ffi::OsStr) -> bool {
-    let n = n.to_string_lossy().to_lowercase();
-    n == "node_modules" || n == "site-packages"
+/// Devolve o que casou, ou `None`. Só olha o próprio caminho (nenhum descendente).
+pub fn casa(p: &Path) -> Option<String> {
+    casa_com(p, false)
+}
+
+fn em_pacote(p: &Path) -> bool {
+    partes(p)
+        .iter()
+        .any(|n| n == "node_modules" || n == "site-packages")
 }
 
 /// Como `casa`, mas também olha tudo que está dentro de `p` (sem seguir links).
+/// Dentro de pacotes só as regras fortes valem (`FRACOS` ficam de fora). Falha de inspeção
+/// (pasta ilegível, entrada que sumiu) conta como proibido: não dá para garantir a árvore.
 /// ponytail: percorre a árvore inteira; indexar/cachear só se ficar lento em pastas enormes.
 pub fn casa_fundo(p: &Path) -> Option<String> {
-    casa(p).or_else(|| {
-        // o filter_entry não vê a própria raiz (min_depth 1): `node_modules` direto também vale
-        if p.file_name().is_some_and(pacotes) {
-            return None;
+    if let Some(m) = casa(p) {
+        return Some(m);
+    }
+    for e in WalkDir::new(p).follow_links(false).min_depth(1) {
+        match e {
+            Ok(e) => {
+                if let Some(m) = casa_com(e.path(), em_pacote(e.path())) {
+                    return Some(m);
+                }
+            }
+            Err(err) => return Some(format!("inspeção falhou: {err}")),
         }
-        WalkDir::new(p)
-            .follow_links(false)
-            .min_depth(1)
-            .into_iter()
-            .filter_entry(|e| !e.file_type().is_dir() || !pacotes(e.file_name()))
-            .filter_map(Result::ok)
-            .find_map(|e| casa(e.path()))
-    })
+    }
+    None
 }
 
 #[cfg(test)]
@@ -153,13 +167,36 @@ mod testes {
     }
 
     #[test]
-    fn fundo_nao_desce_em_pacotes() {
+    fn fundo_em_pacotes_ignora_so_os_fracos() {
         let d = tempfile::tempdir().unwrap();
         for s in ["node_modules/cookies", "venv/lib/site-packages/cookies"] {
             fs::create_dir_all(d.path().join("proj").join(s)).unwrap();
         }
         assert_eq!(casa_fundo(&d.path().join("proj")), None);
+        // a própria raiz node_modules também é inspecionada, mas os fracos passam
+        assert_eq!(casa_fundo(&d.path().join("proj/node_modules")), None);
         // o caminho direto continua recusado
         assert!(casa(&d.path().join("proj/node_modules/cookies")).is_some());
+        // regra forte em subárvore de pacote recusa, inclusive com node_modules como raiz
+        fs::create_dir_all(d.path().join("proj/node_modules/x/.ssh")).unwrap();
+        assert!(casa_fundo(&d.path().join("proj")).is_some());
+        assert!(casa_fundo(&d.path().join("proj/node_modules")).is_some());
+    }
+
+    #[test]
+    #[cfg(unix)]
+    fn fundo_falha_de_inspecao_recusa() {
+        use std::os::unix::fs::PermissionsExt;
+        let d = tempfile::tempdir().unwrap();
+        let ilegivel = d.path().join("a/b");
+        fs::create_dir_all(&ilegivel).unwrap();
+        fs::set_permissions(&ilegivel, fs::Permissions::from_mode(0o000)).unwrap();
+        let r = casa_fundo(&d.path().join("a"));
+        // root ignora permissões; só afirma quando a leitura realmente falha
+        let falha = fs::read_dir(&ilegivel).is_err();
+        fs::set_permissions(&ilegivel, fs::Permissions::from_mode(0o755)).unwrap();
+        if falha {
+            assert!(r.unwrap().contains("inspeção falhou"));
+        }
     }
 }

@@ -127,7 +127,8 @@ pub fn raizes(steam: &Path) -> Vec<PathBuf> {
     bibliotecas(steam)
         .iter()
         .flat_map(|l| {
-            ["common", "workshop/content", "shadercache"].map(|d| l.join("steamapps").join(d))
+            ["common", "workshop/content", "shadercache"]
+                .map(|d| crate::util::real(&l.join("steamapps").join(d)))
         })
         .collect()
 }
@@ -164,7 +165,7 @@ pub fn itens(plat: &dyn Plataforma, steam: &Path) -> Vec<Item> {
     let raizes = plat.raizes_limpeza();
     let mut it = Vec::new();
     for p in orfaos(steam) {
-        if !raizes.iter().any(|r| p.starts_with(r)) {
+        if !crate::util::dentro_de(&raizes, &p) {
             continue;
         }
         let jogo = p.file_name().unwrap_or_default().to_string_lossy();
@@ -292,7 +293,9 @@ pub(crate) mod testes {
         let d = tempfile::tempdir().unwrap();
         let (steam, lib2) = cena(d.path());
         let r = raizes(&steam);
-        assert!(r.contains(&lib2.join("steamapps/common")));
-        assert!(r.contains(&steam.join("steamapps/shadercache")));
+        // a allowlist é resolvida (macOS: /var -> /private/var; Windows: sem prefixo \\?\)
+        let real = crate::util::real;
+        assert!(r.contains(&real(&lib2.join("steamapps/common"))));
+        assert!(r.contains(&real(&steam.join("steamapps/shadercache"))));
     }
 }

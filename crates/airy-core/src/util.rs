@@ -1,11 +1,29 @@
 use crate::platform::arquivo;
 use std::collections::HashSet;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use walkdir::WalkDir;
 
 /// Tamanho de um arquivo ou soma recursiva de uma pasta.
 /// Não segue symlinks/junctions (evita loops e contar a mesma coisa duas vezes).
 /// Placeholders de nuvem valem 0 (não ocupam disco) e cada hardlink conta uma vez.
+/// Caminho com links resolvidos (ou o próprio, se não der). Raízes de biblioteca (Steam, Epic, GOG)
+/// podem ser links do usuário: a allowlist já nasce real, que é o que o core de limpeza exige.
+pub fn real(p: &Path) -> PathBuf {
+    dunce::canonicalize(p).unwrap_or_else(|_| p.to_path_buf())
+}
+
+/// `p` está dentro de alguma raiz, tal como veio ou com o pai resolvido (o link da própria
+/// entrada não é seguido).
+pub fn dentro_de(raizes: &[PathBuf], p: &Path) -> bool {
+    let resolvido = match (p.parent(), p.file_name()) {
+        (Some(pai), Some(n)) => real(pai).join(n),
+        _ => p.to_path_buf(),
+    };
+    raizes
+        .iter()
+        .any(|r| p.starts_with(r) || resolvido.starts_with(r))
+}
+
 pub fn tamanho(caminho: &Path) -> u64 {
     let meta = match std::fs::symlink_metadata(caminho) {
         Ok(m) => m,

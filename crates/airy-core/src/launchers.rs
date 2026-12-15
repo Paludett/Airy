@@ -90,6 +90,14 @@ pub fn bibliotecas_extras(instalados: &[PathBuf]) -> Vec<PathBuf> {
     v
 }
 
+/// Raízes de limpeza de biblioteca de launcher, já com links resolvidos.
+pub fn raizes_reais(bibliotecas: impl IntoIterator<Item = PathBuf>) -> Vec<PathBuf> {
+    bibliotecas
+        .into_iter()
+        .map(|b| crate::util::real(&b))
+        .collect()
+}
+
 /// Pasta padrão mais as extras, sem repetir.
 fn com_extras(padrao: &Path, instalados: &[PathBuf]) -> Vec<PathBuf> {
     let mut v = vec![padrao.to_path_buf()];
@@ -155,7 +163,7 @@ fn itens_de(
     let raizes = plat.raizes_limpeza();
     let mut it = Vec::new();
     for p in orfaos {
-        if !raizes.iter().any(|r| p.starts_with(r)) {
+        if !crate::util::dentro_de(&raizes, &p) {
             continue;
         }
         let jogo = p.file_name().unwrap_or_default().to_string_lossy();
