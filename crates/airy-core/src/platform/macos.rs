@@ -881,7 +881,8 @@ mod testes {
         );
         // allowlist: só pastas do usuário que os itens usam, nunca Containers/App Support/sistema
         let r = m.raizes_limpeza();
-        assert!(r.iter().all(|p| p.starts_with(&h)));
+        let hr = crate::util::real(&h);
+        assert!(r.iter().all(|p| p.starts_with(&h) || p.starts_with(&hr)));
         let r: Vec<_> = r
             .iter()
             .filter(|p| !p.starts_with(h.join("Library/Application Support/Steam")))

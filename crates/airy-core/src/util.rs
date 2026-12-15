@@ -9,7 +9,7 @@ use walkdir::WalkDir;
 /// Caminho com links resolvidos (ou o próprio, se não der). Raízes de biblioteca (Steam, Epic, GOG)
 /// podem ser links do usuário: a allowlist já nasce real, que é o que o core de limpeza exige.
 pub fn real(p: &Path) -> PathBuf {
-    p.canonicalize().unwrap_or_else(|_| p.to_path_buf())
+    dunce::canonicalize(p).unwrap_or_else(|_| p.to_path_buf())
 }
 
 /// `p` está dentro de alguma raiz, tal como veio ou com o pai resolvido (o link da própria

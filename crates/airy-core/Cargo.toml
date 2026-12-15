@@ -16,6 +16,8 @@ xxhash-rust = { version = "0.8", features = ["xxh3"] }
 blake3 = "1"
 sysinfo = { version = "0.37", default-features = false, features = ["system"] }
 keyvalues-parser = "0.2.4"
+# canonicalize sem o prefixo \\?\ no Windows: allowlist, varredura e limpeza comparam na mesma forma.
+dunce = "1"
 
 [features]
 # Gera os tipos TypeScript do app (TS_RS_EXPORT_DIR) ao rodar os testes.

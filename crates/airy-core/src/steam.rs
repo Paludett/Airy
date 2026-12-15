@@ -293,7 +293,9 @@ pub(crate) mod testes {
         let d = tempfile::tempdir().unwrap();
         let (steam, lib2) = cena(d.path());
         let r = raizes(&steam);
-        assert!(r.contains(&lib2.join("steamapps/common")));
-        assert!(r.contains(&steam.join("steamapps/shadercache")));
+        // a allowlist é resolvida (macOS: /var -> /private/var; Windows: sem prefixo \\?\)
+        let real = crate::util::real;
+        assert!(r.contains(&real(&lib2.join("steamapps/common"))));
+        assert!(r.contains(&real(&steam.join("steamapps/shadercache"))));
     }
 }
