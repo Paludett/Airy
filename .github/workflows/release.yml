@@ -8,6 +8,7 @@ on:
     paths:
       - .github/workflows/release.yml
       - .github/scripts/updater-manifest.py
+      - app/package-lock.json
       - app/src-tauri/capabilities/**
       - app/src-tauri/tauri.conf.json
       - app/src-tauri/Cargo.toml
@@ -48,8 +49,10 @@ jobs:
           node <<'JS'
           const fs = require("node:fs");
           const tagged = process.env.GITHUB_REF.startsWith("refs/tags/v");
-          const config = { bundle: { createUpdaterArtifacts: false } };
-          if (tagged) config.version = process.env.GITHUB_REF_NAME.slice(1);
+          const version = tagged
+            ? process.env.GITHUB_REF_NAME.slice(1)
+            : JSON.parse(fs.readFileSync("src-tauri/tauri.conf.json", "utf8")).version;
+          const config = { version, bundle: { createUpdaterArtifacts: false } };
           fs.writeFileSync("src-tauri/tauri.release.conf.json", JSON.stringify(config));
           JS
       - name: Build dos instaladores
@@ -68,24 +71,39 @@ jobs:
             [ "$size" -lt 15728640 ] || { echo "$f passa de 15 MB ($size bytes)"; exit 1; }
           done
       - name: Empacotar app para o updater do macOS
-        if: runner.os == 'macOS'
+        if: runner.os == 'macOS' && (github.event_name == 'pull_request' || startsWith(github.ref, 'refs/tags/v'))
         shell: bash
         run: |
-          tar -czf out/Airy.app.tar.gz -C target/release/bundle/macos Airy.app
+          COPYFILE_DISABLE=1 tar -czf out/Airy.app.tar.gz -C target/release/bundle/macos Airy.app
+          tar -tzf out/Airy.app.tar.gz | awk '
+            !/^Airy[.]app\// { invalid = 1 }
+            $0 == "Airy.app/Contents/Info.plist" { info = 1 }
+            END { exit (invalid || !info) }
+          '
+      - name: Gerar chave descartável do updater
+        if: github.event_name == 'pull_request'
+        shell: bash
+        working-directory: app
+        run: npm run tauri signer generate -- --ci --write-keys "$RUNNER_TEMP/updater-test.key"
       - name: Assinar artefatos do updater
-        if: startsWith(github.ref, 'refs/tags/v')
+        if: github.event_name == 'pull_request' || startsWith(github.ref, 'refs/tags/v')
         env:
-          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
-          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+          TAURI_SIGNING_PRIVATE_KEY: ${{ startsWith(github.ref, 'refs/tags/v') && secrets.TAURI_SIGNING_PRIVATE_KEY || '' }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ startsWith(github.ref, 'refs/tags/v') && secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD || '' }}
         shell: bash
         working-directory: app
         run: |
-          : "${TAURI_SIGNING_PRIVATE_KEY:?Configure o secret TAURI_SIGNING_PRIVATE_KEY}"
-          : "${TAURI_SIGNING_PRIVATE_KEY_PASSWORD:?Configure o secret TAURI_SIGNING_PRIVATE_KEY_PASSWORD}"
+          if [[ "$GITHUB_EVENT_NAME" == pull_request ]]; then
+            export TAURI_SIGNING_PRIVATE_KEY="$(cat "$RUNNER_TEMP/updater-test.key")"
+          else
+            : "${TAURI_SIGNING_PRIVATE_KEY:?Configure o secret TAURI_SIGNING_PRIVATE_KEY}"
+            : "${TAURI_SIGNING_PRIVATE_KEY_PASSWORD:?Configure o secret TAURI_SIGNING_PRIVATE_KEY_PASSWORD}"
+          fi
+          version=$(node -p 'require("./src-tauri/tauri.release.conf.json").version')
           for artifact in ../out/*; do
             case "$artifact" in
               *.msi|*.exe|*.AppImage|*.deb|*.app.tar.gz)
-                npm run tauri signer sign -- --app-version "${GITHUB_REF_NAME#v}" "$artifact"
+                npm run tauri signer sign -- --app-version "$version" "$artifact"
                 ;;
             esac
           done
@@ -95,21 +113,42 @@ jobs:
           path: out/*
           if-no-files-found: error
 
-  # Só em tag v*. Cria o Release como RASCUNHO; publicar é manual.
-  release:
-    if: startsWith(github.ref, 'refs/tags/v')
+  manifest:
+    if: github.event_name == 'pull_request' || startsWith(github.ref, 'refs/tags/v')
     needs: build
     runs-on: ubuntu-latest
-    permissions:
-      contents: write
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
         with:
+          pattern: instaladores-*
           path: out
           merge-multiple: true
       - name: Gerar latest.json
-        run: python3 .github/scripts/updater-manifest.py
+        shell: bash
+        run: |
+          if [[ "$GITHUB_EVENT_NAME" == pull_request ]]; then
+            GITHUB_REF_NAME="v$(node -p 'require("./app/src-tauri/tauri.conf.json").version')"
+          fi
+          python3 .github/scripts/updater-manifest.py
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: updater-manifest
+          path: out/latest.json
+          if-no-files-found: error
+
+  # Só em tag v*. Cria o Release como RASCUNHO; publicar é manual.
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: manifest
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          path: out
+          merge-multiple: true
       - name: Criar Release em rascunho
         env:
           GH_TOKEN: ${{ github.token }}
