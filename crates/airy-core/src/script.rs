@@ -49,19 +49,14 @@ pub fn gerar(itens: &[Item], plat: &dyn Plataforma, destino: &Path) -> io::Resul
     std::fs::write(destino, montar(itens, &plat.formato_script()))
 }
 
-/// Texto vem do disco (nome de arquivo pode ter quebra de linha): cada linha vira comentário,
-/// senão `x\nrm -rf ~` viraria linha ativa no script.
+/// Cada linha recebe um comentário comum, inclusive texto que parece uma diretiva PowerShell.
 fn comentar(l: &mut Vec<String>, texto: &str) {
-    for p in texto.split(['\n', '\r', '\u{85}', '\u{2028}', '\u{2029}']) {
-        if p.is_empty() {
-            continue;
-        }
-        l.push(if p.starts_with('#') {
-            p.to_string()
-        } else {
-            format!("# {p}")
-        });
-    }
+    l.extend(
+        texto
+            .split(['\n', '\r', '\u{85}', '\u{2028}', '\u{2029}'])
+            .filter(|p| !p.is_empty())
+            .map(|p| format!("# {p}")),
+    );
 }
 
 fn montar(itens: &[Item], f: &FormatoScript) -> Vec<u8> {
@@ -79,24 +74,24 @@ fn montar(itens: &[Item], f: &FormatoScript) -> Vec<u8> {
             comentar(
                 &mut l,
                 &format!(
-                    "# [{}] {}  {}",
+                    "[{}] {}  {}",
                     i.risco.rotulo(),
                     humano_opt(i.tamanho),
                     i.nome
                 ),
             );
             if !i.detalhe.is_empty() {
-                comentar(&mut l, &format!("#   {}", i.detalhe));
+                comentar(&mut l, &format!("  {}", i.detalhe));
             }
             if !i.nota.is_empty() {
-                comentar(&mut l, &format!("#   Obs: {}", i.nota));
+                comentar(&mut l, &format!("  Obs: {}", i.nota));
             }
             if let Some(aviso) = &i.bloqueado {
                 comentar(&mut l, aviso);
             }
             for c in &i.comandos {
                 // comandos que já começam com '#' são só dicas
-                comentar(&mut l, &format!("# {c}"));
+                comentar(&mut l, c);
             }
         }
     }
@@ -159,7 +154,7 @@ mod testes {
         let mut it = item("rm -rf /x\nrm -rf ~\r# ok\rid");
         it.nome = "x\nrm -rf ~".into();
         it.detalhe = "d\rrm -rf ~".into();
-        it.nota = "n\r\nrm -rf ~".into();
+        it.nota = "n\r\nrm -rf ~\u{2028}#Requires -Version 99".into();
         let win = FormatoScript {
             arquivo: "x.ps1",
             cabecalho: vec!["# cab".into()],
@@ -177,6 +172,7 @@ mod testes {
                 .filter(|l| !l.is_empty() && !l.starts_with('#'))
                 .collect();
             assert_eq!(ativas, vec![rodape]);
+            assert!(s.lines().any(|l| l == "# #Requires -Version 99"));
         }
     }
 }

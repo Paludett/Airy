@@ -2,6 +2,7 @@
 //! Tarefas Agendadas e assinatura via WinVerifyTrust. Só lê; validado no CI `windows-latest`
 //! (compila) e manualmente no Windows (conteúdo real). Os parsers puros ficam em `autoinicio`.
 
+use super::windows::{diretorio_sistema, ps_exe, ps_str};
 use crate::autoinicio::{
     executavel_de, parse_schtasks_xml, startup_approved_ativo, EntradaAutoinicio, Procedencia,
 };
@@ -9,10 +10,6 @@ use std::path::{Path, PathBuf};
 use std::time::Duration;
 use winreg::enums::{HKEY_CURRENT_USER, HKEY_LOCAL_MACHINE, KEY_READ};
 use winreg::{RegKey, HKEY};
-
-fn ps(s: &str) -> String {
-    format!("'{}'", s.replace('\'', "''"))
-}
 
 /// Assinatura embutida válida (WinVerifyTrust, sem UI e sem consulta de revogação na rede).
 /// Assinatura só por catálogo não é reconhecida aqui: o arquivo aparece como "não assinado".
@@ -106,8 +103,8 @@ fn ler_run(raiz: HKEY, rotulo_raiz: &str, sub: &str, aprovado: &str) -> Vec<Entr
                 .map_or(Procedencia::Desconhecida, procedencia),
             origem: format!("{sub} ({rotulo_raiz})"),
             desabilitar: format!(
-                "Remove-ItemProperty -Path {} -Name {}",
-                ps(&format!(
+                "Remove-ItemProperty -LiteralPath {} -Name {}",
+                ps_str(&format!(
                     "{}:\\{sub}",
                     if rotulo_raiz == "HKCU" {
                         "HKCU"
@@ -115,7 +112,7 @@ fn ler_run(raiz: HKEY, rotulo_raiz: &str, sub: &str, aprovado: &str) -> Vec<Entr
                         "HKLM"
                     }
                 )),
-                ps(&nome)
+                ps_str(&nome)
             ),
             nome,
             comando: cmd,
@@ -148,7 +145,7 @@ fn ler_pasta_startup(dir: &Path, origem: &str) -> Vec<EntradaAutoinicio> {
             origem: origem.into(),
             desabilitar: format!(
                 "Move-Item -LiteralPath {} -Destination \"$env:USERPROFILE\\Desktop\"",
-                ps(&p.display().to_string())
+                ps_str(&p.display().to_string())
             ),
             comando: p.display().to_string(),
             executavel: exe,
@@ -160,11 +157,10 @@ fn ler_pasta_startup(dir: &Path, origem: &str) -> Vec<EntradaAutoinicio> {
 }
 
 fn ler_tarefas() -> Vec<EntradaAutoinicio> {
-    let exe = std::env::var_os("SystemRoot")
-        .map(PathBuf::from)
-        .unwrap_or_else(|| PathBuf::from(r"C:\Windows"))
-        .join("System32")
-        .join("schtasks.exe");
+    let Some(dir) = diretorio_sistema() else {
+        return Vec::new();
+    };
+    let exe = dir.join("schtasks.exe");
     let Some(xml) = exe.to_str().and_then(|e| {
         super::saida_com_timeout(e, &["/query", "/xml", "ONE"], Duration::from_secs(20))
     }) else {
@@ -180,7 +176,15 @@ fn ler_tarefas() -> Vec<EntradaAutoinicio> {
                     .as_deref()
                     .map_or(Procedencia::Desconhecida, procedencia),
                 origem: "Tarefa Agendada".into(),
-                desabilitar: format!("schtasks /change /tn {} /disable", ps(&format!("\\{nome}"))),
+                desabilitar: if nome.contains('"') || nome.chars().any(char::is_control) {
+                    "# Desabilite esta tarefa no Agendador de Tarefas.".into()
+                } else {
+                    format!(
+                        "& {} /change /tn {} /disable",
+                        ps_exe("schtasks.exe"),
+                        ps_str(&format!("\\{nome}"))
+                    )
+                },
                 nome,
                 comando: cmd,
                 executavel: exe,
