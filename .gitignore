@@ -8,3 +8,7 @@ node_modules/
 dist/
 app/src-tauri/gen/
 crates/airy-core/bindings/
+
+# gerados pelo build do site (ver site/README.md e pages.yml)
+site/index.html
+site/assets/holo3d.js

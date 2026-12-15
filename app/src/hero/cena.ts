@@ -82,6 +82,7 @@ export type Cena = {
   quadro(t: number): void;
   tema(): void;
   desfazer(aoFim: () => void): void; // espalha e some em ~1 s, depois chama aoFim
+  progresso(v: number | null): void; // fixa a montagem (0 = nuvem, 1 = computador); null volta ao automático. Usado pela landing
   dispose(): void;
 };
 export type Opcoes = { montar: boolean; parado: boolean }; // parado = reduced-motion: sem rAF nem inércia
@@ -121,11 +122,11 @@ export function criarCena(el: HTMLElement, onPerdeu: () => void, op: Opcoes): Ce
   let alfaBase = 1;
   function tema() {
     const css = getComputedStyle(document.documentElement);
-    const cor = (v: string) => new Color(css.getPropertyValue(v).trim() || "#888");
+    const cor = (v: string, alt?: string) => new Color(css.getPropertyValue(v).trim() || (alt && css.getPropertyValue(alt).trim()) || "#888");
     const fundo = cor("--fundo");
     const escuro = fundo.r * 0.3 + fundo.g * 0.59 + fundo.b * 0.11 < 0.5;
-    mat.uniforms.uBase.value.copy(cor("--texto"));
-    mat.uniforms.uAcento.value.copy(cor("--acento"));
+    mat.uniforms.uBase.value.copy(cor("--holo-base", "--texto")); // --holo-* só existem na landing
+    mat.uniforms.uAcento.value.copy(cor("--holo-acento", "--acento"));
     mat.blending = escuro ? AdditiveBlending : NormalBlending;
     alfaBase = escuro ? 0.9 : 1;
     mat.needsUpdate = true;
@@ -146,6 +147,7 @@ export function criarCena(el: HTMLElement, onPerdeu: () => void, op: Opcoes): Ce
   // fases: montando → pronto → desfazendo → fora
   let fase: "montando" | "pronto" | "desfazendo" | "fora" = op.montar ? "montando" : "pronto";
   let tFase = -1, tAnt = -1, aoFim: (() => void) | undefined;
+  let fixo: number | null = null;
   let giro = 0; // balanço lento automático
   let offX = 0, offY = 0, vX = 0, vY = 0, arrasta = false, lx = 0, ly = 0, lt = 0;
 
@@ -184,6 +186,7 @@ export function criarCena(el: HTMLElement, onPerdeu: () => void, op: Opcoes): Ce
 
   return {
     tema,
+    progresso(v) { fixo = v; },
     desfazer(f) {
       if (fase === "desfazendo" || fase === "fora") return;
       fase = "desfazendo"; tFase = -1; aoFim = f;
@@ -200,7 +203,7 @@ export function criarCena(el: HTMLElement, onPerdeu: () => void, op: Opcoes): Ce
         prog = 1 - suave(x); fade = 1 - x;
         if (x >= 1) { fase = "fora"; aoFim?.(); aoFim = undefined; }
       } else if (fase === "fora") { prog = 0; fade = 0; }
-      mat.uniforms.uProg.value = prog;
+      mat.uniforms.uProg.value = fixo ?? prog;
       mat.uniforms.uAlfa.value = alfaBase * fade;
       mat.uniforms.uTempo.value = t;
       mat.uniforms.uScan.value = (t * 0.25) % 1.4 - 0.2;

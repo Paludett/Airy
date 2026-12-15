@@ -57,7 +57,7 @@ Baixe o instalador do seu sistema na [última release](https://github.com/Palude
 
 **Windows** — `.msi` ou `.exe`. Na primeira abertura o SmartScreen avisa "O Windows protegeu seu computador": **Mais informações** → **Executar assim mesmo**.
 
-**macOS** — `.dmg`. O Gatekeeper avisa que o desenvolvedor não pode ser verificado: botão direito no app → **Abrir** → **Abrir** (ou Ajustes do Sistema → Privacidade e Segurança → **Abrir Mesmo Assim**). Se disser que o app está "danificado":
+**macOS** — `.dmg`. O Gatekeeper avisa que o desenvolvedor não pode ser verificado. No macOS 15 ou mais novo: Ajustes do Sistema → Privacidade e Segurança → **Abrir Mesmo Assim**. Em versões anteriores: botão direito no app → **Abrir** → **Abrir**. Se disser que o app está "danificado":
 
 ```
 xattr -cr /Applications/Airy.app
