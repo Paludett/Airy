@@ -12,7 +12,7 @@ Página estática. Publicada pelo `.github/workflows/pages.yml`, que gera `index
 - `assets/og.png` (1200×630) vem de `src/og.html` (screenshot headless: `google-chrome --headless=new --window-size=1200,630 --screenshot=site/assets/og.png file://$PWD/site/src/og.html`).
 - Dados do mock e dos scripts são de exemplo (genéricos); nunca do disco real.
 - Logos dos sistemas: `src/icons/` (Linux e Apple do Simple Icons, CC0; Windows desenhado à mão, ver `LEIA-ME.md`), embutidas como sprite SVG pelo `build.mjs`.
-- Cor do holo no tema claro: variáveis `--holo-base`/`--holo-acento` em `style.css` (padrão: gradiente rosa→roxo). Prévia: `?holo=a` (azul), `?holo=b` (roxo), `?holo=c` (gradiente).
+- Cor do holo no tema claro: variáveis `--holo-base`/`--holo-acento` em `style.css` (padrão: gradiente rosa→roxo).
 - `ds/index.html`: documentação do design system do site (tokens, componentes, sections).
 - `ds/` reaproveita `site/assets/` (fontes, marca, capturas).
 - Local (rode os dois comandos acima antes): `python3 -m http.server $WEB_PORT --directory site`.

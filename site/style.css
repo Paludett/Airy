@@ -102,7 +102,6 @@ pre{margin:0;padding:18px 20px;overflow:auto;font:13.5px/1.65 var(--mono);max-he
 /* ---- rodada 2: logos, cor do holo, transição, micro-animações ---- */
 .sprite{position:absolute;width:0;height:0;overflow:hidden}.ic.os{fill:currentColor;stroke:none}
 :root{--holo-base:#d4219c;--holo-acento:#6d28d9}
-[data-holo-cor=a]{--holo-base:#0060b8;--holo-acento:#3b9cf0}[data-holo-cor=b]{--holo-base:#6d28d9;--holo-acento:#a78bfa}[data-holo-cor=c]{--holo-base:#d4219c;--holo-acento:#6d28d9}
 [data-tema=escuro]{--holo-base:initial;--holo-acento:initial}
 .os-h{display:inline-flex;gap:8px;align-items:center}.cmp thead th .os-h{font-size:13px}
 .mais a{display:inline-flex;gap:4px;align-items:center;margin-right:10px}.micro.mais{display:flex;flex-wrap:wrap;gap:2px 0;align-items:center}
