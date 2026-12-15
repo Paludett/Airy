@@ -43,7 +43,7 @@ const EN = {
   q1: "Can it delete something important?", a1: "Only what you tick and confirm, and by default it goes to the Recycle bin.",
   q2: "Does it need administrator rights?", a2: "No. Only the action that requires it asks for a password or UAC.",
   q3: "Does it send anything to the internet?", a3: "Nothing of yours. It only checks the latest release on GitHub.",
-  q4: "Why does the system warn on first launch?", a4: "The installer isn't signed yet. Windows: More info → Run anyway. macOS: right-click → Open.",
+  q4: "Why does the system warn on first launch?", a4: "The installer isn't signed yet. Windows: More info → Run anyway. macOS: System Settings → Privacy &amp; Security → Open Anyway.",
   "dl.h": "Install", "dl.h2": "on your system", "dl.src": "Build from source",
   "fim.a": "Run a scan.", "fim.b": "It deletes nothing.", "ft.d": "Open source (MIT), no telemetry.", "ft.proj": "Project", "ft.legal": "Legal", "ft.lic": "MIT license", "ft.ds": "Design system",
 };
