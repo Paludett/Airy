@@ -5,13 +5,18 @@
 //! - nunca remove a pasta do usuário (nem um ancestral dela);
 //! - denylist (`denylist`): nunca remove (nem algo que contenha) sessão de navegador, chaves, Steam etc.;
 //! - a própria raiz só é aceita em item `so_conteudo` (o conteúdo sai, a pasta fica);
-//! - link simbólico nunca é seguido: remove-se o link, nunca o alvo; conteúdo é listado sem atravessar links;
+//! - link simbólico nunca é seguido: sai o link (Lixeira ou definitivo, conforme a escolha), nunca o alvo;
+//!   conteúdo é listado sem atravessar links;
+//! - raiz da allowlist que é link/junction é recusada (política explícita: não aceita redirecionamento);
+//! - validação e remoção falam do mesmo objeto: a identidade (dispositivo+inode e a do pai, em Unix)
+//!   e o caminho canônico são conferidos de novo imediatamente antes de cada remoção;
 //! - destino: Lixeira, ou exclusão definitiva só com `Destino::Definitivo` E confirmação extra;
 //! - erro num item (ou caminho) não interrompe os outros.
 //!
 //! A remoção real fica atrás do trait `Remocao` para os testes nunca tocarem a lixeira real.
-//! Brecha conhecida: entre validar e remover alguém pode trocar o caminho por um link (TOCTOU);
-//! o app é local e de um usuário só, então o risco é aceito.
+//! Brecha residual: a conferência acima estreita a janela entre validar e remover, mas não a
+//! elimina (a `trash` e o `std::fs` recebem caminhos, não handles). No Windows a identidade é só o
+//! caminho canônico; remoção relativa a handle fica como evolução.
 
 use crate::admin::{AcaoAdmin, Elevacao};
 use crate::planejar::{Destino, ItemPlano};
@@ -39,7 +44,14 @@ impl Remocao for RemocaoReal {
         let r = if m.is_dir() {
             fs::remove_dir_all(p) // não segue links de dentro
         } else {
-            fs::remove_file(p)
+            fs::remove_file(p).or_else(|e| {
+                // link de pasta no Windows só sai com remove_dir
+                if m.file_type().is_symlink() {
+                    fs::remove_dir(p)
+                } else {
+                    Err(e)
+                }
+            })
         };
         r.map_err(|e| e.to_string())
     }
@@ -90,33 +102,81 @@ pub struct Resumo {
     pub aviso: Option<String>,
 }
 
+/// Identidade de uma entrada (e do pai), para detectar troca entre validar e remover.
+#[derive(Clone, Debug, PartialEq, Eq)]
+struct Identidade {
+    link: bool,
+    #[cfg(unix)]
+    ids: (u64, u64, u64, u64),
+}
+
+fn identidade(p: &Path) -> io::Result<Identidade> {
+    let m = fs::symlink_metadata(p)?;
+    #[cfg(unix)]
+    let ids = {
+        use std::os::unix::fs::MetadataExt;
+        let pai = fs::symlink_metadata(p.parent().unwrap_or(Path::new("/")))?;
+        (m.dev(), m.ino(), pai.dev(), pai.ino())
+    };
+    Ok(Identidade {
+        link: m.file_type().is_symlink(),
+        #[cfg(unix)]
+        ids,
+    })
+}
+
+/// Alvo validado: caminho canônico + identidade no momento da validação.
+struct Alvo {
+    caminho: PathBuf,
+    id: Identidade,
+}
+
 /// Canônico do alvo e se ele é um link. Link: canonicaliza só o pai (o link em si não é seguido).
-fn alvo(p: &Path) -> io::Result<(PathBuf, bool)> {
-    let link = fs::symlink_metadata(p)?.file_type().is_symlink();
-    if link {
+fn alvo(p: &Path) -> io::Result<Alvo> {
+    let id = identidade(p)?;
+    let caminho = if id.link {
         let nome = p
             .file_name()
             .ok_or_else(|| io::Error::other("caminho sem nome"))?;
-        Ok((
-            p.parent()
-                .unwrap_or(Path::new("/"))
-                .canonicalize()?
-                .join(nome),
-            true,
-        ))
+        p.parent()
+            .unwrap_or(Path::new("/"))
+            .canonicalize()?
+            .join(nome)
     } else {
-        Ok((p.canonicalize()?, false))
-    }
+        p.canonicalize()?
+    };
+    Ok(Alvo { caminho, id })
 }
 
-/// Valida um caminho contra a allowlist. Devolve o alvo canônico e se é link.
-fn validar(p: &Path, so_conteudo: bool, amb: &Ambiente) -> Result<(PathBuf, bool), String> {
+/// Confere que o alvo ainda é o mesmo objeto validado; senão recusa.
+fn conferir(p: &Path, a: &Alvo) -> Result<(), String> {
+    let agora = alvo(p).map_err(|e| format!("{}: {e}", p.display()))?;
+    if agora.caminho != a.caminho || agora.id != a.id {
+        return Err(format!(
+            "recusado: {} mudou depois da validação",
+            a.caminho.display()
+        ));
+    }
+    Ok(())
+}
+
+/// Raiz da allowlist canônica; recusa raiz que é link/junction (redirecionável).
+fn raiz_estavel(r: &Path) -> Option<PathBuf> {
+    if fs::symlink_metadata(r).ok()?.file_type().is_symlink() {
+        return None;
+    }
+    r.canonicalize().ok()
+}
+
+/// Valida um caminho contra a allowlist.
+fn validar(p: &Path, so_conteudo: bool, amb: &Ambiente) -> Result<Alvo, String> {
     if !p.is_absolute() {
         return Err(format!("caminho não absoluto: {}", p.display()));
     }
-    let (a, link) = alvo(p).map_err(|e| format!("{}: {e}", p.display()))?;
+    let al = alvo(p).map_err(|e| format!("{}: {e}", p.display()))?;
+    let (a, link) = (&al.caminho, al.id.link);
     if let Some(u) = amb.usuario.and_then(|u| u.canonicalize().ok()) {
-        if u.starts_with(&a) {
+        if u.starts_with(a) {
             return Err(format!(
                 "recusado: {} é a pasta do usuário (ou contém ela)",
                 a.display()
@@ -126,23 +186,23 @@ fn validar(p: &Path, so_conteudo: bool, amb: &Ambiente) -> Result<(PathBuf, bool
     let raiz = amb
         .raizes
         .iter()
-        .filter_map(|r| r.canonicalize().ok())
+        .filter_map(|r| raiz_estavel(r))
         .find(|r| a.starts_with(r))
         .ok_or_else(|| format!("recusado: {} está fora da allowlist", a.display()))?;
     let so_filhos = so_conteudo && !link && a.is_dir();
-    if a == raiz && !so_filhos {
+    if *a == raiz && !so_filhos {
         return Err(format!("recusado: {} é a própria raiz", a.display()));
     }
     // "só conteúdo": a pasta fica, cada filho é checado (fundo) em `executar_caminho`.
     let proibido = if so_filhos {
-        crate::denylist::casa(&a)
+        crate::denylist::casa(a)
     } else {
-        crate::denylist::casa_fundo(&a)
+        crate::denylist::casa_fundo(a)
     };
     if let Some(m) = proibido {
-        return Err(negado(&a, &m));
+        return Err(negado(a, &m));
     }
-    Ok((a, link))
+    Ok(al)
 }
 
 fn negado(p: &Path, m: &str) -> String {
@@ -152,36 +212,37 @@ fn negado(p: &Path, m: &str) -> String {
     )
 }
 
-/// Remove uma entrada já validada. Link: some só o link.
-fn remover(p: &Path, link: bool, d: Destino, amb: &Ambiente) -> Result<(), String> {
-    if link {
-        return fs::remove_file(p)
-            .or_else(|_| fs::remove_dir(p)) // link de pasta no Windows
-            .map_err(|e| e.to_string());
-    }
+/// Remove uma entrada já validada, depois de conferir que ainda é o mesmo objeto.
+/// Link: sai só o link (a entrada em si, nunca o alvo), respeitando Lixeira/definitivo.
+fn remover(a: &Alvo, d: Destino, amb: &Ambiente) -> Result<(), String> {
+    conferir(&a.caminho, a)?;
     match d {
-        Destino::Lixeira => amb.rem.lixeira(p),
-        Destino::Definitivo => amb.rem.definitivo(p),
+        Destino::Lixeira => amb.rem.lixeira(&a.caminho),
+        Destino::Definitivo => amb.rem.definitivo(&a.caminho),
     }
 }
 
 fn executar_caminho(p: &Path, so_conteudo: bool, d: Destino, amb: &Ambiente) -> Result<(), String> {
-    let (a, link) = validar(p, so_conteudo, amb)?;
-    if !(so_conteudo && !link && a.is_dir()) {
-        return remover(&a, link, d, amb);
+    let al = validar(p, so_conteudo, amb)?;
+    let a = &al.caminho;
+    if !(so_conteudo && !al.id.link && a.is_dir()) {
+        return remover(&al, d, amb);
     }
     let mut falhas = Vec::new();
-    for e in fs::read_dir(&a).map_err(|e| e.to_string())? {
+    for e in fs::read_dir(a).map_err(|e| e.to_string())? {
         let r = e.map_err(|e| e.to_string()).and_then(|e| {
             let c = e.path();
+            // a pasta (e quem a contém) não pode ter sido trocada desde a validação
+            conferir(a, &al)?;
             if let Some(m) = crate::denylist::casa_fundo(&c) {
                 return Err(negado(&c, &m));
             }
-            let link = fs::symlink_metadata(&c)
-                .map_err(|e| e.to_string())?
-                .file_type()
-                .is_symlink();
-            remover(&c, link, d, amb)
+            let filho = alvo(&c).map_err(|e| e.to_string())?;
+            // o filho tem de continuar dentro da pasta validada (nome sem componentes de link)
+            if filho.caminho.parent() != Some(a.as_path()) {
+                return Err(format!("recusado: {} saiu da pasta validada", c.display()));
+            }
+            remover(&filho, d, amb)
         });
         if let Err(m) = r {
             falhas.push(m);
@@ -688,6 +749,178 @@ mod testes {
             true,
         );
         assert!(!r.itens[0].ok && alvo.join("f").exists());
+    }
+
+    #[test]
+    #[cfg(unix)]
+    fn symlink_com_lixeira_vai_para_a_lixeira_e_o_alvo_fica() {
+        let c = cena();
+        let alvo = c.fora.join("preciosa");
+        fs::create_dir(&alvo).unwrap();
+        fs::write(alvo.join("f"), "x").unwrap();
+        let l = c.home.join("link");
+        std::os::unix::fs::symlink(&alvo, &l).unwrap();
+        let r = c.run(
+            &[plano("l", vec![l.clone()], Destino::Lixeira, false)],
+            false,
+        );
+        assert!(r.itens[0].ok, "{:?}", r.itens[0].erro);
+        assert_eq!(r.itens[0].destino, Destino::Lixeira);
+        assert_eq!(*c.fake.chamadas.borrow(), vec![("lixeira", l.clone())]);
+        // o link foi movido (não apagado) e o alvo está intacto
+        assert!(fs::symlink_metadata(&l).is_err());
+        let movido = c.fake.lixo.join("1");
+        assert!(fs::symlink_metadata(&movido)
+            .unwrap()
+            .file_type()
+            .is_symlink());
+        assert!(alvo.join("f").exists());
+    }
+
+    #[test]
+    #[cfg(unix)]
+    fn troca_do_pai_por_link_depois_de_validar_nao_atinge_o_destino_novo() {
+        let c = cena();
+        // fora/pasta tem arquivos homônimos: se a troca fosse seguida, eles sairiam
+        let pasta = c.sis.join("pasta");
+        fs::create_dir(&pasta).unwrap();
+        for n in ["a", "b", "c"] {
+            fs::write(pasta.join(n), "1").unwrap();
+        }
+        let alheia = c.fora.join("alheia");
+        fs::create_dir(&alheia).unwrap();
+        for n in ["a", "b", "c"] {
+            fs::write(alheia.join(n), "x").unwrap();
+        }
+        // a primeira remoção troca a pasta validada por um link para a pasta alheia
+        struct Troca<'a>(&'a Cena, RefCell<bool>, PathBuf, PathBuf);
+        impl Remocao for Troca<'_> {
+            fn lixeira(&self, p: &Path) -> Result<(), String> {
+                self.0.fake.lixeira(p)?;
+                if !self.1.replace(true) {
+                    fs::rename(&self.2, self.2.with_file_name("pasta.velha")).unwrap();
+                    std::os::unix::fs::symlink(&self.3, &self.2).unwrap();
+                }
+                Ok(())
+            }
+            fn definitivo(&self, p: &Path) -> Result<(), String> {
+                self.0.fake.definitivo(p)
+            }
+        }
+        let troca = Troca(&c, RefCell::new(false), pasta.clone(), alheia.clone());
+        let raizes = [c.home.clone(), c.sis.clone()];
+        let amb = Ambiente {
+            raizes: &raizes,
+            usuario: Some(&c.home),
+            rem: &troca,
+            elevar: &c.elev,
+            processos: &|| Ok(Vec::new()),
+            gog: &|| None,
+        };
+        let r = executar(
+            &[plano("t", vec![pasta.clone()], Destino::Lixeira, true)],
+            false,
+            &amb,
+        );
+        assert!(!r.itens[0].ok);
+        assert!(r.itens[0]
+            .erro
+            .as_ref()
+            .unwrap()
+            .contains("mudou depois da validação"));
+        // só um filho saiu (antes da troca); nada da pasta alheia foi tocado
+        assert_eq!(c.fake.chamadas.borrow().len(), 1);
+        assert_eq!(fs::read_dir(&alheia).unwrap().count(), 3);
+    }
+
+    #[test]
+    #[cfg(unix)]
+    fn conferir_recusa_alvo_trocado_por_outro_objeto() {
+        let c = cena();
+        let p = c.home.join("x");
+        fs::create_dir(&p).unwrap();
+        let al = alvo(&p).unwrap();
+        assert!(conferir(&p, &al).is_ok());
+        fs::remove_dir(&p).unwrap();
+        fs::create_dir(&p).unwrap(); // mesmo caminho, outro inode (ou nem sempre: troca por link)
+        fs::remove_dir(&p).unwrap();
+        std::os::unix::fs::symlink(&c.fora, &p).unwrap();
+        assert!(conferir(&p, &al).is_err());
+    }
+
+    #[test]
+    #[cfg(unix)]
+    fn raiz_redirecionada_por_link_e_recusada() {
+        let c = cena();
+        let alvo = c.fora.join("tmp");
+        fs::create_dir(&alvo).unwrap();
+        fs::write(alvo.join("f"), "x").unwrap();
+        // a "raiz" é um link para fora: o novo destino não é aceito
+        let raiz_link = c.home.join("raiz");
+        std::os::unix::fs::symlink(&c.fora, &raiz_link).unwrap();
+        let raizes = [raiz_link.clone()];
+        let amb = Ambiente {
+            raizes: &raizes,
+            usuario: Some(&c.home),
+            rem: &c.fake,
+            elevar: &c.elev,
+            processos: &|| Ok(Vec::new()),
+            gog: &|| None,
+        };
+        let r = executar(
+            &[plano(
+                "r",
+                vec![raiz_link.join("tmp")],
+                Destino::Definitivo,
+                true,
+            )],
+            true,
+            &amb,
+        );
+        assert!(!r.itens[0].ok);
+        assert!(alvo.join("f").exists());
+    }
+
+    #[test]
+    fn denylist_forte_em_subarvore_de_pacote_recusa() {
+        let c = cena();
+        let nm = c.home.join("proj/node_modules");
+        fs::create_dir_all(nm.join("dep/.ssh")).unwrap();
+        fs::write(nm.join("dep/.ssh/id"), "k").unwrap();
+        // node_modules como raiz do item também é inspecionado
+        let r = c.run(
+            &[plano("p", vec![nm.clone()], Destino::Definitivo, false)],
+            true,
+        );
+        assert!(!r.itens[0].ok);
+        assert!(r.itens[0].erro.as_ref().unwrap().contains("protegido"));
+        assert!(nm.join("dep/.ssh/id").exists());
+    }
+
+    #[test]
+    #[cfg(unix)]
+    fn falha_de_inspecao_impede_remover_a_arvore() {
+        use std::os::unix::fs::PermissionsExt;
+        let c = cena();
+        let pasta = c.home.join("proj/b");
+        fs::create_dir_all(&pasta).unwrap();
+        fs::write(pasta.join("f"), "x").unwrap();
+        fs::set_permissions(&pasta, fs::Permissions::from_mode(0o000)).unwrap();
+        let ilegivel = fs::read_dir(&pasta).is_err(); // root ignora permissões
+        let r = c.run(
+            &[plano(
+                "p",
+                vec![c.home.join("proj")],
+                Destino::Definitivo,
+                false,
+            )],
+            true,
+        );
+        fs::set_permissions(&pasta, fs::Permissions::from_mode(0o755)).unwrap();
+        if ilegivel {
+            assert!(!r.itens[0].ok);
+            assert!(pasta.join("f").exists());
+        }
     }
 
     #[test]
