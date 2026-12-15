@@ -63,6 +63,7 @@ function aplicaLang(l) {
   $$("[data-i18n-aria]").forEach((e) => { const k = e.dataset.i18nAria; e.setAttribute("aria-label", l === "en" && EN[k] ? EN[k] : e.dataset.ptAria); });
   zeroRepinta();
   $$("[data-num]").forEach((e) => (e.textContent = l === "en" ? e.dataset.n : e.dataset.n.replace(".", ",")));
+  $$("[data-label-en]").forEach((e) => { e.dataset.labelPt ??= e.dataset.label; e.dataset.label = l === "en" ? e.dataset.labelEn : e.dataset.labelPt; });
   $("[data-lang-rotulo]").textContent = l === "en" ? "PT" : "EN";
   $("[data-lang]").setAttribute("aria-label", l === "en" ? "PT Português" : "EN English");
   document.title = l === "en" ? EN_TITLE : PT_TITLE;
@@ -74,7 +75,8 @@ $("[data-lang]").addEventListener("click", () => { const l = lang === "en" ? "pt
 const OS_LABEL = { windows: "Windows", linux: "Linux", macos: "macOS" };
 const EXT = { windows: [[/\.exe$/i, ".exe"], [/\.msi$/i, ".msi"]], linux: [[/\.AppImage$/i, "AppImage"], [/\.deb$/i, ".deb"]], macos: [[/\.dmg$/i, ".dmg"]] };
 const ua = (navigator.userAgentData?.platform || navigator.platform || "") + " " + navigator.userAgent;
-const meuSO = /win/i.test(ua) ? "windows" : /mac|iphone|ipad/i.test(ua) ? "macos" : /linux|x11|cros/i.test(ua) && !/android/i.test(ua) ? "linux" : null;
+const movel = navigator.userAgentData?.mobile || /android|iphone|ipad|ipod/i.test(ua) || (/mac/i.test(ua) && navigator.maxTouchPoints > 1);
+const meuSO = movel ? null : /win/i.test(ua) ? "windows" : /mac|iphone|ipad/i.test(ua) ? "macos" : /linux|x11|cros/i.test(ua) && !/android/i.test(ua) ? "linux" : null;
 let release = null; // {tag, data, assets} ou null
 const fmtMB = (b) => (b / 1048576).toFixed(1).replace(lang === "en" ? "," : ".", lang === "en" ? "." : ",") + " MB";
 function ativoDoSO(os) { for (const [re] of EXT[os]) { const a = release?.assets.find((x) => re.test(x.name)); if (a) return a; } return null; }
@@ -87,7 +89,8 @@ function pintaEstado() {
     const txt = $("[data-cta-txt]", el);
     if (el.dataset.cta === "secundario") { el.href = "https://github.com/Paludett/Airy"; txt.textContent = release ? t("Ver no GitHub", "View on GitHub") : t("Acompanhar no GitHub", "Follow on GitHub"); }
     else {
-      el.href = ativo ? ativo.browser_download_url : RELEASES;
+      el.href = movel ? "#download" : ativo ? ativo.browser_download_url : RELEASES;
+      if (movel) { el.removeAttribute("target"); txt.textContent = t("Ver downloads", "See downloads"); return; }
       txt.textContent = nome && !el.hasAttribute("data-curto") ? t(`Baixar para ${nome}`, `Download for ${nome}`) : el.hasAttribute("data-curto") ? t("Baixar", "Download") : t("Baixar o Airy", "Download Airy");
     }
   });

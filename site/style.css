@@ -219,3 +219,27 @@ body{caret-color:transparent}
 
 .faq details[open] summary .ic:first-child{animation:pulo .45s cubic-bezier(.34,1.56,.64,1)}@keyframes pulo{50%{transform:scale(1.25)}}
 @media(prefers-reduced-motion:reduce){.faq details[open] summary .ic:first-child{animation:none}}
+
+/* ---- #147 celular: só <=860px / toque; desktop (>=1024px) intacto ---- */
+@media(max-width:860px){
+ .ghost,.btn,.mock-tabs button,.code-bar [role=tab],.o5-acoes .bt{min-height:44px}
+ .brand,.nav nav a{display:inline-flex;align-items:center;min-height:44px}
+ .micro.mais a,.nota .lnk,.dl-fonte .lnk{display:inline-flex;align-items:center;gap:4px;min-height:44px}
+ .o5-des{min-height:44px;padding:0 10px}
+ .ft a{padding:10px 0}
+}
+@media(max-width:640px){
+ .mock-tabs{display:grid;grid-template-columns:1fr 1fr;overflow:visible}
+ .mock-tabs button{white-space:normal;text-align:left;justify-content:flex-start;padding:8px 12px}
+ .mock-tabs button>.ic{display:none}
+ section{padding:40px 0}.stage{padding-bottom:24px}.fato{padding:40px 0 32px}.fim{padding:48px 0 64px}.fim img{width:150px}
+ .diagrama{display:none}.so-w{margin-top:24px;padding-top:24px}
+ .cmp tbody tr{display:grid;grid-template-columns:1fr 1fr}.cmp.so tbody tr{grid-template-columns:repeat(3,1fr)}.cmp tbody th{grid-column:1/-1}
+ .cmp td.air,.cmp tbody tr:last-child td.air{border-radius:0}
+ .code-w pre{white-space:pre-wrap;overflow-wrap:anywhere;font-size:12.5px}
+}
+@media(hover:none){
+ .dl:hover,.dl:focus-within,.pc:hover,.arq .lnk:hover{transform:none;box-shadow:none}
+ .pc:active,.dl:active,.arq .lnk:active,.faq summary:active{border-color:var(--mb)}
+ .btn:active,.ghost:active,.mock-tabs button:active,.code-bar [role=tab]:active{transform:scale(.97)}
+}
