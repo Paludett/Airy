@@ -137,11 +137,11 @@
     <caption class="sr" data-i18n="cmp.cap">Comparação entre o Airy e um cleaner comum</caption>
     <thead><tr><th scope="col" data-i18n="cmp.c0">Capacidade</th><th scope="col" class="air"><img src="assets/marca.svg" alt="Airy" height="22"></th><th scope="col" data-i18n="cmp.c2">Cleaner comum</th></tr></thead>
     <tbody>
-      <tr><th scope="row"><span class="rh">{{search|18}} <span data-i18n="cmp.r1">Mostra antes de apagar</span></span></th><td class="air" data-label="Airy"><span class="v">{{check|16}}</span> <span data-i18n="cmp.a1">Sempre, com risco por item</span></td><td class="out" data-label="Cleaner comum"><span class="v">{{minus|16}}</span> <span data-i18n="cmp.b1">Varia</span></td></tr>
-      <tr><th scope="row"><span class="rh">{{trash|18}} <span data-i18n="cmp.r2">Destino do arquivo</span></span></th><td class="air" data-label="Airy"><span class="v">{{check|16}}</span> <span data-i18n="cmp.a2">Lixeira por padrão</span></td><td class="out" data-label="Cleaner comum"><span class="v">{{minus|16}}</span> <span data-i18n="cmp.b2">Exclusão direta</span></td></tr>
-      <tr><th scope="row"><span class="rh">{{lock|18}} <span data-i18n="cmp.r3">Seus dados</span></span></th><td class="air" data-label="Airy"><span class="v">{{check|16}}</span> <span data-i18n="cmp.a3">Ficam no PC</span></td><td class="out" data-label="Cleaner comum"><span class="v">{{minus|16}}</span> <span data-i18n="cmp.b3">Depende</span></td></tr>
-      <tr><th scope="row"><span class="rh">{{shield-check|18}} <span data-i18n="cmp.r4">Drivers e runtimes</span></span></th><td class="air" data-label="Airy"><span class="v">{{check|16}}</span> <span data-i18n="cmp.a4">Protegidos</span></td><td class="out" data-label="Cleaner comum"><span class="v">{{minus|16}}</span> <span data-i18n="cmp.b4">Às vezes na lista</span></td></tr>
-      <tr><th scope="row"><span class="rh">{{file-code|18}} <span data-i18n="cmp.r5">Script para revisar</span></span></th><td class="air" data-label="Airy"><span class="v">{{check|16}}</span> <span data-i18n="cmp.a5">.sh / .ps1 comentado</span></td><td class="out" data-label="Cleaner comum"><span class="v">{{minus|16}}</span> <span data-i18n="cmp.b5">Raro</span></td></tr>
+      <tr><th scope="row"><span class="rh">{{search|18}} <span data-i18n="cmp.r1">Mostra antes de apagar</span></span></th><td class="air" data-label="Airy"><span class="v">{{check|16}}</span> <span data-i18n="cmp.a1">Sempre, com risco por item</span></td><td class="out" data-label="Cleaner comum" data-label-en="Typical cleaner"><span class="v">{{minus|16}}</span> <span data-i18n="cmp.b1">Varia</span></td></tr>
+      <tr><th scope="row"><span class="rh">{{trash|18}} <span data-i18n="cmp.r2">Destino do arquivo</span></span></th><td class="air" data-label="Airy"><span class="v">{{check|16}}</span> <span data-i18n="cmp.a2">Lixeira por padrão</span></td><td class="out" data-label="Cleaner comum" data-label-en="Typical cleaner"><span class="v">{{minus|16}}</span> <span data-i18n="cmp.b2">Exclusão direta</span></td></tr>
+      <tr><th scope="row"><span class="rh">{{lock|18}} <span data-i18n="cmp.r3">Seus dados</span></span></th><td class="air" data-label="Airy"><span class="v">{{check|16}}</span> <span data-i18n="cmp.a3">Ficam no PC</span></td><td class="out" data-label="Cleaner comum" data-label-en="Typical cleaner"><span class="v">{{minus|16}}</span> <span data-i18n="cmp.b3">Depende</span></td></tr>
+      <tr><th scope="row"><span class="rh">{{shield-check|18}} <span data-i18n="cmp.r4">Drivers e runtimes</span></span></th><td class="air" data-label="Airy"><span class="v">{{check|16}}</span> <span data-i18n="cmp.a4">Protegidos</span></td><td class="out" data-label="Cleaner comum" data-label-en="Typical cleaner"><span class="v">{{minus|16}}</span> <span data-i18n="cmp.b4">Às vezes na lista</span></td></tr>
+      <tr><th scope="row"><span class="rh">{{file-code|18}} <span data-i18n="cmp.r5">Script para revisar</span></span></th><td class="air" data-label="Airy"><span class="v">{{check|16}}</span> <span data-i18n="cmp.a5">.sh / .ps1 comentado</span></td><td class="out" data-label="Cleaner comum" data-label-en="Typical cleaner"><span class="v">{{minus|16}}</span> <span data-i18n="cmp.b5">Raro</span></td></tr>
     </tbody></table></div>
 </section>
 
@@ -247,11 +247,24 @@ echo 'Pronto.'</code></pre></div>
 # rm -rf -- '/Users/demo/Library/Caches/Navegador'
 
 echo 'Pronto.'</code></pre></div>
+    <div class="ver-w"><button type="button" class="ver" data-ver aria-expanded="false">{{chevron-down|16}} <span class="ver-a" data-i18n="ver.a">Ver script inteiro</span><span class="ver-b" data-i18n="ver.b">Mostrar menos</span></button></div>
   </div>
 </section>
 
 <section id="sistemas">
   <h2><span data-i18n="so.h">Um core,</span> <em data-i18n="so.h2">três sistemas</em></h2>
+  <div class="dg-m dg2" role="img" aria-label="Diagrama: o app e a CLI usam o airy-core, que fala com Windows, Linux e macOS" data-i18n-aria="dg.d">
+    <span class="dg2-no dg2-app">{{os:tauri|18}}<span>App<small>Tauri</small></span></span>
+    <span class="dg2-no dg2-cli">{{os:terminal|18}}<span>CLI<small data-i18n="dg.cli2">só relatório</small></span></span>
+    <span class="dg2-no dg2-core">{{os:rust|22}}<span><b>airy-core</b><small data-i18n="dg.core">Rust · regras, risco, allowlist</small></span></span>
+    <span class="dg2-no dg2-os dg2-o1">{{os:windows|18}}Windows</span>
+    <span class="dg2-no dg2-os dg2-o2">{{os:linux|18}}Linux</span>
+    <span class="dg2-no dg2-os dg2-o3">{{os:apple|18}}macOS</span>
+    <svg class="dg2-f dg2-f1" viewBox="0 0 600 44" preserveAspectRatio="none" aria-hidden="true"><path d="M150 0V16H450V0M300 16V44"/></svg>
+    <span class="dg2-rot dg2-rot1" aria-hidden="true" data-i18n="dg.usa">usam</span>
+    <svg class="dg2-f dg2-f2" viewBox="0 0 600 44" preserveAspectRatio="none" aria-hidden="true"><path d="M300 0V28M100 44V28H500V44"/></svg>
+    <span class="dg2-rot dg2-rot2" aria-hidden="true" data-i18n="dg.roda">roda em</span>
+  </div>
   <figure class="diagrama">
     <svg viewBox="0 0 960 300" role="img" aria-labelledby="dg-t" aria-describedby="dg-d">
       <title id="dg-t" data-i18n="dg.t">Diagrama: um core em Rust para três sistemas</title>
@@ -275,6 +288,7 @@ echo 'Pronto.'</code></pre></div>
       <tr><th scope="row" data-i18n="so.r4">Script</th><td data-label="Windows">.ps1</td><td data-label="Linux">.sh</td><td data-label="macOS">.sh</td></tr>
     </tbody>
   </table></div>
+  <div class="so-m" data-so-m data-v="w"><div class="segm" role="group" aria-label="Sistema" data-i18n-aria="rv.so"><button type="button" aria-pressed="true" data-v="w">{{os:windows|16}} Windows</button><button type="button" aria-pressed="false" data-v="l">{{os:linux|16}} Linux</button><button type="button" aria-pressed="false" data-v="m">{{os:apple|16}} macOS</button></div><div class="oslist" data-g="w"><div class="ln"><span data-i18n="so.r1">Programas</span><b data-i18n="so.w1">Win32 e AppX</b></div><div class="ln"><span data-i18n="so.r2">Sistema</span><b data-i18n="so.w2">Windows.old, WinSxS, VSS</b></div><div class="ln"><span data-i18n="so.r3">Elevação</span><b data-i18n="so.w3">UAC por ação</b></div><div class="ln"><span data-i18n="so.r4">Script</span><b>.ps1</b></div></div><div class="oslist" data-g="l"><div class="ln"><span data-i18n="so.r1">Programas</span><b data-i18n="so.l1">Sistema e Flatpak</b></div><div class="ln"><span data-i18n="so.r2">Sistema</span><b data-i18n="so.l2">APT, DNF, Pacman, journal</b></div><div class="ln"><span data-i18n="so.r3">Elevação</span><b data-i18n="so.l3">Senha por ação</b></div><div class="ln"><span data-i18n="so.r4">Script</span><b>.sh</b></div></div><div class="oslist" data-g="m"><div class="ln"><span data-i18n="so.r1">Programas</span><b data-i18n="so.m1">Apps .app</b></div><div class="ln"><span data-i18n="so.r2">Sistema</span><b data-i18n="so.m2">Homebrew, Xcode, iOS</b></div><div class="ln"><span data-i18n="so.r3">Elevação</span><b data-i18n="so.m3">Senha por ação</b></div><div class="ln"><span data-i18n="so.r4">Script</span><b>.sh</b></div></div></div>
 </section>
 
 <section id="codigo" class="prova">
@@ -330,9 +344,10 @@ echo 'Pronto.'</code></pre></div>
   <p class="lede" data-dl-estado hidden></p>
   <div class="dl-g" data-dl>
     <article class="dl" data-os="windows"><h3>{{os:windows|26}} Windows <small>x64</small></h3><p>.exe · .msi</p><div class="dl-links" data-links></div></article>
-    <article class="dl" data-os="linux"><h3>{{os:linux|26}} Linux <small>x64</small></h3><p>AppImage · .deb</p><div class="dl-links" data-links></div></article>
+    <article class="dl" data-os="linux"><h3>{{os:linux|26}} Linux <small>x64</small></h3><p>AppImage · .deb</p><div class="dl-links" data-links></div><p class="dl-nota" data-i18n="dl.lin">Dê permissão de execução (<code>chmod +x Airy_*.AppImage</code>) e abra. Não abra com o app Discos.</p></article>
     <article class="dl" data-os="macos"><h3>{{os:apple|26}} macOS <small>Apple Silicon</small></h3><p>.dmg</p><div class="dl-links" data-links></div></article>
   </div>
+  <p class="nota dl-pc">{{monitor|16}} <span data-i18n="dl.pc">O Airy roda no computador. Abra esta página no PC para baixar.</span></p>
   <p class="nota"><a class="lnk" href="https://github.com/Paludett/Airy#desenvolvimento" target="_blank" rel="noopener noreferrer"><span data-i18n="dl.src">Compilar do código</span> {{external-link|14}}</a></p>
 </section>
 

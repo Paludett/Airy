@@ -49,7 +49,7 @@ const EN = {
   q6: "Why does the system warn on first launch?", a6: "The installer isn't signed yet, so the system doesn't recognize the author. The code is open on GitHub for anyone to check. To open it:",
   "ps.wt": "Windows protected your PC", "ps.wi": "More info", "ps.wr": "Run anyway", "ps.wn": "Don't run", "ps.w1": "Click <b>More info</b>.", "ps.w2": "Then <b>Run anyway</b>.",
   "ps.mt": "System Settings", "ps.mp": "Privacy &amp; Security", "ps.mb": "Battery", "ps.mo": "Open Anyway", "ps.m1": "Open <b>System Settings</b> → <b>Privacy &amp; Security</b>.", "ps.m2": "Scroll to the notice and click <b>Open Anyway</b>.", "ps.mold": "Before macOS 15: right-click the app → <b>Open</b> → <b>Open</b>.",
-  "dl.h": "Install", "dl.h2": "on your system", "dl.src": "Build from source",
+  "dl.h": "Install", "dl.h2": "on your system", "dl.src": "Build from source", "dg.cli2": "report only", "dg.usa": "use", "dg.roda": "runs on", "dl.lin": "Make it executable (<code>chmod +x Airy_*.AppImage</code>) and run it. Don't open it with the Disks app.", "dl.pc": "Airy runs on a computer. Open this page on your PC to download.", "ver.a": "View full script", "ver.b": "Show less",
   "fim.a": "See how much space", "fim.b": "comes back to you.", "ft.d": "Open source (MIT), no telemetry.", "ft.proj": "Project", "ft.legal": "Legal", "ft.lic": "MIT license", "ft.ds": "Design system",
 };
 const PT_TITLE = "Airy · Dê ar ao seu PC.", EN_TITLE = "Airy · Give your PC some air.";
@@ -63,6 +63,7 @@ function aplicaLang(l) {
   $$("[data-i18n-aria]").forEach((e) => { const k = e.dataset.i18nAria; e.setAttribute("aria-label", l === "en" && EN[k] ? EN[k] : e.dataset.ptAria); });
   zeroRepinta();
   $$("[data-num]").forEach((e) => (e.textContent = l === "en" ? e.dataset.n : e.dataset.n.replace(".", ",")));
+  $$("[data-label-en]").forEach((e) => { e.dataset.labelPt ??= e.dataset.label; e.dataset.label = l === "en" ? e.dataset.labelEn : e.dataset.labelPt; });
   $("[data-lang-rotulo]").textContent = l === "en" ? "PT" : "EN";
   $("[data-lang]").setAttribute("aria-label", l === "en" ? "PT Português" : "EN English");
   document.title = l === "en" ? EN_TITLE : PT_TITLE;
@@ -74,7 +75,8 @@ $("[data-lang]").addEventListener("click", () => { const l = lang === "en" ? "pt
 const OS_LABEL = { windows: "Windows", linux: "Linux", macos: "macOS" };
 const EXT = { windows: [[/\.exe$/i, ".exe"], [/\.msi$/i, ".msi"]], linux: [[/\.AppImage$/i, "AppImage"], [/\.deb$/i, ".deb"]], macos: [[/\.dmg$/i, ".dmg"]] };
 const ua = (navigator.userAgentData?.platform || navigator.platform || "") + " " + navigator.userAgent;
-const meuSO = /win/i.test(ua) ? "windows" : /mac|iphone|ipad/i.test(ua) ? "macos" : /linux|x11|cros/i.test(ua) && !/android/i.test(ua) ? "linux" : null;
+const movel = navigator.userAgentData?.mobile || /android|iphone|ipad|ipod/i.test(ua) || (/mac/i.test(ua) && navigator.maxTouchPoints > 1);
+const meuSO = movel ? null : /win/i.test(ua) ? "windows" : /mac|iphone|ipad/i.test(ua) ? "macos" : /linux|x11|cros/i.test(ua) && !/android/i.test(ua) ? "linux" : null;
 let release = null; // {tag, data, assets} ou null
 const fmtMB = (b) => (b / 1048576).toFixed(1).replace(lang === "en" ? "," : ".", lang === "en" ? "." : ",") + " MB";
 function ativoDoSO(os) { for (const [re] of EXT[os]) { const a = release?.assets.find((x) => re.test(x.name)); if (a) return a; } return null; }
@@ -87,7 +89,8 @@ function pintaEstado() {
     const txt = $("[data-cta-txt]", el);
     if (el.dataset.cta === "secundario") { el.href = "https://github.com/Paludett/Airy"; txt.textContent = release ? t("Ver no GitHub", "View on GitHub") : t("Acompanhar no GitHub", "Follow on GitHub"); }
     else {
-      el.href = ativo ? ativo.browser_download_url : RELEASES;
+      el.href = movel ? "#download" : ativo ? ativo.browser_download_url : RELEASES;
+      if (movel) { el.removeAttribute("target"); txt.textContent = t("Ver downloads", "See downloads"); return; }
       txt.textContent = nome && !el.hasAttribute("data-curto") ? t(`Baixar para ${nome}`, `Download for ${nome}`) : el.hasAttribute("data-curto") ? t("Baixar", "Download") : t("Baixar o Airy", "Download Airy");
     }
   });
@@ -346,3 +349,14 @@ let zeroRepinta = () => {};
 
 /* idioma inicial (depois de tudo declarado) */
 aplicaLang(localStorage.getItem("airy-lang") || (/^pt/i.test(navigator.language) ? "pt" : "en"));
+
+/* ---------- celular (#147): abas dentro da janela, sistemas, script ---------- */
+(() => {
+  const mq = matchMedia("(max-width:640px)"), tabs = $("[data-tabs=mock]"), jan = tabs?.nextElementSibling, barra = jan && $(".jbar", jan);
+  const poe = () => { if (!tabs || !barra) return; if (mq.matches) barra.after(tabs); else jan.before(tabs); dispatchEvent(new Event("resize")); };
+  poe(); mq.addEventListener("change", poe);
+  const so = $("[data-so-m]");
+  if (so) $$("[data-v]", $(".segm", so)).forEach((b) => b.addEventListener("click", () => { so.dataset.v = b.dataset.v; $$("[data-v]", b.parentElement).forEach((x) => x.setAttribute("aria-pressed", x === b)); }));
+  const ver = $("[data-ver]");
+  ver?.addEventListener("click", () => { const w = ver.closest(".code-w"), ab = w.classList.toggle("aberto"); ver.setAttribute("aria-expanded", ab); });
+})();
