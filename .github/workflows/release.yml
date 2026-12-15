@@ -23,15 +23,18 @@ jobs:
         os: [windows-latest, ubuntu-latest, macos-latest]
     runs-on: ${{ matrix.os }}
     steps:
-      - uses: actions/checkout@v4
-      - uses: dtolnay/rust-toolchain@stable
-      - uses: Swatinem/rust-cache@v2
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # v1
+        with:
+          toolchain: stable
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        if: "!startsWith(github.ref, 'refs/tags/v')"
       - name: Dependências do Tauri (webkit)
         if: runner.os == 'Linux'
         run: |
           sudo apt-get update
           sudo apt-get install -y libwebkit2gtk-4.1-dev libgtk-3-dev libayatana-appindicator3-dev librsvg2-dev libsoup-3.0-dev patchelf
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: 22
           cache: npm
@@ -45,26 +48,13 @@ jobs:
           node <<'JS'
           const fs = require("node:fs");
           const tagged = process.env.GITHUB_REF.startsWith("refs/tags/v");
-          const config = tagged
-            ? { version: process.env.GITHUB_REF_NAME.slice(1) }
-            : { bundle: { createUpdaterArtifacts: false } };
+          const config = { bundle: { createUpdaterArtifacts: false } };
+          if (tagged) config.version = process.env.GITHUB_REF_NAME.slice(1);
           fs.writeFileSync("src-tauri/tauri.release.conf.json", JSON.stringify(config));
           JS
-      - name: Build dos instaladores sem assinatura
-        if: "!startsWith(github.ref, 'refs/tags/v')"
+      - name: Build dos instaladores
         run: npm run tauri build -- --ci --config src-tauri/tauri.release.conf.json
         working-directory: app
-      - name: Build dos instaladores com assinatura do updater
-        if: startsWith(github.ref, 'refs/tags/v')
-        env:
-          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
-          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
-        shell: bash
-        working-directory: app
-        run: |
-          : "${TAURI_SIGNING_PRIVATE_KEY:?Configure o secret TAURI_SIGNING_PRIVATE_KEY}"
-          : "${TAURI_SIGNING_PRIVATE_KEY_PASSWORD:?Configure o secret TAURI_SIGNING_PRIVATE_KEY_PASSWORD}"
-          npm run tauri build -- --ci --config src-tauri/tauri.release.conf.json
       - name: Reunir instaladores e conferir tamanho (< 15 MB, exceto AppImage)
         shell: bash
         run: |
@@ -77,13 +67,29 @@ jobs:
             size=$(wc -c < "$f")
             [ "$size" -lt 15728640 ] || { echo "$f passa de 15 MB ($size bytes)"; exit 1; }
           done
-      - name: Reunir artefatos e assinaturas do updater
-        if: startsWith(github.ref, 'refs/tags/v')
+      - name: Empacotar app para o updater do macOS
+        if: runner.os == 'macOS'
         shell: bash
         run: |
-          find target/release/bundle -type f -iname 'airy*' \
-            \( -name '*.sig' -o -name '*.app.tar.gz' \) -exec cp {} out/ \;
-      - uses: actions/upload-artifact@v4
+          tar -czf out/Airy.app.tar.gz -C target/release/bundle/macos Airy.app
+      - name: Assinar artefatos do updater
+        if: startsWith(github.ref, 'refs/tags/v')
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+        shell: bash
+        working-directory: app
+        run: |
+          : "${TAURI_SIGNING_PRIVATE_KEY:?Configure o secret TAURI_SIGNING_PRIVATE_KEY}"
+          : "${TAURI_SIGNING_PRIVATE_KEY_PASSWORD:?Configure o secret TAURI_SIGNING_PRIVATE_KEY_PASSWORD}"
+          for artifact in ../out/*; do
+            case "$artifact" in
+              *.msi|*.exe|*.AppImage|*.deb|*.app.tar.gz)
+                npm run tauri signer sign -- --app-version "${GITHUB_REF_NAME#v}" "$artifact"
+                ;;
+            esac
+          done
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: instaladores-${{ matrix.os }}
           path: out/*
@@ -97,8 +103,8 @@ jobs:
     permissions:
       contents: write
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/download-artifact@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
         with:
           path: out
           merge-multiple: true
