@@ -19,7 +19,6 @@ const EN = {
   "m.pt": "Permanent deletion: only with an extra confirmation", "m.cta": "Move 3 to the Recycle bin",
   "m.hist": "History", "h.data": "Date", "h.item": "Item", "h.dest": "Destination", "h.rec": "Recovered", "h.d1": "today, 2:02 pm", "h.d2": "yesterday, 7:40 pm", "h.i3": "build folder of test-project", "h.lix": "Recycle bin",
   "m.exemplo": "Sample data.",
-  "fato.a": "Zero files deleted", "fato.b": "without you clicking.", "fato.p": "Untick what you like. Changed your mind? It's in the Recycle bin.",
   "cmp.h": "Where Airy", "cmp.h2": "thinks differently", "cmp.cap": "Comparison between Airy and a typical cleaner", "cmp.c0": "Capability", "cmp.c2": "Typical cleaner",
   "cmp.r1": "Shows before deleting", "cmp.a1": "Always, with risk per item", "cmp.b1": "Varies",
   "cmp.r2": "Where the file goes", "cmp.a2": "Recycle bin by default", "cmp.b2": "Direct deletion",
@@ -38,7 +37,9 @@ const EN = {
   "so.w1": "Win32 and AppX", "so.l1": "System and Flatpak", "so.m1": ".app bundles",
   "so.w2": "Windows.old, WinSxS, VSS", "so.l2": "APT, DNF, Pacman, journal", "so.m2": "Homebrew, Xcode, iOS",
   "so.w3": "UAC per action", "so.l3": "Password per action", "so.m3": "Password per action",
-  "op.h": "Read the code", "op.h2": "that deletes files", "op.mit": "free license", "op.est": "stars on GitHub", "op.rust": "shared by the app and the CLI", "rv.p": "The app exports the script; nothing runs until you remove the #.", "op.d1": "No need to touch the code: in Settings, adjust", "op.d2": "Extra protected", "op.d3": "and", "op.d4": "Folders ignored by the scan", "fv.l": "deleted without confirmation", "fv.b": "Recycle bin", "fv.r": "restore", "op.gh": "view the repository", "op.l1": "the only place that removes files", "op.l2": "what must never be touched",
+  "op.h": "Read the code", "op.h2": "that deletes files", "op.mit": "free license", "op.est": "stars on GitHub", "op.rust": "shared by the app and the CLI", "fato.a": "Lighter,", "fato.b": "your way.", "fato.p": "Tick what can go and free it. The space comes back right away, and changing your mind is one click: everything goes through the Recycle bin.",
+  "z.rot": "Free on SSD", "z.l": "What can go (example)", "z.i1": "7 projects not opened in months", "z.i2": "3 stalled Rust projects", "z.n3": "Docker: build cache", "z.i3": "comes back on the next build", "z.n4": "npm cache", "z.i4": "comes back on the next install", "z.back": "space already back", "z.undo": "Undo",
+  "rv.p": "The app exports the script; nothing runs until you remove the #.", "op.d1": "No need to touch the code: in Settings, adjust", "op.d2": "Extra protected", "op.d3": "and", "op.d4": "Folders ignored by the scan", "op.gh": "view the repository", "op.l1": "the only place that removes files", "op.l2": "what must never be touched",
   "faq.h": "Before", "faq.h2": "you download",
   q1: "Can it delete something important?", a1: "Only what you tick and confirm. By default, everything goes to the Recycle bin.",
   q2: "Can I undo it?", a2: "Yes. While it's in the Recycle bin, restore it from there like any file. Permanent deletion only exists for what regenerates on its own, like caches and builds, and asks for one more confirmation.",
@@ -60,6 +61,7 @@ function aplicaLang(l) {
   raiz.lang = l === "en" ? "en" : "pt-BR";
   $$("[data-i18n]").forEach((e) => { const k = e.dataset.i18n; e.innerHTML = l === "en" && EN[k] !== undefined ? EN[k] : e.dataset.pt; });
   $$("[data-i18n-aria]").forEach((e) => { const k = e.dataset.i18nAria; e.setAttribute("aria-label", l === "en" && EN[k] ? EN[k] : e.dataset.ptAria); });
+  zeroRepinta();
   $$("[data-num]").forEach((e) => (e.textContent = l === "en" ? e.dataset.n : e.dataset.n.replace(".", ",")));
   $("[data-lang-rotulo]").textContent = l === "en" ? "PT" : "EN";
   $("[data-lang]").setAttribute("aria-label", l === "en" ? "PT Português" : "EN English");
@@ -262,6 +264,83 @@ $$(".faq details").forEach((d) => {
     p.animate(abre ? k : k.reverse(), o).finished.catch(() => {}).then(() => { if (!abre) d.open = false; busy = false; });
   });
 });
+
+
+/* ---------- "Mais leve, do seu jeito": liberar solta bolhas de ar, vai para a Lixeira, Desfazer volta; a demonstração roda uma vez ---------- */
+let zeroRepinta = () => {};
+{
+  const card = $("[data-zero]"), itens = $$(".o5-lista li:not([data-lix])", card), caixas = $$("input", card);
+  const lix = $("[data-lix]", card), lixN = $("[data-lix-n]", card), livre = $("[data-livre]", card), delta = $("[data-delta]", card);
+  const sel = $("[data-sel]", card), rot = $("[data-rot]", card), bLib = $("[data-liberar]", card), bDes = $("[data-desfazer]", card), aviso = $("[data-anuncio]", card);
+  const LIVRE = 18, PADRAO = caixas.map((c) => c.checked), cv = $("canvas", card), g = cv.getContext("2d");
+  const gb = (n) => n.toLocaleString(lang === "en" ? "en-US" : "pt-BR", { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+  const eo = (k) => 1 - Math.pow(1 - k, 3), vals = new WeakMap();
+  const conta = (el, ate, suave) => {
+    const de = vals.get(el) ?? ate; vals.set(el, ate); const id = (el._raf = (el._raf || 0) + 1);
+    if (reduz || !suave || de === ate) { el.textContent = gb(ate); return; }
+    const t0 = performance.now(), q = (now) => { if (el._raf !== id) return; const k = Math.min((now - t0) / 650, 1); el.textContent = gb(de + (ate - de) * eo(k)); if (k < 1) requestAnimationFrame(q); };
+    requestAnimationFrame(q);
+  };
+  const pausa = (ms) => new Promise((r) => setTimeout(r, reduz ? 0 : ms));
+  let foi = [], ocupado = false, anim = 0;
+  const marcado = () => caixas.filter((c, i) => c.checked && !foi.includes(i)).reduce((x, c) => x + +c.value, 0);
+  const liberado = () => foi.reduce((x, i) => x + +caixas[i].value, 0);
+  function pinta(suave = true) {
+    const m = marcado(), l = liberado();
+    itens.forEach((li, i) => { $("[data-sz]", li).textContent = gb(+caixas[i].value) + " GB"; });
+    bLib.disabled = m === 0 || ocupado; rot.textContent = m ? t("Liberar ", "Free ") : t("Nada marcado", "Nothing ticked");
+    sel.hidden = !m; sel.textContent = m ? gb(m) + " GB" : "";
+    conta(livre, LIVRE + l, suave);
+    delta.textContent = l ? `+${gb(l)} GB` : ""; delta.classList.toggle("on", l > 0);
+    lixN.textContent = foi.length === 1 ? t("1 item na Lixeira", "1 item in the Recycle bin") : t(`${foi.length} itens na Lixeira`, `${foi.length} items in the Recycle bin`);
+  }
+  zeroRepinta = () => pinta(false);
+  caixas.forEach((c) => c.addEventListener("change", () => pinta()));
+  function bolhas(rows) {
+    if (reduz || !rows.length) return;
+    const r = card.getBoundingClientRect(), dpr = Math.min(devicePixelRatio || 1, 2);
+    cv.width = r.width * dpr; cv.height = r.height * dpr;
+    const cs = getComputedStyle(raiz), cores = [cs.getPropertyValue("--holo-base").trim() || cs.getPropertyValue("--ma").trim(), cs.getPropertyValue("--holo-acento").trim() || cs.getPropertyValue("--mb").trim()];
+    const P = rows.flatMap((li) => { const b = li.getBoundingClientRect(); return Array.from({ length: 12 }, () => ({ x: b.left - r.left + 20 + Math.random() * (b.width - 40), y: b.top - r.top + b.height / 2, s: 1.2 + Math.random() * 1.8, h: 40 + Math.random() * 40, f: Math.random() * 6, d: Math.random() * 0.25, c: cores[(Math.random() * 2) | 0] })); });
+    const t0 = performance.now(), T = 1300;
+    const q = (now) => {
+      const k = (now - t0) / T; g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, r.width, r.height);
+      for (const p of P) {
+        const u = Math.max(0, Math.min(1, (k - p.d) / 0.75)); if (!u) continue;
+        g.globalAlpha = Math.sin(u * Math.PI) * 0.8; g.fillStyle = p.c; g.beginPath();
+        g.arc(p.x + Math.sin(p.f + u * 5) * 4, p.y - p.h * (1 - Math.pow(1 - u, 2)), p.s, 0, 7); g.fill();
+      }
+      if (k < 1) requestAnimationFrame(q); else g.clearRect(0, 0, r.width, r.height);
+    };
+    requestAnimationFrame(q);
+  }
+  const recolhe = (li, sai) => {
+    if (reduz) { li.hidden = sai; return Promise.resolve(); }
+    li.hidden = false; const h = li.offsetHeight, zero = { height: "0px", opacity: 0, paddingTop: 0, paddingBottom: 0, marginTop: "-8px" };
+    return li.animate(sai ? [{ height: h + "px", opacity: 1 }, zero] : [zero, { height: h + "px", opacity: 1 }], { duration: 520, easing: "cubic-bezier(.2,.8,.2,1)" }).finished.then(() => { li.hidden = sai; });
+  };
+  async function liberar() {
+    const novos = caixas.map((c, i) => (c.checked && !foi.includes(i) ? i : -1)).filter((i) => i >= 0); if (!novos.length) return;
+    ocupado = true; pinta(); bolhas(novos.map((i) => itens[i])); await pausa(120);
+    foi = [...foi, ...novos]; pinta();
+    await Promise.all(novos.map((i) => recolhe(itens[i], true)));
+    if (lix.hidden) { lix.hidden = false; if (!reduz) lix.animate([{ opacity: 0, transform: "translateY(4px)" }, { opacity: 1, transform: "none" }], { duration: 400, easing: "ease-out" }); }
+    ocupado = false; pinta(); aviso.textContent = t(`${gb(liberado())} GB liberados. Desfazer disponível.`, `${gb(liberado())} GB freed. Undo available.`);
+  }
+  async function desfazer() {
+    const volta = foi; foi = []; lix.hidden = true; pinta();
+    await Promise.all(volta.map((i) => recolhe(itens[i], false))); aviso.textContent = t("Itens de volta.", "Items back.");
+  }
+  bLib.addEventListener("click", liberar); bDes.addEventListener("click", desfazer);
+  card.addEventListener("pointerdown", () => anim++, { capture: true }); // tocar cancela a demonstração
+  pinta(false);
+  const trava = () => { card.style.minHeight = ""; card.style.minHeight = card.offsetHeight + "px"; }; // liberar não faz a página pular
+  document.fonts?.ready.then(trava); addEventListener("resize", trava);
+  if (!reduz) new IntersectionObserver(async (es, o) => {
+    if (!es.some((e) => e.isIntersecting)) return; o.disconnect();
+    const id = ++anim; await pausa(1100); if (id === anim && !foi.length) liberar();
+  }, { threshold: 0.45 }).observe(card);
+}
 
 /* idioma inicial (depois de tudo declarado) */
 aplicaLang(localStorage.getItem("airy-lang") || (/^pt/i.test(navigator.language) ? "pt" : "en"));

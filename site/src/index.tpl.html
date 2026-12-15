@@ -113,17 +113,20 @@
 
 <section class="faixa fato" id="seguranca">
   <div>
-    <h2><span data-i18n="fato.a">Zero arquivos apagados</span> <em data-i18n="fato.b">sem você clicar.</em></h2>
-    <p class="lede" data-i18n="fato.p">Desmarque o que quiser. Mudou de ideia? Está na Lixeira.</p>
+    <h2><span data-i18n="fato.a">Mais leve,</span> <em data-i18n="fato.b">do seu jeito.</em></h2>
+    <p class="lede" data-i18n="fato.p">Marque o que pode ir e libere. O espaço volta na hora, e mudar de ideia é um clique: tudo passa pela Lixeira.</p>
   </div>
-  <div class="fato-vis" aria-hidden="true">
-    <div class="fv-top"><span class="fv-n">0</span><span class="fv-l" data-i18n="fv.l">apagados sem confirmação</span><span class="fv-sh">{{shield-check|22}}</span></div>
-    <ul class="fv-rows">
-      <li><i class="ck"></i><span data-i18n="r1">Cache do navegador</span><em>2,3 GB</em></li>
-      <li><i class="ck"></i><span data-i18n="r2">Cache do npm</span><em>1,6 GB</em></li>
-      <li><i class="ck"></i><span data-i18n="r3">node_modules de site-antigo</span><em>1,9 GB</em></li>
+  <div class="z-card o5" data-zero>
+    <div class="o5-top"><span class="z-rot" data-i18n="z.rot">Livre no SSD</span><span class="o5-delta" data-delta></span><span class="z-num"><span data-livre>18,0</span><small>GB</small></span></div>
+    <ul class="z-lista o5-lista" aria-label="O que pode sair (exemplo)" data-i18n-aria="z.l">
+    <li><label class="z-item"><input type="checkbox" value="4.2" checked><span class="nm"><b>node_modules</b><small data-i18n="z.i1">7 projetos sem abrir há meses</small></span><span class="sz" data-sz></span></label></li>
+    <li><label class="z-item"><input type="checkbox" value="3.1" checked><span class="nm"><b>target/</b><small data-i18n="z.i2">3 projetos Rust parados</small></span><span class="sz" data-sz></span></label></li>
+    <li><label class="z-item"><input type="checkbox" value="2.6"><span class="nm"><b><span data-i18n="z.n3">Docker: cache de build</span></b><small data-i18n="z.i3">volta no próximo build</small></span><span class="sz" data-sz></span></label></li>
+    <li><label class="z-item"><input type="checkbox" value="1.6" checked><span class="nm"><b><span data-i18n="z.n4">Cache do npm</span></b><small data-i18n="z.i4">volta no próximo install</small></span><span class="sz" data-sz></span></label></li>
+    <li class="o5-lix" data-lix hidden><span class="o5-lix-i">{{trash|16}}</span><span class="nm"><b data-lix-n></b><small data-i18n="z.back">espaço já de volta</small></span><button type="button" class="o5-des" data-desfazer>{{undo-2|16}} <span data-i18n="z.undo">Desfazer</span></button></li>
     </ul>
-    <div class="fv-bin">{{trash|18}} <span data-i18n="fv.b">Lixeira</span><span class="fv-chip">node_modules</span> <span class="fv-back">{{undo-2|16}} <span data-i18n="fv.r">restaurar</span></span></div>
+    <div class="o5-acoes"><button type="button" class="bt" data-liberar><span data-rot></span><span data-sel></span></button></div>
+    <canvas aria-hidden="true"></canvas><p class="sr" aria-live="polite" data-anuncio></p>
   </div>
   <div class="ilu" data-ilu></div>
 </section>
