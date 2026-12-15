@@ -7,7 +7,7 @@ const t = (pt, en) => (lang === "en" ? en : pt);
 /* ---------- idioma ---------- */
 const EN = {
   pular: "Skip to content", "nav.como": "How it works", "nav.so": "Systems", tema: "Toggle theme", holo: "Particle hologram of a computer",
-  h1a: "See everything that will go.", h1b: "Then decide.", lede: "It lists, measures and waits. Nothing goes without your OK.",
+  h1a: "Give your PC", h1b: "some air.", lede: "Old caches, stale builds and forgotten <code>node_modules</code> go. What you use stays.",
   "micro.a": "Free and open source.", "micro.b": "Nothing leaves your PC.",
   tabs: "The 4 steps", janela: "App window (sample data)", "t.1": "Scan", "t.2": "Review", "t.3": "Confirm", "t.4": "Recycle bin and history",
   "m.modo": "Safe mode", "m.achados": "found so far", "m.prog": "Scan",
@@ -39,15 +39,19 @@ const EN = {
   "so.w2": "Windows.old, WinSxS, VSS", "so.l2": "APT, DNF, Pacman, journal", "so.m2": "Homebrew, Xcode, iOS",
   "so.w3": "UAC per action", "so.l3": "Password per action", "so.m3": "Password per action",
   "op.h": "Read the code", "op.h2": "that deletes files", "op.mit": "free license", "op.est": "stars on GitHub", "op.rust": "shared by the app and the CLI", "rv.p": "The app exports the script; nothing runs until you remove the #.", "op.d1": "No need to touch the code: in Settings, adjust", "op.d2": "Extra protected", "op.d3": "and", "op.d4": "Folders ignored by the scan", "fv.l": "deleted without confirmation", "fv.b": "Recycle bin", "fv.r": "restore", "op.gh": "view the repository", "op.l1": "the only place that removes files", "op.l2": "what must never be touched",
-  "faq.h": "Questions", "faq.h2": "worth asking",
-  q1: "Can it delete something important?", a1: "Only what you tick and confirm, and by default it goes to the Recycle bin.",
-  q2: "Does it need administrator rights?", a2: "No. Only the action that requires it asks for a password or UAC.",
-  q3: "Does it send anything to the internet?", a3: "Nothing of yours. It only checks the latest release on GitHub.",
-  q4: "Why does the system warn on first launch?", a4: "The installer isn't signed yet. Windows: More info → Run anyway. macOS: System Settings → Privacy &amp; Security → Open Anyway.",
+  "faq.h": "Before", "faq.h2": "you download",
+  q1: "Can it delete something important?", a1: "Only what you tick and confirm. By default, everything goes to the Recycle bin.",
+  q2: "Can I undo it?", a2: "Yes. While it's in the Recycle bin, restore it from there like any file. Permanent deletion only exists for what regenerates on its own, like caches and builds, and asks for one more confirmation.",
+  q3: "What does it never touch?", a3: "Drivers, runtimes, Steam and performance apps never make the list. To protect something else, use Extra protected in Settings.",
+  q4: "Does it need administrator rights?", a4: "No. Only the action that requires it asks for a password or UAC, when you run it.",
+  q5: "Does it send anything to the internet?", a5: "Nothing of yours. The only connection is the check for the latest version on GitHub.",
+  q6: "Why does the system warn on first launch?", a6: "The installer isn't signed yet, so the system doesn't recognize the author. The code is open on GitHub for anyone to check. To open it:",
+  "ps.wt": "Windows protected your PC", "ps.wi": "More info", "ps.wr": "Run anyway", "ps.wn": "Don't run", "ps.w1": "Click <b>More info</b>.", "ps.w2": "Then <b>Run anyway</b>.",
+  "ps.mt": "System Settings", "ps.mp": "Privacy &amp; Security", "ps.mb": "Battery", "ps.mo": "Open Anyway", "ps.m1": "Open <b>System Settings</b> → <b>Privacy &amp; Security</b>.", "ps.m2": "Scroll to the notice and click <b>Open Anyway</b>.", "ps.mold": "Before macOS 15: right-click the app → <b>Open</b> → <b>Open</b>.",
   "dl.h": "Install", "dl.h2": "on your system", "dl.src": "Build from source",
-  "fim.a": "Run a scan.", "fim.b": "It deletes nothing.", "ft.d": "Open source (MIT), no telemetry.", "ft.proj": "Project", "ft.legal": "Legal", "ft.lic": "MIT license", "ft.ds": "Design system",
+  "fim.a": "See how much space", "fim.b": "comes back to you.", "ft.d": "Open source (MIT), no telemetry.", "ft.proj": "Project", "ft.legal": "Legal", "ft.lic": "MIT license", "ft.ds": "Design system",
 };
-const PT_TITLE = "Airy · Veja tudo o que vai sair. Depois decida.", EN_TITLE = "Airy · See everything that will go. Then decide.";
+const PT_TITLE = "Airy · Dê ar ao seu PC.", EN_TITLE = "Airy · Give your PC some air.";
 $$("[data-i18n]").forEach((e) => (e.dataset.pt = e.innerHTML));
 $$("[data-i18n-aria]").forEach((e) => (e.dataset.ptAria = e.getAttribute("aria-label")));
 $$("[data-num]").forEach((e) => (e.dataset.n = e.textContent));
@@ -246,7 +250,7 @@ if (usaHolo) {
 
 /* FAQ: abre/fecha com altura animada (o vizinho da linha acompanha) */
 $$(".faq details").forEach((d) => {
-  const sm = $("summary", d), p = $("p", d); let busy = false;
+  const sm = $("summary", d), p = $(".o-r", d); let busy = false;
   sm.addEventListener("click", (e) => {
     if (reduz) return;
     e.preventDefault(); if (busy) return; busy = true;

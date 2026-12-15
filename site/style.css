@@ -194,3 +194,24 @@ body{caret-color:transparent}
 @media(prefers-reduced-motion:reduce){.fv-n,.fv-chip,.fv-rows li span,.holo-wrap canvas{animation:none!important}.fv-rows li span{background:none}}
 
 .dica{display:block;margin:14px 0 0;padding:0;border:0;border-radius:0;font-size:14px;color:var(--texto-2)}.dica b{font-weight:600;color:var(--texto)}
+
+/* FAQ: acordeão com passos ilustrados */
+.faq{grid-template-columns:1fr;gap:10px;max-width:none}
+.faq summary{gap:14px;justify-content:flex-start;font-size:19px}.faq summary>span{flex:1}.faq summary .ic:first-child{color:var(--mb);flex:none}
+.faq p{padding-bottom:0}.faq .o-r{overflow:hidden;box-sizing:border-box;padding:0 0 22px 36px;color:var(--texto-2)}.faq .o-r>p{margin:0}
+.o-passos{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:14px;margin-top:16px}
+.o-so{margin:0;border:1px solid var(--linha);border-radius:14px;padding:14px;background:var(--fundo)}
+.o-so figcaption{display:flex;align-items:center;gap:8px;font-weight:600;color:var(--texto);margin:0 0 10px}
+.o-so ol{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:1fr 1fr;gap:10px;counter-reset:p}.o-so ol>li{counter-increment:p}
+.faq .o-so ol>li>p{margin:8px 0 0;font-size:14px;line-height:1.4;color:var(--texto-2)}
+.o-so ol>li>p::before{content:counter(p);display:inline-grid;place-items:center;width:20px;height:20px;border-radius:999px;background:var(--mb);color:#fff;font:600 12px var(--fonte);margin-right:6px;vertical-align:1px}
+.o-so ol>li>p b,.o-obs b{color:var(--texto)}.faq .o-obs{margin:10px 0 0;font-size:13px;color:var(--texto-2)}
+.tela{border-radius:8px;height:116px;padding:10px;font-size:10px;line-height:1.25;display:flex;flex-direction:column;gap:5px;position:relative;overflow:hidden}
+.tela .t{font-size:11px;font-weight:600}.tela .ln{display:block;height:5px;border-radius:3px;background:currentColor;opacity:.35;width:90%}.tela .ln.c{width:60%}
+.tela .alvo{outline:2px solid var(--ma);outline-offset:2px;border-radius:3px}
+.win{background:#1d5fa8;color:#fff}.win u{text-underline-offset:2px;align-self:flex-start;margin-top:2px}.win .bts{margin-top:auto;display:flex;gap:6px;justify-content:flex-end}.win .bts span{padding:3px 6px;border:1px solid rgba(255,255,255,.7);border-radius:2px}
+.mac{background:#ececec;color:#222}[data-tema=escuro] .mac{background:#2b2d33;color:#eee}
+.mac .menu{list-style:none;margin:2px 0 0;padding:4px;border-radius:6px;background:rgba(255,255,255,.9);color:#222;box-shadow:0 4px 14px rgba(0,0,0,.18);width:max-content}.mac .menu li{padding:2px 8px;border-radius:3px}.mac .menu li.alvo{background:#2f6fde;color:#fff;outline:none}
+.mac .dlg{margin:auto;text-align:center;display:grid;gap:5px;justify-items:center}.mac .dlg i{width:22px;height:22px;border-radius:6px;background:linear-gradient(135deg,var(--ma),var(--mb))}.mac .dlg .ln.w1{width:110px}.mac .dlg .ln.w2{width:80px}
+.mac .dlg .bts span{padding:2px 8px;border-radius:4px;background:rgba(127,127,127,.25)}.mac .dlg .bts .alvo{background:#2f6fde;color:#fff;outline:none}
+@media(max-width:560px){.faq .o-r{padding-left:0}}

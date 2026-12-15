@@ -3,10 +3,10 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Airy · Veja tudo o que vai sair. Depois decida.</title>
-<meta name="description" content="O Airy lista, mede e espera: encontra bloatware e arquivos que ocupam espaço no Windows, Linux e macOS, mostra o risco de cada item e só remove o que você confirmar.">
+<title>Airy · Dê ar ao seu PC.</title>
+<meta name="description" content="Caches, builds velhos e node_modules esquecidos saem; o que você usa fica. O Airy mostra o risco de cada item no Windows, Linux e macOS e só remove o que você confirmar.">
 <meta property="og:type" content="website">
-<meta property="og:title" content="Airy · Veja tudo o que vai sair. Depois decida.">
+<meta property="og:title" content="Airy · Dê ar ao seu PC.">
 <meta property="og:description" content="Limpeza de disco com consentimento: lista, risco por item, Lixeira por padrão. Código aberto (MIT), sem telemetria.">
 <meta property="og:image" content="https://paludett.github.io/Airy/assets/og.png">
 <meta property="og:image:width" content="1200"><meta property="og:image:height" content="630">
@@ -38,8 +38,8 @@
 <div class="hs">
 <section class="hero"><div class="hero-in">
   <img class="hero-marca" src="assets/marca.svg" alt="Airy" width="98" height="56">
-  <h1><span data-i18n="h1a">Veja tudo o que vai sair.</span> <strong data-i18n="h1b">Depois decida.</strong></h1>
-  <p class="lede" data-i18n="lede">Lista, mede e espera. Nada sai sem a sua confirmação.</p>
+  <h1><span data-i18n="h1a">Dê ar</span> <strong data-i18n="h1b">ao seu PC.</strong></h1>
+  <p class="lede" data-i18n="lede">Caches, builds velhos e <code>node_modules</code> esquecidos saem. O que você usa fica.</p>
   <div class="ctas" data-ctas>
     <a class="btn big" href="https://github.com/Paludett/Airy/releases/latest" target="_blank" rel="noopener noreferrer" data-cta="primario">{{download}} <span data-cta-txt>Baixar o Airy</span></a>
     <a class="btn sec big" href="https://github.com/Paludett/Airy" target="_blank" rel="noopener noreferrer" data-cta="secundario"><span data-cta-txt>Acompanhar no GitHub</span></a>
@@ -296,12 +296,29 @@ echo 'Pronto.'</code></pre></div>
 </section>
 
 <section id="faq">
-  <h2><span data-i18n="faq.h">Perguntas</span> <em data-i18n="faq.h2">que vale fazer</em></h2>
+  <h2><span data-i18n="faq.h">Antes</span> <em data-i18n="faq.h2">de baixar</em></h2>
   <div class="faq">
-    <details><summary><span data-i18n="q1">Pode apagar algo importante?</span>{{chevron-down|22}}</summary><p data-i18n="a1">Só o que você marcar e confirmar, e por padrão vai para a Lixeira.</p></details>
-    <details><summary><span data-i18n="q2">Precisa de administrador?</span>{{chevron-down|22}}</summary><p data-i18n="a2">Não. Só a ação que exige pede senha ou UAC.</p></details>
-    <details><summary><span data-i18n="q3">Manda algo para a internet?</span>{{chevron-down|22}}</summary><p data-i18n="a3">Nada seu. Só consulta a última release no GitHub.</p></details>
-    <details><summary><span data-i18n="q4">Por que o sistema avisa na primeira abertura?</span>{{chevron-down|22}}</summary><p data-i18n="a4">O instalador ainda não é assinado. Windows: Mais informações → Executar assim mesmo. macOS: Ajustes do Sistema → Privacidade e Segurança → Abrir Mesmo Assim.</p></details>
+    <details><summary>{{shield-check|22}}<span data-i18n="q1">Pode apagar algo importante?</span>{{chevron-down|22}}</summary><div class="o-r"><p data-i18n="a1">Só o que você marcar e confirmar. Por padrão, tudo vai para a Lixeira.</p></div></details>
+    <details><summary>{{undo-2|22}}<span data-i18n="q2">Dá para desfazer?</span>{{chevron-down|22}}</summary><div class="o-r"><p data-i18n="a2">Sim. Enquanto estiver na Lixeira, restaure por lá como qualquer arquivo. Exclusão definitiva só existe para o que se refaz sozinho, como caches e builds, e pede uma confirmação a mais.</p></div></details>
+    <details><summary>{{lock|22}}<span data-i18n="q3">O que ele nunca toca?</span>{{chevron-down|22}}</summary><div class="o-r"><p data-i18n="a3">Drivers, runtimes, Steam e apps de desempenho nunca entram na lista. Para proteger mais alguma coisa, use Protegidos extras em Configurações.</p></div></details>
+    <details><summary>{{key|22}}<span data-i18n="q4">Precisa de administrador?</span>{{chevron-down|22}}</summary><div class="o-r"><p data-i18n="a4">Não. Só a ação que exige pede senha ou UAC, na hora de executar.</p></div></details>
+    <details><summary>{{globe|22}}<span data-i18n="q5">Manda algo para a internet?</span>{{chevron-down|22}}</summary><div class="o-r"><p data-i18n="a5">Nada seu. A única conexão é a consulta da versão mais recente no GitHub.</p></div></details>
+    <details><summary>{{triangle-alert|22}}<span data-i18n="q6">Por que o sistema avisa na primeira abertura?</span>{{chevron-down|22}}</summary><div class="o-r"><p data-i18n="a6">O instalador ainda não é assinado, então o sistema não reconhece o autor. O código está aberto no GitHub para quem quiser conferir. Para abrir:</p>
+      <div class="o-passos">
+        <figure class="o-so"><figcaption>{{os:windows|18}} Windows</figcaption>
+          <ol>
+            <li><div class="tela win" aria-hidden="true"><span class="t" data-i18n="ps.wt">O Windows protegeu o computador</span><span class="ln"></span><span class="ln c"></span><u class="alvo" data-i18n="ps.wi">Mais informações</u></div><p data-i18n="ps.w1">Clique em <b>Mais informações</b>.</p></li>
+            <li><div class="tela win" aria-hidden="true"><span class="t" data-i18n="ps.wt">O Windows protegeu o computador</span><span class="ln"></span><span class="ln c"></span><div class="bts"><span class="alvo" data-i18n="ps.wr">Executar assim mesmo</span><span data-i18n="ps.wn">Não executar</span></div></div><p data-i18n="ps.w2">Depois em <b>Executar assim mesmo</b>.</p></li>
+          </ol>
+        </figure>
+        <figure class="o-so"><figcaption>{{os:apple|18}} macOS 15+</figcaption>
+          <ol>
+            <li><div class="tela mac" aria-hidden="true"><span class="t" data-i18n="ps.mt">Ajustes do Sistema</span><ul class="menu"><li>Wi-Fi</li><li class="alvo" data-i18n="ps.mp">Privacidade e Segurança</li><li data-i18n="ps.mb">Bateria</li></ul></div><p data-i18n="ps.m1">Abra <b>Ajustes do Sistema</b> → <b>Privacidade e Segurança</b>.</p></li>
+            <li><div class="tela mac" aria-hidden="true"><div class="dlg"><i></i><span class="ln w1"></span><span class="ln c w2"></span><div class="bts"><span class="alvo" data-i18n="ps.mo">Abrir Mesmo Assim</span></div></div></div><p data-i18n="ps.m2">Role até o aviso e clique em <b>Abrir Mesmo Assim</b>.</p></li>
+          </ol>
+          <p class="o-obs" data-i18n="ps.mold">Antes do macOS 15: botão direito no app → <b>Abrir</b> → <b>Abrir</b>.</p>
+        </figure>
+      </div></div></details>
   </div>
 </section>
 
@@ -318,7 +335,7 @@ echo 'Pronto.'</code></pre></div>
 
 <section class="fim">
   <img src="assets/marca.svg" alt="" width="240" height="137" aria-hidden="true">
-  <h2><span data-i18n="fim.a">Rode uma varredura.</span> <em data-i18n="fim.b">Ela não apaga nada.</em></h2>
+  <h2><span data-i18n="fim.a">Veja quanto espaço</span> <em data-i18n="fim.b">volta para você.</em></h2>
   <a class="btn big" href="https://github.com/Paludett/Airy/releases/latest" target="_blank" rel="noopener noreferrer" data-cta="primario">{{download}} <span data-cta-txt>Baixar o Airy</span></a>
 </section>
 </main>
