@@ -31,9 +31,74 @@ fn env_dir(var: &str) -> Option<PathBuf> {
         .filter(|p| !p.as_os_str().is_empty())
 }
 
-/// String entre aspas simples no PowerShell (aspas internas são duplicadas).
-fn ps_str(s: &str) -> String {
-    format!("'{}'", s.replace('\'', "''"))
+/// Literal PowerShell em uma linha, inclusive quando a origem contém quebras.
+pub(super) fn ps_str(s: &str) -> String {
+    let mut literal = String::from("'");
+    let mut composto = false;
+    for c in s.chars() {
+        match c {
+            '\'' | '\u{2018}'..='\u{201b}' => {
+                literal.push(c);
+                literal.push(c);
+            }
+            '\n' | '\r' | '\0' | '\u{85}' | '\u{2028}' | '\u{2029}' => {
+                use std::fmt::Write;
+                write!(literal, "'+[char]{}+'", u32::from(c)).unwrap();
+                composto = true;
+            }
+            _ => literal.push(c),
+        }
+    }
+    literal.push('\'');
+    if composto {
+        format!("({literal})")
+    } else {
+        literal
+    }
+}
+
+/// Conteúdo de um literal PowerShell com aspas duplas.
+pub(super) fn ps_escapar_duplas(s: &str) -> String {
+    let mut escapado = String::with_capacity(s.len());
+    for c in s.chars() {
+        if matches!(c, '`' | '$' | '"' | '\u{201c}'..='\u{201e}') {
+            escapado.push('`');
+        }
+        escapado.push(c);
+    }
+    escapado
+}
+
+/// Caminho absoluto calculado na máquina que executa o script.
+pub(super) fn ps_exe(nome: &str) -> String {
+    format!(
+        "(Join-Path -Path ([Environment]::SystemDirectory) -ChildPath {})",
+        ps_str(nome)
+    )
+}
+
+#[cfg(windows)]
+pub(super) fn diretorio_sistema() -> Option<PathBuf> {
+    use std::ffi::OsString;
+    use std::os::windows::ffi::OsStringExt;
+    use windows_sys::Win32::System::SystemInformation::GetSystemDirectoryW;
+
+    let mut buf = [0; 260];
+    // SAFETY: o buffer comporta o número de unidades UTF-16 passado à API.
+    let n = unsafe { GetSystemDirectoryW(buf.as_mut_ptr(), buf.len() as u32) } as usize;
+    (n > 0 && n < buf.len())
+        .then(|| PathBuf::from(OsString::from_wide(&buf[..n])))
+        .filter(|p| p.is_absolute())
+}
+
+#[cfg(not(windows))]
+fn diretorio_sistema() -> Option<PathBuf> {
+    None
+}
+
+fn powershell_exe() -> Option<PathBuf> {
+    let dir = diretorio_sistema()?.join(r"WindowsPowerShell\v1.0");
+    super::resolver_em(&[&dir], "powershell.exe").ok()
 }
 
 fn ps_path(p: &Path) -> String {
@@ -404,35 +469,61 @@ fn listar_vhdx() -> Vec<super::vhdx::DiscoVhdx> {
     v
 }
 
-/// Monta o comando de desinstalação. Prefere a versão "silenciosa" quando existe.
+/// Só MSI gera um comando de remoção. Os demais recebem orientações comentadas.
 fn comando_desinstalar(p: &ProgramaInstalado) -> Vec<String> {
-    let base = if !p.quiet_uninstall.trim().is_empty() {
-        p.quiet_uninstall.trim()
-    } else {
-        p.uninstall.trim()
-    };
-    if base.is_empty() {
+    let linhas = [p.quiet_uninstall.trim(), p.uninstall.trim()];
+    if let Some(guid) = linhas.into_iter().find_map(product_code_msi) {
         return vec![format!(
-            "# (sem comando no registro) winget uninstall --name {}",
-            ps_str(&p.nome)
+            "Start-Process -FilePath {} -ArgumentList '/x {guid} /qb' -Wait",
+            ps_exe("msiexec.exe")
         )];
     }
-    if base.to_lowercase().contains("msiexec") {
-        if let Some(guid) = extrair_guid(base) {
-            // /x = desinstalar (o registro costuma trazer /I, que abre o "modificar")
-            return vec![format!(
-                "Start-Process msiexec.exe -ArgumentList '/x {} /qb' -Wait",
-                guid
-            )];
-        }
+
+    let mut comandos = vec!["# Use Configurações > Aplicativos para desinstalar.".into()];
+    if let Some(base) = linhas.into_iter().find(|s| !s.is_empty()) {
+        comandos.push(format!("# Registro (informativo): {}", ps_str(base)));
     }
-    vec![format!("cmd /c {}", ps_str(base))]
+    let nome = p.nome.trim();
+    if !nome.is_empty() {
+        comandos.push(format!("# winget uninstall --name {}", ps_str(nome)));
+    }
+    comandos
 }
 
-fn extrair_guid(s: &str) -> Option<&str> {
-    let ini = s.find('{')?;
-    let fim = s[ini..].find('}')? + ini;
-    Some(&s[ini..=fim])
+fn product_code_msi(s: &str) -> Option<&str> {
+    let (exe, args) = if let Some(aspado) = s.strip_prefix('"') {
+        let (exe, resto) = aspado.split_once('"')?;
+        if !resto.starts_with(char::is_whitespace) {
+            return None;
+        }
+        (exe, resto)
+    } else {
+        s.split_once(char::is_whitespace)?
+    };
+    let nome = exe.rsplit(['\\', '/']).next()?;
+    if !nome.eq_ignore_ascii_case("msiexec.exe") && !nome.eq_ignore_ascii_case("msiexec") {
+        return None;
+    }
+
+    let args = args.trim_start();
+    let (opcao, resto) = args.split_at_checked(2)?;
+    if !opcao.eq_ignore_ascii_case("/i") && !opcao.eq_ignore_ascii_case("/x") {
+        return None;
+    }
+    let resto = resto.trim_start();
+    let (guid, sufixo) = resto.split_at_checked(38)?;
+    if !sufixo.is_empty() && !sufixo.starts_with(char::is_whitespace) {
+        return None;
+    }
+    guid.bytes()
+        .enumerate()
+        .all(|(i, c)| match i {
+            0 => c == b'{',
+            37 => c == b'}',
+            9 | 14 | 19 | 24 => c == b'-',
+            _ => c.is_ascii_hexdigit(),
+        })
+        .then_some(guid)
 }
 
 #[derive(Deserialize)]
@@ -450,7 +541,10 @@ Get-AppxPackage | Select-Object Name,InstallLocation,IsFramework,NonRemovable,\
 @{n='SignatureKind';e={\"$($_.SignatureKind)\"}} | ConvertTo-Json -Compress";
 
 fn listar_appx() -> Vec<AppLoja> {
-    let Ok(out) = Command::new("powershell")
+    let Some(exe) = powershell_exe() else {
+        return Vec::new();
+    };
+    let Ok(out) = Command::new(exe)
         .args(["-NoProfile", "-NonInteractive", "-Command", PS_APPX])
         .output()
     else {
@@ -1230,9 +1324,10 @@ fn varrer_sistema() -> Vec<Item> {
         vec![Some(ctx.sysdrive.join("Windows.old"))],
         Risco::Seguro,
         "Você perde a opção de voltar pra versão anterior do Windows. Use a Limpeza de Disco.",
-        Some(vec![
-            "cleanmgr /d C:   # marque \"Instalações anteriores do Windows\"".into(),
-        ]),
+        Some(vec![format!(
+            "& {} /d C:   # marque \"Instalações anteriores do Windows\"",
+            ps_exe("cleanmgr.exe")
+        )]),
     );
     let n = it.len();
     add(
@@ -1243,7 +1338,7 @@ fn varrer_sistema() -> Vec<Item> {
         vec![Some(ctx.sysdrive.join("hiberfil.sys"))],
         Risco::Revisar,
         "Desativa hibernar e a Inicialização Rápida. No notebook, decida se usa.",
-        Some(vec!["powercfg -h off".into()]),
+        Some(vec![format!("& {} -h off", ps_exe("powercfg.exe"))]),
     );
     if let Some(i) = it.get_mut(n) {
         i.acao_admin = Some(AcaoAdmin::DesativarHibernacao);
@@ -1256,7 +1351,10 @@ fn varrer_sistema() -> Vec<Item> {
         tamanho: None,
         risco: Risco::Seguro,
         nota: "Nunca apague a pasta WinSxS na mão. O DISM remove só versões substituídas.".into(),
-        comandos: vec!["Dism.exe /Online /Cleanup-Image /StartComponentCleanup".into()],
+        comandos: vec![format!(
+            "& {} /Online /Cleanup-Image /StartComponentCleanup",
+            ps_exe("Dism.exe")
+        )],
         caminhos: Vec::new(),
         so_conteudo: false,
         acao_admin: Some(AcaoAdmin::DismCleanup),
@@ -1274,7 +1372,10 @@ fn varrer_sistema() -> Vec<Item> {
         tamanho: None,
         risco: Risco::Cuidado,
         nota: "Depois disso você NÃO consegue desinstalar atualizações já instaladas.".into(),
-        comandos: vec!["Dism.exe /Online /Cleanup-Image /StartComponentCleanup /ResetBase".into()],
+        comandos: vec![format!(
+            "& {} /Online /Cleanup-Image /StartComponentCleanup /ResetBase",
+            ps_exe("Dism.exe")
+        )],
         caminhos: Vec::new(),
         so_conteudo: false,
         acao_admin: Some(AcaoAdmin::DismResetBase),
@@ -1292,10 +1393,7 @@ fn varrer_sistema() -> Vec<Item> {
 /// Espaço dos pontos de restauração (`vssadmin list shadowstorage`, só leitura). Sem admin
 /// o vssadmin falha e o item some.
 fn vss_usado() -> Option<u64> {
-    let exe = env_dir("SystemRoot")
-        .unwrap_or_else(|| PathBuf::from(r"C:\Windows"))
-        .join("System32")
-        .join("vssadmin.exe");
+    let exe = diretorio_sistema()?.join("vssadmin.exe");
     let saida = super::saida_com_timeout(
         exe.to_str()?,
         &["list", "shadowstorage"],
@@ -1314,8 +1412,8 @@ fn pastas_so_informar(ctx: &Ctx, it: &mut Vec<Item>, vss: Option<u64>) {
             "Armazenamento de cópias de sombra",
             "Não apague arquivos do System Volume Information. Reduza o limite em Proteção do sistema ou pelo comando.",
             vec![
-                "vssadmin list shadowstorage".into(),
-                "vssadmin resize shadowstorage /for=C: /on=C: /maxsize=10GB".into(),
+                format!("& {} list shadowstorage", ps_exe("vssadmin.exe")),
+                format!("& {} resize shadowstorage /for=C: /on=C: /maxsize=10GB", ps_exe("vssadmin.exe")),
             ],
         );
         i.tamanho = Some(b);
@@ -1419,7 +1517,7 @@ impl Plataforma for Windows {
                 c("#  Tire o '#' do começo SÓ das linhas que você quer executar."),
                 c("#"),
                 c("#  Como rodar (PowerShell como administrador):"),
-                c("#    powershell -ExecutionPolicy Bypass -File .\\comandos-limpeza.ps1"),
+                c("#    powershell -NoProfile -ExecutionPolicy Bypass -File .\\comandos-limpeza.ps1"),
                 c("# ====================================================================="),
                 c("#Requires -RunAsAdministrator"),
                 String::new(),
@@ -1437,10 +1535,10 @@ impl Plataforma for Windows {
 
     /// `net session` só funciona com privilégio elevado.
     fn is_admin(&self) -> bool {
-        if !cfg!(windows) {
+        let Some(dir) = diretorio_sistema() else {
             return false;
-        }
-        Command::new("net")
+        };
+        Command::new(dir.join("net.exe"))
             .arg("session")
             .stdout(Stdio::null())
             .stderr(Stdio::null())
@@ -1453,19 +1551,32 @@ impl Plataforma for Windows {
         std::env::var("COMPUTERNAME").unwrap_or_else(|_| "este PC".into())
     }
 
+    #[cfg(windows)]
     fn data_hora(&self) -> String {
-        Command::new("powershell")
-            .args([
-                "-NoProfile",
-                "-NonInteractive",
-                "-Command",
-                "Get-Date -Format 'dd/MM/yyyy HH:mm'",
-            ])
-            .output()
-            .ok()
-            .map(|o| String::from_utf8_lossy(&o.stdout).trim().to_string())
-            .filter(|s| !s.is_empty())
-            .unwrap_or_else(|| "data desconhecida".into())
+        use windows_sys::Win32::Foundation::SYSTEMTIME;
+        use windows_sys::Win32::System::SystemInformation::GetLocalTime;
+
+        let mut hora = SYSTEMTIME {
+            wYear: 0,
+            wMonth: 0,
+            wDayOfWeek: 0,
+            wDay: 0,
+            wHour: 0,
+            wMinute: 0,
+            wSecond: 0,
+            wMilliseconds: 0,
+        };
+        // SAFETY: a API escreve a hora local na estrutura válida.
+        unsafe { GetLocalTime(&mut hora) };
+        format!(
+            "{:02}/{:02}/{:04} {:02}:{:02}",
+            hora.wDay, hora.wMonth, hora.wYear, hora.wHour, hora.wMinute
+        )
+    }
+
+    #[cfg(not(windows))]
+    fn data_hora(&self) -> String {
+        "data desconhecida".into()
     }
 
     fn pastas_ide(&self) -> crate::ferramentas::PastasIde {
@@ -1537,7 +1648,7 @@ impl Plataforma for Windows {
             return Err("elevação só no Windows".into());
         }
         // caminho absoluto em %SystemRoot%\\System32, nunca só o nome (PATH)
-        let sys32 = Ctx::novo().windir.join("System32");
+        let sys32 = diretorio_sistema().ok_or("diretório do sistema indisponível")?;
         let programa = super::resolver_em(&[&sys32], programa)?;
         let programa = programa.to_string_lossy();
         let lista = args.iter().map(|a| ps_str(a)).collect::<Vec<_>>().join(",");
@@ -1546,8 +1657,7 @@ impl Plataforma for Windows {
             ps_str(&programa),
             lista
         );
-        let ps_dir = Ctx::novo().windir.join(r"System32\WindowsPowerShell\v1.0");
-        let ps = super::resolver_em(&[&ps_dir], "powershell.exe")?;
+        let ps = powershell_exe().ok_or("PowerShell do sistema indisponível")?;
         match super::codigo_com_timeout(
             &ps.to_string_lossy(),
             &["-NoProfile", "-NonInteractive", "-Command", &script],
@@ -1816,24 +1926,116 @@ mod testes {
             .all(|i| i.tamanho.unwrap_or(0) > 0 && i.caminhos.is_empty()));
     }
 
+    const GUID_MSI: &str = "{a1234567-0123-4567-89AB-0123456789ab}";
+
     #[test]
     fn msi_vira_x_com_guid() {
-        let c = comando_desinstalar(&prog("MsiExec.exe /I{ABC-123}", ""));
+        for registro in [
+            format!("MsiExec.exe /I{GUID_MSI}"),
+            format!(r#""C:\Windows\System32\msiexec.exe" /x {GUID_MSI} /quiet"#),
+        ] {
+            let c = comando_desinstalar(&prog(&registro, ""));
+            assert_eq!(
+                c,
+                vec![format!(
+                    "Start-Process -FilePath {} -ArgumentList '/x {GUID_MSI} /qb' -Wait",
+                    ps_exe("msiexec.exe")
+                )]
+            );
+        }
+    }
+
+    #[test]
+    fn msi_invalido_e_desinstalador_generico_sao_informativos() {
+        for registro in [
+            "MsiExec.exe /X{ABC-123}".into(),
+            "MsiExec.exe /X{ABC'123}".into(),
+            format!("MsiExec.exe /I{GUID_MSI}extra"),
+            format!("outro.exe /I{GUID_MSI} msiexec"),
+            format!("msiexec.exe /package {GUID_MSI}"),
+            "uninstall.exe /S\r\n‘nome’".into(),
+        ] {
+            let c = comando_desinstalar(&prog("normal.exe", &registro));
+            assert!(c.iter().all(|linha| linha.starts_with('#')));
+            assert!(c[1].contains(&ps_str(&registro)));
+            assert!(c.iter().all(|linha| linha.lines().count() == 1));
+        }
+    }
+
+    #[test]
+    fn desinstalador_generico_sugere_winget_com_nome_escapado() {
+        let mut p = prog("uninstall.exe", "");
+        p.nome = "App d’Arte".into();
         assert_eq!(
-            c,
-            vec!["Start-Process msiexec.exe -ArgumentList '/x {ABC-123} /qb' -Wait"]
+            comando_desinstalar(&p).last().unwrap(),
+            "# winget uninstall --name 'App d’’Arte'"
         );
+
+        p.nome = "  ".into();
+        assert!(comando_desinstalar(&p)
+            .iter()
+            .all(|c| !c.contains("winget")));
     }
 
     #[test]
-    fn prefere_desinstalacao_silenciosa() {
-        let c = comando_desinstalar(&prog("a.exe", "b.exe /S"));
-        assert_eq!(c, vec!["cmd /c 'b.exe /S'"]);
+    fn aspas_powershell_sao_escapadas() {
+        assert_eq!(ps_str("'‘’‚‛"), "'''‘‘’’‚‚‛‛'");
+        assert_eq!(ps_escapar_duplas("`$\"“”„"), "```$`\"`“`”`„");
+        assert_eq!(ps_str("a\r\nb"), "('a'+[char]13+''+[char]10+'b')");
     }
 
     #[test]
-    fn aspas_simples_sao_duplicadas() {
-        assert_eq!(ps_str("it's"), "'it''s'");
+    fn caminho_do_perfil_falso_entra_como_literal_no_script() {
+        let perfil = tempfile::tempdir().unwrap();
+        let arq = perfil.path().join("a'‘’‚‛$`.zip");
+        fs::write(&arq, b"teste").unwrap();
+        let item = info_sem_caminho("Teste", "", "", vec![cmd_remover(&arq)]);
+        let destino = perfil.path().join("comandos-limpeza.ps1");
+        crate::script::gerar(&[item], &Windows, &destino).unwrap();
+        let texto = fs::read_to_string(destino).unwrap();
+        assert!(texto.lines().any(|linha| {
+            linha.starts_with("# Remove-Item -LiteralPath '")
+                && linha.ends_with("a''‘‘’’‚‚‛‛$`.zip' -Recurse -Force")
+        }));
+        assert!(arq.is_file());
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn powershell_preserva_aspas_e_metacaracteres() {
+        let perfil = tempfile::tempdir().unwrap();
+        let teste = perfil.path().join("literais.ps1");
+        let simples = "'‘’‚‛$`\r\n";
+        let duplas = "\"“”„$`";
+        let script = format!(
+            "\u{feff}\
+             [Console]::OutputEncoding = [Text.Encoding]::UTF8\n\
+             [Console]::Write({})\n\
+             [Console]::Write(\"{}\")",
+            ps_str(simples),
+            ps_escapar_duplas(duplas)
+        );
+        fs::write(&teste, script).unwrap();
+        let output = Command::new(powershell_exe().unwrap())
+            .args([
+                "-NoProfile",
+                "-NonInteractive",
+                "-ExecutionPolicy",
+                "Bypass",
+                "-File",
+            ])
+            .arg(teste)
+            .output()
+            .unwrap();
+        assert!(
+            output.status.success(),
+            "{}",
+            String::from_utf8_lossy(&output.stderr)
+        );
+        assert_eq!(
+            String::from_utf8(output.stdout).unwrap(),
+            format!("{simples}{duplas}")
+        );
     }
 
     /// Só compila e roda no Windows (CI `windows-latest`): exercita winreg de verdade.
