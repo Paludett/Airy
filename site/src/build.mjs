@@ -14,7 +14,7 @@ async function dados(n) {
 }
 const svg = (node, s) => `<svg class="ic" width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${node.map(([t, a]) => `<${t} ${Object.entries(a).filter(([k]) => k !== "key").map(([k, v]) => `${k}="${v}"`).join(" ")}/>`).join("")}</svg>`;
 let html = fs.readFileSync(path.join(aqui, "index.tpl.html"), "utf8");
-const chips = ["hard-drive", "package", "folder-git-2", "history", "layers", "zap", "cpu", "file-text"];
+const chips = [];
 const marcas = [...html.matchAll(/\{\{([^}]+)\}\}/g)].map((m) => m[1]);
 for (const raw of new Set(marcas)) {
   let out;
