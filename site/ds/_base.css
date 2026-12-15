@@ -1,6 +1,6 @@
-@font-face { font-family: "Sarabun"; font-weight: 200; font-style: normal; font-display: swap; src: url("assets/sarabun-200-latin.woff2") format("woff2"); }
-@font-face { font-family: "Sarabun"; font-weight: 400; font-style: normal; font-display: swap; src: url("assets/sarabun-400-latin.woff2") format("woff2"); }
-@font-face { font-family: "Sarabun"; font-weight: 600; font-style: normal; font-display: swap; src: url("assets/sarabun-600-latin.woff2") format("woff2"); }
+@font-face { font-family: "Sarabun"; font-weight: 200; font-style: normal; font-display: swap; src: url("../assets/sarabun-200-latin.woff2") format("woff2"); }
+@font-face { font-family: "Sarabun"; font-weight: 400; font-style: normal; font-display: swap; src: url("../assets/sarabun-400-latin.woff2") format("woff2"); }
+@font-face { font-family: "Sarabun"; font-weight: 600; font-style: normal; font-display: swap; src: url("../assets/sarabun-600-latin.woff2") format("woff2"); }
 :root{color-scheme:light;--fundo:#f6fafe;--painel:rgba(255,255,255,.72);--linha:rgba(0,0,0,.1);--texto:#000;--texto-2:#4a4b4c;--pf:#000;--pt:#fff;--ma:#d4219c;--mb:#6d28d9;--seguro:#1f7a55;--revisar:#946300;--cuidado:#b3263e;--sombra:0 8px 32px rgba(0,0,0,.06);--fonte:"Sarabun",system-ui,sans-serif;--mono:ui-monospace,"Cascadia Mono",Consolas,monospace}
 :root[data-tema=escuro]{color-scheme:dark;--fundo:#16181d;--painel:rgba(30,32,38,.72);--linha:rgba(255,255,255,.1);--texto:#e6ebf1;--texto-2:#b4bcc8;--pf:#fff;--pt:#000;--ma:#ff6ad5;--mb:#a78bfa;--seguro:#4cc38a;--revisar:#e0a82e;--cuidado:#f06b80;--sombra:0 8px 32px rgba(0,0,0,.4)}
 *{box-sizing:border-box}html{scroll-behavior:smooth}body{margin:0;font:400 17px/1.6 var(--fonte);background:var(--fundo);color:var(--texto)}
