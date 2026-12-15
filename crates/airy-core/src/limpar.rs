@@ -924,6 +924,38 @@ mod testes {
     }
 
     #[test]
+    #[cfg(unix)]
+    fn biblioteca_steam_que_e_symlink_continua_limpavel() {
+        let c = cena();
+        let (steam, lib2) = crate::steam::testes::cena(&c.sis);
+        // biblioteca movida para outro disco: o caminho do vdf é um link para a pasta real
+        let real = c.fora.join("SteamLibrary");
+        fs::rename(&lib2, &real).unwrap();
+        std::os::unix::fs::symlink(&real, &lib2).unwrap();
+        let raizes: Vec<PathBuf> = crate::steam::raizes(&steam);
+        // a allowlist já nasce real: o core (que recusa raiz-link) aceita
+        assert!(raizes.contains(&real.join("steamapps/common")));
+        let velho = lib2.join("steamapps/common/Velho2");
+        assert!(crate::util::dentro_de(&raizes, &velho));
+        let amb = Ambiente {
+            raizes: &raizes,
+            usuario: Some(&c.home),
+            rem: &c.fake,
+            elevar: &c.elev,
+            processos: &|| Ok(Vec::new()),
+            gog: &|| None,
+        };
+        let r = executar(
+            &[plano("s", vec![velho.clone()], Destino::Lixeira, false)],
+            false,
+            &amb,
+        );
+        assert!(r.itens[0].ok, "{:?}", r.itens[0].erro);
+        assert!(!real.join("steamapps/common/Velho2").exists());
+        assert!(real.join("steamapps/common/JogoB").exists());
+    }
+
+    #[test]
     fn so_conteudo_mantem_a_pasta_e_arquivo_sai_inteiro() {
         let c = cena();
         fs::write(c.sis.join("a"), vec![0u8; 100]).unwrap();

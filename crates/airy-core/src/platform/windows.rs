@@ -1686,9 +1686,11 @@ impl Plataforma for Windows {
         r.extend(pasta_steam().iter().flat_map(|s| crate::steam::raizes(s)));
         let (manifestos, epic, gog) = pastas_launchers();
         let extras = crate::launchers::bibliotecas_extras;
-        r.extend(extras(&crate::launchers::epic_instalados(&manifestos)));
-        r.extend(extras(&gog_registrados().unwrap_or_default()));
-        r.extend([epic, gog]);
+        let libs = extras(&crate::launchers::epic_instalados(&manifestos))
+            .into_iter()
+            .chain(extras(&gog_registrados().unwrap_or_default()))
+            .chain([epic, gog]);
+        r.extend(crate::launchers::raizes_reais(libs));
         r
     }
 
