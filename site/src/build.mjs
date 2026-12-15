@@ -16,7 +16,7 @@ const svg = (node, s) => `<svg class="ic" width="${s}" height="${s}" viewBox="0 
 let html = fs.readFileSync(path.join(aqui, "index.tpl.html"), "utf8");
 const chips = [];
 const osd = (n) => fs.readFileSync(path.join(aqui, "icons", n + ".txt"), "utf8").trim();
-const sprite = `<svg class="sprite" aria-hidden="true" focusable="false">${["windows", "linux", "apple"].map((n) => `<symbol id="os-${n}" viewBox="0 0 24 24"><path fill="currentColor" d="${osd(n)}"/></symbol>`).join("")}</svg>`;
+const sprite = `<svg class="sprite" aria-hidden="true" focusable="false">${["windows", "linux", "apple", "tauri", "rust", "github", "osi"].map((n) => `<symbol id="os-${n}" viewBox="0 0 24 24"><path fill="currentColor" d="${osd(n)}"/></symbol>`).join("")}<symbol id="os-terminal" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m4 17 6-6-6-6"/><path d="M12 19h8"/></g></symbol><symbol id="os-download" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m7 10 5 5 5-5"/><path d="M12 15V3"/></g></symbol></svg>`;
 const marcas = [...html.matchAll(/\{\{([^}]+)\}\}/g)].map((m) => m[1]);
 for (const raw of new Set(marcas)) {
   let out;

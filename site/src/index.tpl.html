@@ -115,6 +115,15 @@
     <h2><span data-i18n="fato.a">Zero arquivos apagados</span> <em data-i18n="fato.b">sem você clicar.</em></h2>
     <p class="lede" data-i18n="fato.p">Desmarque o que quiser. Mudou de ideia? Está na Lixeira.</p>
   </div>
+  <div class="fato-vis" aria-hidden="true">
+    <div class="fv-top"><span class="fv-n">0</span><span class="fv-l" data-i18n="fv.l">apagados sem confirmação</span><span class="fv-sh">{{shield-check|22}}</span></div>
+    <ul class="fv-rows">
+      <li><i class="ck"></i><span data-i18n="r1">Cache do navegador</span><em>2,3 GB</em></li>
+      <li><i class="ck"></i><span data-i18n="r2">Cache do npm</span><em>1,6 GB</em></li>
+      <li><i class="ck"></i><span data-i18n="r3">node_modules de site-antigo</span><em>1,9 GB</em></li>
+    </ul>
+    <div class="fv-bin">{{trash|18}} <span data-i18n="fv.b">Lixeira</span> <span class="fv-back">{{undo-2|16}} <span data-i18n="fv.r">restaurar</span></span></div>
+  </div>
   <div class="ilu" data-ilu></div>
 </section>
 
@@ -122,13 +131,13 @@
   <h2><span data-i18n="cmp.h">Onde o Airy</span> <em data-i18n="cmp.h2">pensa diferente</em></h2>
   <div class="tabela-w"><table class="cmp">
     <caption class="sr" data-i18n="cmp.cap">Comparação entre o Airy e um cleaner comum</caption>
-    <thead><tr><th scope="col" data-i18n="cmp.c0">Capacidade</th><th scope="col">Airy</th><th scope="col" data-i18n="cmp.c2">Cleaner comum</th></tr></thead>
+    <thead><tr><th scope="col" data-i18n="cmp.c0">Capacidade</th><th scope="col" class="air"><img src="assets/marca.svg" alt="Airy" height="22"></th><th scope="col" data-i18n="cmp.c2">Cleaner comum</th></tr></thead>
     <tbody>
-      <tr><th scope="row" data-i18n="cmp.r1">Mostra antes de apagar</th><td data-label="Airy" data-i18n="cmp.a1">Sempre, com risco por item</td><td data-label="Cleaner comum" data-i18n="cmp.b1">Varia</td></tr>
-      <tr><th scope="row" data-i18n="cmp.r2">Destino do arquivo</th><td data-label="Airy" data-i18n="cmp.a2">Lixeira por padrão</td><td data-label="Cleaner comum" data-i18n="cmp.b2">Exclusão direta</td></tr>
-      <tr><th scope="row" data-i18n="cmp.r3">Seus dados</th><td data-label="Airy" data-i18n="cmp.a3">Ficam no PC</td><td data-label="Cleaner comum" data-i18n="cmp.b3">Depende</td></tr>
-      <tr><th scope="row" data-i18n="cmp.r4">Drivers e runtimes</th><td data-label="Airy" data-i18n="cmp.a4">Protegidos</td><td data-label="Cleaner comum" data-i18n="cmp.b4">Às vezes na lista</td></tr>
-      <tr><th scope="row" data-i18n="cmp.r5">Script para revisar</th><td data-label="Airy" data-i18n="cmp.a5">.sh / .ps1 comentado</td><td data-label="Cleaner comum" data-i18n="cmp.b5">Raro</td></tr>
+      <tr><th scope="row"><span class="rh">{{search|18}} <span data-i18n="cmp.r1">Mostra antes de apagar</span></span></th><td class="air" data-label="Airy"><span class="v">{{check|16}}</span> <span data-i18n="cmp.a1">Sempre, com risco por item</span></td><td class="out" data-label="Cleaner comum"><span class="v">{{minus|16}}</span> <span data-i18n="cmp.b1">Varia</span></td></tr>
+      <tr><th scope="row"><span class="rh">{{trash|18}} <span data-i18n="cmp.r2">Destino do arquivo</span></span></th><td class="air" data-label="Airy"><span class="v">{{check|16}}</span> <span data-i18n="cmp.a2">Lixeira por padrão</span></td><td class="out" data-label="Cleaner comum"><span class="v">{{minus|16}}</span> <span data-i18n="cmp.b2">Exclusão direta</span></td></tr>
+      <tr><th scope="row"><span class="rh">{{lock|18}} <span data-i18n="cmp.r3">Seus dados</span></span></th><td class="air" data-label="Airy"><span class="v">{{check|16}}</span> <span data-i18n="cmp.a3">Ficam no PC</span></td><td class="out" data-label="Cleaner comum"><span class="v">{{minus|16}}</span> <span data-i18n="cmp.b3">Depende</span></td></tr>
+      <tr><th scope="row"><span class="rh">{{shield-check|18}} <span data-i18n="cmp.r4">Drivers e runtimes</span></span></th><td class="air" data-label="Airy"><span class="v">{{check|16}}</span> <span data-i18n="cmp.a4">Protegidos</span></td><td class="out" data-label="Cleaner comum"><span class="v">{{minus|16}}</span> <span data-i18n="cmp.b4">Às vezes na lista</span></td></tr>
+      <tr><th scope="row"><span class="rh">{{file-code|18}} <span data-i18n="cmp.r5">Script para revisar</span></span></th><td class="air" data-label="Airy"><span class="v">{{check|16}}</span> <span data-i18n="cmp.a5">.sh / .ps1 comentado</span></td><td class="out" data-label="Cleaner comum"><span class="v">{{minus|16}}</span> <span data-i18n="cmp.b5">Raro</span></td></tr>
     </tbody></table></div>
 </section>
 
@@ -244,15 +253,15 @@ echo 'Pronto.'</code></pre></div>
       <title id="dg-t" data-i18n="dg.t">Diagrama: um core em Rust para três sistemas</title>
       <desc id="dg-d" data-i18n="dg.d">O app e a CLI usam o mesmo airy-core, que fala com Windows, Linux e macOS por uma interface comum.</desc>
       <g class="fios" fill="none" stroke-width="1.5"><path d="M240 62 C 240 110, 480 90, 480 138"/><path d="M720 62 C 720 110, 480 90, 480 138"/><path d="M480 192 C 480 230, 160 220, 160 250"/><path d="M480 192 L 480 250"/><path d="M480 192 C 480 230, 800 220, 800 250"/></g>
-      <g class="no"><rect x="150" y="26" width="180" height="36" rx="10"/><text x="240" y="49" text-anchor="middle" data-i18n="dg.app">App (Tauri)</text>
-      <rect x="630" y="26" width="180" height="36" rx="10"/><text x="720" y="49" text-anchor="middle" data-i18n="dg.cli">CLI (só relatório)</text></g>
-      <g class="no core"><rect x="360" y="138" width="240" height="54" rx="14"/><text x="480" y="162" text-anchor="middle">airy-core</text><text x="480" y="180" text-anchor="middle" class="sub" data-i18n="dg.core">Rust · regras, risco, allowlist</text></g>
+      <g class="no"><rect x="150" y="26" width="180" height="36" rx="10"/><use href="#os-tauri" x="172" y="34" width="20" height="20" class="ol"/><text x="256" y="49" text-anchor="middle" data-i18n="dg.app">App (Tauri)</text>
+      <rect x="630" y="26" width="180" height="36" rx="10"/><use href="#os-terminal" x="646" y="34" width="20" height="20" class="ol"/><text x="736" y="49" text-anchor="middle" data-i18n="dg.cli">CLI (só relatório)</text></g>
+      <g class="no core"><rect x="360" y="138" width="240" height="54" rx="14"/><use href="#os-rust" x="376" y="151" width="28" height="28" class="ol"/><text x="498" y="162" text-anchor="middle">airy-core</text><text x="498" y="180" text-anchor="middle" class="sub" data-i18n="dg.core">Rust · regras, risco, allowlist</text></g>
       <g class="no"><rect x="40" y="250" width="240" height="40" rx="10"/><use href="#os-windows" x="92" y="259" width="22" height="22" class="ol"/><text x="170" y="275" text-anchor="middle">Windows</text>
       <rect x="360" y="250" width="240" height="40" rx="10"/><use href="#os-linux" x="425" y="259" width="22" height="22" class="ol"/><text x="494" y="275" text-anchor="middle">Linux</text>
       <rect x="680" y="250" width="240" height="40" rx="10"/><use href="#os-apple" x="745" y="259" width="22" height="22" class="ol"/><text x="816" y="275" text-anchor="middle">macOS</text></g>
     </svg>
   </figure>
-  <div class="tabela-w"><table class="cmp so">
+  <div class="tabela-w so-w"><table class="cmp so">
     <caption class="sr" data-i18n="so.cap">O que muda por sistema</caption>
     <thead><tr><th scope="col"><span class="sr" data-i18n="so.c0">Item</span></th><th scope="col"><span class="os-h">{{os:windows|20}} Windows</span></th><th scope="col"><span class="os-h">{{os:linux|20}} Linux</span></th><th scope="col"><span class="os-h">{{os:apple|20}} macOS</span></th></tr></thead>
     <tbody>
@@ -267,23 +276,30 @@ echo 'Pronto.'</code></pre></div>
 <section id="codigo" class="prova">
   <h2><span data-i18n="op.h">Leia o código</span> <em data-i18n="op.h2">que apaga arquivos</em></h2>
   <div class="prova-g">
-    <p class="fato-l"><b>MIT</b><span data-i18n="op.mit">licença livre</span></p>
-    <p class="fato-l" data-stars-card hidden><b>{{star|18}} <span data-stars-n2></span></b><span data-i18n="op.est">estrelas no GitHub</span></p>
-    <p class="fato-l"><b>Rust</b><span data-i18n="op.rust">core compartilhado pelo app e pela CLI</span></p>
+    <div class="pc"><span class="pi">{{os:osi|44}}</span><b>MIT</b><span data-i18n="op.mit">licença livre</span></div>
+    <div class="pc"><span class="pi">{{os:rust|44}}</span><b>Rust</b><span data-i18n="op.rust">core compartilhado pelo app e pela CLI</span></div>
+    <a class="pc pc-a" href="https://github.com/Paludett/Airy" rel="noopener"><span class="pi">{{os:github|44}}</span><b>GitHub</b><span><span data-stars-card hidden>{{star|14}} <span data-stars-n2></span> · </span><span data-i18n="op.gh">ver o repositório</span></span><span class="go">{{external-link|16}}</span></a>
   </div>
-  <ul class="lista">
-    <li><a class="lnk" href="https://github.com/Paludett/Airy/blob/main/crates/airy-core/src/limpar.rs" rel="noopener">crates/airy-core/src/limpar.rs {{external-link|14}}</a> <span data-i18n="op.l1">o único lugar que remove arquivos</span></li>
-    <li><a class="lnk" href="https://github.com/Paludett/Airy/blob/main/crates/airy-core/src/denylist.rs" rel="noopener">crates/airy-core/src/denylist.rs {{external-link|14}}</a> <span data-i18n="op.l2">o que nunca pode ser tocado</span></li>
-  </ul>
+  <div class="codigo-g">
+    <pre class="cod" aria-label="Trecho de crates/airy-core/src/denylist.rs"><code><span class="c">// denylist.rs: nunca tocar</span>
+<span class="k">const</span> NOMES: &amp;[&amp;<span class="k">str</span>] = &amp;[
+    <span class="s">"cookies"</span>, <span class="s">".ssh"</span>, <span class="s">".gnupg"</span>,
+    <span class="s">"winsxs"</span>, <span class="s">"userdata"</span>, <span class="c">// ...</span>
+];</code></pre>
+    <ul class="lista arq">
+      <li><a class="lnk" href="https://github.com/Paludett/Airy/blob/main/crates/airy-core/src/limpar.rs" rel="noopener"><span class="fi">{{file-code|22}}</span><span><b>limpar.rs</b><small data-i18n="op.l1">o único lugar que remove arquivos</small></span>{{external-link|14}}</a></li>
+      <li><a class="lnk" href="https://github.com/Paludett/Airy/blob/main/crates/airy-core/src/denylist.rs" rel="noopener"><span class="fi">{{file-code|22}}</span><span><b>denylist.rs</b><small data-i18n="op.l2">o que nunca pode ser tocado</small></span>{{external-link|14}}</a></li>
+    </ul>
+  </div>
 </section>
 
 <section id="faq">
   <h2><span data-i18n="faq.h">Perguntas</span> <em data-i18n="faq.h2">que vale fazer</em></h2>
   <div class="faq">
-    <details><summary data-i18n="q1">Pode apagar algo importante?</summary><p data-i18n="a1">Só o que você marcar e confirmar, e por padrão vai para a Lixeira.</p></details>
-    <details><summary data-i18n="q2">Precisa de administrador?</summary><p data-i18n="a2">Não. Só a ação que exige pede senha ou UAC.</p></details>
-    <details><summary data-i18n="q3">Manda algo para a internet?</summary><p data-i18n="a3">Nada seu. Só consulta a última release no GitHub.</p></details>
-    <details><summary data-i18n="q4">Por que o sistema avisa na primeira abertura?</summary><p data-i18n="a4">O instalador ainda não é assinado. Windows: Mais informações → Executar assim mesmo. macOS: botão direito → Abrir.</p></details>
+    <details><summary><span data-i18n="q1">Pode apagar algo importante?</span>{{chevron-down|22}}</summary><p data-i18n="a1">Só o que você marcar e confirmar, e por padrão vai para a Lixeira.</p></details>
+    <details><summary><span data-i18n="q2">Precisa de administrador?</span>{{chevron-down|22}}</summary><p data-i18n="a2">Não. Só a ação que exige pede senha ou UAC.</p></details>
+    <details><summary><span data-i18n="q3">Manda algo para a internet?</span>{{chevron-down|22}}</summary><p data-i18n="a3">Nada seu. Só consulta a última release no GitHub.</p></details>
+    <details><summary><span data-i18n="q4">Por que o sistema avisa na primeira abertura?</span>{{chevron-down|22}}</summary><p data-i18n="a4">O instalador ainda não é assinado. Windows: Mais informações → Executar assim mesmo. macOS: botão direito → Abrir.</p></details>
   </div>
 </section>
 

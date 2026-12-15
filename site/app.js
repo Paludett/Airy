@@ -38,7 +38,7 @@ const EN = {
   "so.w1": "Win32 and AppX", "so.l1": "System and Flatpak", "so.m1": ".app bundles",
   "so.w2": "Windows.old, WinSxS, VSS", "so.l2": "APT, DNF, Pacman, journal", "so.m2": "Homebrew, Xcode, iOS",
   "so.w3": "UAC per action", "so.l3": "Password per action", "so.m3": "Password per action",
-  "op.h": "Read the code", "op.h2": "that deletes files", "op.mit": "free license", "op.est": "stars on GitHub", "op.rust": "shared by the app and the CLI", "op.l1": "the only place that removes files", "op.l2": "what must never be touched",
+  "op.h": "Read the code", "op.h2": "that deletes files", "op.mit": "free license", "op.est": "stars on GitHub", "op.rust": "shared by the app and the CLI", "fv.l": "deleted without confirmation", "fv.b": "Recycle bin", "fv.r": "restore", "op.gh": "view the repository", "op.l1": "the only place that removes files", "op.l2": "what must never be touched",
   "faq.h": "Questions", "faq.h2": "worth asking",
   q1: "Can it delete something important?", a1: "Only what you tick and confirm, and by default it goes to the Recycle bin.",
   q2: "Does it need administrator rights?", a2: "No. Only the action that requires it asks for a password or UAC.",
@@ -97,11 +97,9 @@ function pintaEstado() {
     c.classList.toggle("sugerido", c.dataset.os === meuSO);
     const box = $("[data-links]", c); box.replaceChildren();
     const achados = release ? EXT[c.dataset.os].map(([re, rot]) => [release.assets.find((x) => re.test(x.name)), rot]).filter(([a]) => a) : [];
-    if (!achados.length) { const b = document.createElement("a"); b.className = "btn sec"; b.href = RELEASES; b.rel = "noopener"; b.textContent = t("Baixar", "Download"); box.append(b); return; }
-    for (const [a, rot] of achados) {
-      const b = document.createElement("a"); b.className = "btn sec"; b.href = a.browser_download_url; b.rel = "noopener";
-      b.textContent = `${rot} · ${fmtMB(a.size)}`; box.append(b);
-    }
+    const mk = (href, txt) => { const b = document.createElement("a"); b.className = "btn"; b.href = href; b.rel = "noopener"; b.innerHTML = '<svg class="ic" width="16" height="16" aria-hidden="true"><use href="#os-download"/></svg>'; b.append(txt); box.append(b); };
+    if (!achados.length) return mk(RELEASES, t("Baixar", "Download"));
+    for (const [a, rot] of achados) mk(a.browser_download_url, `${rot} · ${fmtMB(a.size)}`);
   });
 }
 const api = (p) => fetch("https://api.github.com/repos/Paludett/Airy" + p, { headers: { Accept: "application/vnd.github+json" } }).then((r) => (r.ok ? r.json() : null)).catch(() => null);
