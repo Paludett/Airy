@@ -192,3 +192,5 @@ body{caret-color:transparent}
 @keyframes fvchip{0%,52%{max-width:0;opacity:0;padding:2px 0}58%,78%{max-width:11em;opacity:1;padding:2px 10px}84%,100%{max-width:0;opacity:0;padding:2px 0}}
 .fv-back{animation-name:fvback2!important}@keyframes fvback2{0%,70%{opacity:.7;transform:none}76%,82%{opacity:1;transform:scale(1.15)}90%,100%{opacity:.7;transform:none}}
 @media(prefers-reduced-motion:reduce){.fv-n,.fv-chip,.fv-rows li span,.holo-wrap canvas{animation:none!important}.fv-rows li span{background:none}}
+
+.dica{display:block;margin:14px 0 0;padding:0;border:0;border-radius:0;font-size:14px;color:var(--texto-2)}.dica b{font-weight:600;color:var(--texto)}
