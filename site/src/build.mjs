@@ -27,5 +27,10 @@ for (const raw of new Set(marcas)) {
   else { const [n, s] = raw.split("|"); out = svg(await dados(n), Number(s || 20)); }
   html = html.split(`{{${raw}}}`).join(out);
 }
+// cache busting: ?v=<hash curto do conteúdo> em CSS/JS (o GitHub Pages guarda cache por ~10 min)
+const crypto = await import("node:crypto");
+const lê = (f) => { try { return fs.readFileSync(path.join(aqui, "..", f)); } catch { return ""; } };
+const v = crypto.createHash("sha1").update(["style.css", "app.js", "theme.js", "assets/holo3d.js"].map(lê).join("\n")).digest("hex").slice(0, 8);
+html = html.replace('<html lang="pt-BR">', `<html lang="pt-BR" data-v="${v}">`).replace('src="theme.js"', `src="theme.js?v=${v}"`).replace('href="style.css"', `href="style.css?v=${v}"`).replace('src="app.js"', `src="app.js?v=${v}"`);
 fs.writeFileSync(path.join(aqui, "../index.html"), html);
 console.log("site/index.html", html.length, "bytes");

@@ -17,3 +17,5 @@ Página estática. Publicada pelo `.github/workflows/pages.yml`, que gera `index
 - `ds/` reaproveita `site/assets/` (fontes, marca, capturas).
 - Local (rode os dois comandos acima antes): `python3 -m http.server $WEB_PORT --directory site`.
 - Sem analytics, sem CDN, sem fontes externas. Única requisição externa: `api.github.com` (última release, para os links de download; sem release → "Em breve").
+
+- Cache: o `build.mjs` grava `?v=<hash>` (conteúdo de style.css, app.js, theme.js e holo3d.js) nos links do `index.html` e em `data-v` (usado no import do holo), para o GitHub Pages não servir arquivos velhos.

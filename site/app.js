@@ -242,7 +242,7 @@ if (usaHolo) {
     if (holo3d) return holo3d.pausa(!vis);
     if (!vis) return;
     try {
-      const { montar } = await import("./assets/holo3d.js");
+      const { montar } = await import("./assets/holo3d.js?v=" + (raiz.dataset.v || ""));
       holo3d = montar(wrap, false, () => { holo3d?.dispose(); holo3d = null; canvas.hidden = false; desenha2d(); });
       canvas.hidden = true; aoRolar();
     } catch { canvas.hidden = false; desenha2d(); }

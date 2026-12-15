@@ -217,3 +217,6 @@ body{caret-color:transparent}
 @media(max-width:860px){.z-card{justify-self:stretch;max-width:none}}
 @media(prefers-reduced-motion:reduce){.o5-delta,.z-item,.z-item input,.z-item input::after,.z-item .sz{transition:none}}
 .o5-acoes .bt{gap:.35em;display:inline-flex}.z-item small,.o5-lix small{font-family:var(--fonte)}
+
+.faq details[open] summary .ic:first-child{animation:pulo .45s cubic-bezier(.34,1.56,.64,1)}@keyframes pulo{50%{transform:scale(1.25)}}
+@media(prefers-reduced-motion:reduce){.faq details[open] summary .ic:first-child{animation:none}}
