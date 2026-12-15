@@ -49,7 +49,7 @@ const EN = {
   q6: "Why does the system warn on first launch?", a6: "The installer isn't signed yet, so the system doesn't recognize the author. The code is open on GitHub for anyone to check. To open it:",
   "ps.wt": "Windows protected your PC", "ps.wi": "More info", "ps.wr": "Run anyway", "ps.wn": "Don't run", "ps.w1": "Click <b>More info</b>.", "ps.w2": "Then <b>Run anyway</b>.",
   "ps.mt": "System Settings", "ps.mp": "Privacy &amp; Security", "ps.mb": "Battery", "ps.mo": "Open Anyway", "ps.m1": "Open <b>System Settings</b> → <b>Privacy &amp; Security</b>.", "ps.m2": "Scroll to the notice and click <b>Open Anyway</b>.", "ps.mold": "Before macOS 15: right-click the app → <b>Open</b> → <b>Open</b>.",
-  "dl.h": "Install", "dl.h2": "on your system", "dl.src": "Build from source",
+  "dl.h": "Install", "dl.h2": "on your system", "dl.src": "Build from source", "dl.lin": "Make it executable (<code>chmod +x Airy_*.AppImage</code>) and run it. Don't open it with the Disks app.", "dl.pc": "Airy runs on a computer. Open this page on your PC to download.", "ver.a": "View full script", "ver.b": "Show less",
   "fim.a": "See how much space", "fim.b": "comes back to you.", "ft.d": "Open source (MIT), no telemetry.", "ft.proj": "Project", "ft.legal": "Legal", "ft.lic": "MIT license", "ft.ds": "Design system",
 };
 const PT_TITLE = "Airy · Dê ar ao seu PC.", EN_TITLE = "Airy · Give your PC some air.";
@@ -349,3 +349,14 @@ let zeroRepinta = () => {};
 
 /* idioma inicial (depois de tudo declarado) */
 aplicaLang(localStorage.getItem("airy-lang") || (/^pt/i.test(navigator.language) ? "pt" : "en"));
+
+/* ---------- celular (#147): abas dentro da janela, sistemas, script ---------- */
+(() => {
+  const mq = matchMedia("(max-width:640px)"), tabs = $("[data-tabs=mock]"), jan = tabs?.nextElementSibling, barra = jan && $(".jbar", jan);
+  const poe = () => { if (!tabs || !barra) return; if (mq.matches) barra.after(tabs); else jan.before(tabs); dispatchEvent(new Event("resize")); };
+  poe(); mq.addEventListener("change", poe);
+  const so = $("[data-so-m]");
+  if (so) $$("[data-v]", $(".segm", so)).forEach((b) => b.addEventListener("click", () => { so.dataset.v = b.dataset.v; $$("[data-v]", b.parentElement).forEach((x) => x.setAttribute("aria-pressed", x === b)); }));
+  const ver = $("[data-ver]");
+  ver?.addEventListener("click", () => { const w = ver.closest(".code-w"), ab = w.classList.toggle("aberto"); ver.setAttribute("aria-expanded", ab); });
+})();
