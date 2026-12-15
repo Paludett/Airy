@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Airy · Espaço de volta, sem susto</title>
+<meta name="description" content="Airy encontra bloatware e arquivos que ocupam espaço no Windows, Linux e macOS, mostra o risco de cada item e só remove o que você confirmar.">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self'; img-src 'self' data:; script-src 'self'; connect-src https://api.github.com; media-src 'self'; base-uri 'self'; form-action 'none'">
+<link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+<link rel="preload" href="assets/sarabun-400-latin.woff2" as="font" type="font/woff2" crossorigin>
+<script src="theme.js"></script>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="bg" aria-hidden="true"></div>
+<a class="pular" href="#conteudo" data-i18n="pular">Pular para o conteúdo</a>
+<header class="nav">
+  <a class="brand" href="#"><img src="assets/marca.svg" alt="Airy" width="56" height="32"></a>
+  <nav aria-label="Principal">
+    <a href="#recursos" data-i18n="nav.recursos">Recursos</a>
+    <a href="#seguranca" data-i18n="nav.seg">Segurança</a>
+    <a href="#sistemas" data-i18n="nav.so">Sistemas</a>
+    <a href="#download" data-i18n="nav.dl">Download</a>
+    <a href="https://github.com/Paludett/Airy" rel="noopener">GitHub</a>
+  </nav>
+  <div class="nav-r">
+    <button class="ghost" data-tema-toggle type="button" aria-label="Alternar tema" data-i18n-aria="tema">{{sun}}</button>
+    <button class="ghost" data-lang type="button" aria-label="Idioma">{{languages}} <span data-lang-rotulo>EN</span></button>
+    <a class="btn" href="#download" data-baixar>{{download}} <span data-i18n="baixar">Baixar</span></a>
+  </div>
+</header>
+<main id="conteudo">
+<section class="hero" id="hero">
+  <div class="hero-pin">
+    <div class="holo-wrap" data-holo-wrap>
+      <canvas class="holo" data-holo width="640" height="480" role="img" aria-label="Holograma de partículas de um computador" data-i18n-aria="holo"></canvas>
+    </div>
+    <div class="hero-txt">
+      <p class="eyebrow">{{sparkles|16}} <span data-i18n="hero.eyebrow">Limpeza com consentimento</span></p>
+      <h1><span data-i18n="hero.h1a">Espaço de volta.</span><br><em data-i18n="hero.h1b">Sem susto.</em></h1>
+      <p class="lede" data-i18n="hero.lede">Nada é apagado sem a sua confirmação. Windows, Linux e macOS.</p>
+      <div class="cta"><a class="btn big" href="#download" data-cta>{{download}} <span data-cta-txt data-i18n="hero.cta">Baixar o Airy</span></a>
+      <span class="os">{{monitor|16}} Windows · {{terminal|16}} Linux · {{apple|16}} macOS</span></div>
+      <div class="gb" aria-live="off"><b data-gb>0</b><span data-i18n="hero.gb">GB liberados (exemplo)</span></div>
+    </div>
+  </div>
+</section>
+
+<section class="faixa" id="seguranca">
+  <p class="eyebrow" data-i18n="cmp.eyebrow">Por que confiar</p>
+  <h2><span data-i18n="cmp.h">Cleaner comum</span> <span class="x">×</span> Airy</h2>
+  <div class="cmp">
+    <div class="cmp-l"><span class="no">{{x}} <span data-i18n="cmp.n1">Apaga direto, sem mostrar</span></span><span class="sim">{{check}} <span data-i18n="cmp.s1">Dry-run e confirmação</span></span></div>
+    <div class="cmp-l"><span class="no">{{x}} <span data-i18n="cmp.n2">Manda seus dados para a nuvem</span></span><span class="sim">{{check}} <span data-i18n="cmp.s2">100% local, sem telemetria</span></span></div>
+    <div class="cmp-l"><span class="no">{{x}} <span data-i18n="cmp.n3">Mexe em drivers e runtimes</span></span><span class="sim">{{check}} <span data-i18n="cmp.s3">Itens protegidos nunca aparecem</span></span></div>
+    <div class="cmp-l"><span class="no">{{x}} <span data-i18n="cmp.n4">Exclusão de vez</span></span><span class="sim">{{check}} <span data-i18n="cmp.s4">Lixeira por padrão</span></span></div>
+  </div>
+</section>
+
+<section id="recursos">
+  <p class="eyebrow" data-i18n="rec.eyebrow">Recursos</p>
+  <h2 data-i18n="rec.h">Feito para você confiar</h2>
+  <div class="chips" aria-hidden="true">{{chips}}</div>
+  <div class="grid">
+    <article class="card">{{disc:scan-search}}<h3 data-i18n="c1.t">Varredura ao vivo</h3><p data-i18n="c1.d">O contador de GB sobe enquanto o Airy procura caches, downloads velhos e arquivos gigantes.</p></article>
+    <article class="card">{{disc:shield-check}}<h3 data-i18n="c2.t">Risco por item</h3><p data-i18n="c2.d">Cada sugestão vem com selo: seguro, revisar ou cuidado.</p></article>
+    <article class="card">{{disc:eye}}<h3 data-i18n="c3.t">Dry-run primeiro</h3><p data-i18n="c3.d">Mostra o que sairia e quanto liberaria antes de tocar em qualquer arquivo.</p></article>
+    <article class="card">{{disc:trash}}<h3 data-i18n="c4.t">Lixeira por padrão</h3><p data-i18n="c4.d">Exclusão definitiva só para o que se regenera, com confirmação extra.</p></article>
+    <article class="card">{{disc:lock}}<h3 data-i18n="c5.t">Itens protegidos</h3><p data-i18n="c5.d">Drivers, runtimes e Steam nunca viram sugestão.</p></article>
+    <article class="card">{{disc:folder-git-2}}<h3 data-i18n="c6.t">Projetos de dev</h3><p data-i18n="c6.d"><code>node_modules</code> e <code>target/</code> antigos, com a data do último uso.</p></article>
+    <article class="card">{{disc:history}}<h3 data-i18n="c7.t">Histórico</h3><p data-i18n="c7.d">Cada limpeza fica registrada para você conferir depois.</p></article>
+    <article class="card">{{disc:wifi-off}}<h3 data-i18n="c8.t">100% local</h3><p data-i18n="c8.d">Sem telemetria, sem conta, sem nuvem.</p></article>
+  </div>
+  <div class="shots">
+    <figure class="janela"><div class="jbar"><i></i><i></i><i></i></div><picture><img data-tema-img="varredura" src="assets/varredura-escuro.webp" width="900" height="640" alt="Tela de varredura do Airy com o holograma do computador" loading="lazy"></picture><figcaption>{{scan-search|16}} <span data-i18n="shot1">Varredura</span></figcaption></figure>
+    <figure class="janela"><div class="jbar"><i></i><i></i><i></i></div><img src="assets/resultados-escuro.webp" width="900" height="640" alt="Resultados com risco por item" loading="lazy"><figcaption>{{layers|16}} <span data-i18n="shot2">Resultados com risco por item</span></figcaption></figure>
+    <figure class="janela"><div class="jbar"><i></i><i></i><i></i></div><img src="assets/confirmacao-escuro.webp" width="900" height="640" alt="Confirmação antes de apagar" loading="lazy"><figcaption>{{shield-check|16}} <span data-i18n="shot3">Confirmação antes de apagar</span></figcaption></figure>
+  </div>
+  <p class="nota" data-i18n="shot.nota">Capturas com dados de exemplo.</p>
+</section>
+
+<section id="sistemas" class="pontos">
+  <p class="eyebrow" data-i18n="so.eyebrow">Um core, três sistemas</p>
+  <h2 data-i18n="so.h">Regras de cada sistema</h2>
+  <div class="grid tres">
+    <article class="card os-card">{{disc:monitor}}<h3>Windows</h3><ul class="lista"><li>{{check|16}} <span data-i18n="so.w1">Registro, AppX e DISM</span></li><li>{{check|16}} <span data-i18n="so.w2">Gera um .ps1 que você revisa</span></li><li>{{check|16}} <span data-i18n="so.w3">Elevação só na ação que precisa</span></li></ul></article>
+    <article class="card os-card">{{disc:terminal}}<h3>Linux</h3><ul class="lista"><li>{{check|16}} <span data-i18n="so.l1">apt, Flatpak, snap e caches</span></li><li>{{check|16}} <span data-i18n="so.l2">Gera um .sh que você revisa</span></li><li>{{check|16}} <span data-i18n="so.l3">Senha de administrador por ação</span></li></ul></article>
+    <article class="card os-card">{{disc:apple}}<h3>macOS</h3><ul class="lista"><li>{{check|16}} <span data-i18n="so.m1">Homebrew, Xcode e caches</span></li><li>{{check|16}} <span data-i18n="so.m2">Gera um .sh que você revisa</span></li><li>{{check|16}} <span data-i18n="so.m3">Pede a senha só quando preciso</span></li></ul></article>
+  </div>
+</section>
+
+<section id="download">
+  <p class="eyebrow" data-i18n="dl.eyebrow">Download</p>
+  <h2 data-i18n="dl.h">Baixe para o seu sistema</h2>
+  <div class="grid tres">
+    <article class="card dl" data-os="windows">{{disc:monitor}}<h3>Windows</h3><p>.exe · .msi</p><p><small data-i18n="dl.w">Windows 10 ou superior</small></p><div class="dl-links" data-links></div></article>
+    <article class="card dl" data-os="linux">{{disc:terminal}}<h3>Linux</h3><p>AppImage · .deb</p><p><small data-i18n="dl.l">x64 e arm64</small></p><div class="dl-links" data-links></div></article>
+    <article class="card dl" data-os="macos">{{disc:apple}}<h3>macOS</h3><p>.dmg</p><p><small data-i18n="dl.m">Na primeira vez: botão direito → Abrir (Gatekeeper)</small></p><div class="dl-links" data-links></div></article>
+  </div>
+  <p class="nota"><a class="lnk" href="https://github.com/Paludett/Airy/releases" rel="noopener"><span data-i18n="dl.todas">Todas as versões</span> {{external-link|16}}</a></p>
+</section>
+
+<section class="fim">
+  <h2 data-i18n="fim.h">Libere espaço hoje.</h2>
+  <a class="btn big" href="#download">{{download}} <span data-i18n="baixar2">Baixar o Airy</span></a>
+</section>
+</main>
+<footer class="ft">
+  <div><img src="assets/marca.svg" alt="Airy" width="49" height="28"><p data-i18n="ft.d">Código aberto, sem telemetria.</p></div>
+  <div><b data-i18n="ft.proj">Projeto</b><a href="https://github.com/Paludett/Airy" rel="noopener">GitHub</a><a href="https://github.com/Paludett/Airy/releases" rel="noopener">Changelog</a></div>
+  <div><b data-i18n="ft.legal">Legal</b><a href="https://github.com/Paludett/Airy/blob/main/LICENSE" rel="noopener" data-i18n="ft.lic">Licença MIT</a><a href="ds/" data-i18n="ft.ds">Design system</a></div>
+</footer>
+<script src="app.js" type="module"></script>
+</body>
+</html>
