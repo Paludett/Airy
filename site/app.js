@@ -336,12 +336,12 @@ let zeroRepinta = () => {};
   pinta(false);
   const trava = () => { card.style.minHeight = ""; card.style.minHeight = card.offsetHeight + "px"; }; // liberar não faz a página pular
   document.fonts?.ready.then(trava); addEventListener("resize", trava);
-  // a demonstração só começa quando o cartão chega ao meio da tela, e só na primeira vez; reduced-motion: estado final direto
+  // a demonstração só começa quando o topo do cartão passa de ~75% da altura da tela, e só na primeira vez; reduced-motion: estado final direto
   if (reduz) liberar();
   else new IntersectionObserver(async (es, o) => {
     if (!es.some((e) => e.isIntersecting)) return; o.disconnect();
     const id = ++anim; await pausa(500); if (id === anim && !foi.length) liberar();
-  }, { rootMargin: "-40% 0px -40% 0px", threshold: 0 }).observe(card);
+  }, { rootMargin: "0px 0px -25% 0px", threshold: 0 }).observe(card);
 }
 
 /* idioma inicial (depois de tudo declarado) */
