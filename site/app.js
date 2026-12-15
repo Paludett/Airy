@@ -97,7 +97,7 @@ function pintaEstado() {
     c.classList.toggle("sugerido", c.dataset.os === meuSO);
     const box = $("[data-links]", c); box.replaceChildren();
     const achados = release ? EXT[c.dataset.os].map(([re, rot]) => [release.assets.find((x) => re.test(x.name)), rot]).filter(([a]) => a) : [];
-    const mk = (href, txt) => { const b = document.createElement("a"); b.className = "btn"; b.href = href; b.rel = "noopener"; b.innerHTML = '<svg class="ic" width="16" height="16" aria-hidden="true"><use href="#os-download"/></svg>'; b.append(txt); box.append(b); };
+    const mk = (href, txt) => { const b = document.createElement("a"); b.className = "btn"; b.href = href; b.rel = "noopener noreferrer"; b.target = "_blank"; b.innerHTML = '<svg class="ic" width="16" height="16" aria-hidden="true"><use href="#os-download"/></svg>'; b.append(txt); box.append(b); };
     if (!achados.length) return mk(RELEASES, t("Baixar", "Download"));
     for (const [a, rot] of achados) mk(a.browser_download_url, `${rot} · ${fmtMB(a.size)}`);
   });

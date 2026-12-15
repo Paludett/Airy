@@ -168,3 +168,5 @@ body{caret-color:transparent}
 .mock-tabs .ind{position:absolute;z-index:-1;border-radius:999px;background:var(--pf);pointer-events:none}
 .mock-tabs button{background:transparent;transition:color .3s,border-color .3s}
 .mock-tabs button[aria-selected=true]{background:transparent;border-color:transparent}
+
+.faq{align-items:stretch}
