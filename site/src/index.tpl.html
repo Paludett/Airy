@@ -37,6 +37,7 @@
 <main id="conteudo">
 <div class="hs">
 <section class="hero"><div class="hero-in">
+  <img class="hero-marca" src="assets/marca.svg" alt="Airy" width="98" height="56">
   <h1><span data-i18n="h1a">Veja tudo o que vai sair.</span> <strong data-i18n="h1b">Depois decida.</strong></h1>
   <p class="lede" data-i18n="lede">Lista, mede e espera. Nada sai sem a sua confirmação.</p>
   <div class="ctas" data-ctas>
@@ -122,7 +123,7 @@
       <li><i class="ck"></i><span data-i18n="r2">Cache do npm</span><em>1,6 GB</em></li>
       <li><i class="ck"></i><span data-i18n="r3">node_modules de site-antigo</span><em>1,9 GB</em></li>
     </ul>
-    <div class="fv-bin">{{trash|18}} <span data-i18n="fv.b">Lixeira</span> <span class="fv-back">{{undo-2|16}} <span data-i18n="fv.r">restaurar</span></span></div>
+    <div class="fv-bin">{{trash|18}} <span data-i18n="fv.b">Lixeira</span><span class="fv-chip">node_modules</span> <span class="fv-back">{{undo-2|16}} <span data-i18n="fv.r">restaurar</span></span></div>
   </div>
   <div class="ilu" data-ilu></div>
 </section>
@@ -173,7 +174,7 @@
 
 <section id="revise">
   <h2><span data-i18n="rv.h">Revise antes,</span> <em data-i18n="rv.h2">em texto puro</em></h2>
-  <p class="lede" data-i18n="rv.p">Tudo comentado. Tire o # só do que quiser rodar.</p>
+  <p class="lede"><span data-i18n="rv.p">Opcional: sai a qualquer momento, na tela de resultados, pelo botão</span> <span class="chip-bt">{{file-code|16}} <span data-i18n="rv.btn">Exportar relatório e script</span></span>. <span data-i18n="rv.p2">Tudo vem comentado.</span></p>
   <div class="code-w">
     <div class="code-bar">
       <div role="tablist" aria-label="Sistema" data-i18n-aria="rv.so" data-tabs="script">
@@ -276,10 +277,11 @@ echo 'Pronto.'</code></pre></div>
 <section id="codigo" class="prova">
   <h2><span data-i18n="op.h">Leia o código</span> <em data-i18n="op.h2">que apaga arquivos</em></h2>
   <div class="prova-g">
-    <div class="pc"><span class="pi">{{os:osi|44}}</span><b>MIT</b><span data-i18n="op.mit">licença livre</span></div>
+    <div class="pc"><span class="pi">{{scale|44}}</span><b>MIT</b><span data-i18n="op.mit">licença livre</span></div>
     <div class="pc"><span class="pi">{{os:rust|44}}</span><b>Rust</b><span data-i18n="op.rust">core compartilhado pelo app e pela CLI</span></div>
     <a class="pc pc-a" href="https://github.com/Paludett/Airy" target="_blank" rel="noopener noreferrer"><span class="pi">{{os:github|44}}</span><b>GitHub</b><span><span data-stars-card hidden>{{star|14}} <span data-stars-n2></span> · </span><span data-i18n="op.gh">ver o repositório</span></span><span class="go">{{external-link|16}}</span></a>
   </div>
+  <p class="dica">{{settings|20}} <span><span data-i18n="op.d1">Não precisa mexer no código: em Configurações, ajuste</span> <b data-i18n="op.d2">Protegidos extras</b> <span data-i18n="op.d3">e</span> <b data-i18n="op.d4">Pastas ignoradas pela varredura</b>.</span></p>
   <div class="codigo-g">
     <pre class="cod" aria-label="Trecho de crates/airy-core/src/denylist.rs"><code><span class="c">// denylist.rs: nunca tocar</span>
 <span class="k">const</span> NOMES: &amp;[&amp;<span class="k">str</span>] = &amp;[

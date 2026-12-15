@@ -154,8 +154,8 @@ body{caret-color:transparent}
 .faq details{padding:0 24px;border-radius:18px;transition:border-color .2s,box-shadow .2s}.faq details:hover{border-color:var(--mb)}.faq details[open]{border-color:var(--mb);box-shadow:0 10px 30px -20px var(--mb)}
 .faq summary{font:600 20px/1.3 var(--fonte);padding:22px 0;min-height:72px;gap:16px;justify-content:space-between;list-style:none}.faq summary::-webkit-details-marker{display:none}
 .faq summary .ic{flex:none;color:var(--mb);transition:transform .3s}.faq details[open] summary .ic{transform:rotate(180deg)}
-.faq p{font-size:17px;line-height:1.55;margin:0 0 22px}.faq details[open] p{animation:entra .35s both}
-:root{interpolate-size:allow-keywords}.faq details::details-content{block-size:0;overflow:clip;transition:block-size .3s ease,content-visibility .3s allow-discrete}.faq details[open]::details-content{block-size:auto}
+.faq p{font-size:17px;line-height:1.55;margin:0;padding-bottom:22px;box-sizing:border-box;overflow:hidden}
+
 /* download */
 .dl{transition:transform .3s cubic-bezier(.34,1.56,.64,1),box-shadow .3s,border-color .3s}.dl:hover,.dl:focus-within{transform:translateY(-10px);box-shadow:0 22px 44px -20px color-mix(in srgb,var(--mb) 55%,transparent);border-color:var(--mb)}
 .dl-links .btn{height:46px;min-height:46px;padding:0 22px;white-space:nowrap;box-sizing:border-box;width:auto;flex:none}.dl h3{display:flex;align-items:center;gap:10px}
@@ -170,3 +170,25 @@ body{caret-color:transparent}
 .mock-tabs button[aria-selected=true]{background:transparent;border-color:transparent}
 
 .faq{align-items:stretch}
+
+.hero-marca{display:block;height:56px;width:auto;margin:0 0 20px}[data-tema=escuro] .hero-marca{filter:brightness(1.7) saturate(1.15)}
+.chip-bt{display:inline-flex;gap:6px;align-items:center;padding:3px 12px;border:1px solid var(--linha);border-radius:999px;background:var(--painel);font-weight:600;font-size:.9em;vertical-align:middle;color:var(--texto)}.chip-bt .ic{color:var(--mb)}
+.dica{display:flex;gap:12px;align-items:center;margin:20px 0 0;padding:14px 18px;border:1px dashed var(--mb);border-radius:14px;color:var(--texto)}.dica .ic{color:var(--mb);flex:none}
+.holo-wrap canvas:not([data-holo]){animation:fadein .8s both}@keyframes fadein{from{opacity:0}}
+/* fato: animação bem visível (ciclo de 9s) */
+.fv-rows li,.ck,.fv-rows li span,.fv-back,.fv-n,.fv-chip{animation-duration:9s!important;animation-iteration-count:infinite;animation-timing-function:ease-in-out;animation-delay:0s!important}
+.fv-rows li:nth-child(1),.fv-rows li:nth-child(1) .ck,.fv-rows li:nth-child(1) span{animation:none!important}
+.fv-rows li:nth-child(2){animation-name:fvr2}.fv-rows li:nth-child(2) .ck{animation-name:fvc2}.fv-rows li:nth-child(2) span{animation-name:fvs2}
+.fv-rows li:nth-child(3){animation-name:fvr3}.fv-rows li:nth-child(3) .ck{animation-name:fvc3}.fv-rows li:nth-child(3) span{animation-name:fvs3}
+.fv-rows li span{background:linear-gradient(currentColor,currentColor) no-repeat 0 55%/0 2px}
+@keyframes fvr2{0%,18%{opacity:1}24%,86%{opacity:.6}92%,100%{opacity:1}}
+@keyframes fvc2{0%,18%{background:var(--pf)}24%,86%{background:transparent}92%,100%{background:var(--pf)}}
+@keyframes fvs2{0%,18%{background-size:0 2px}26%,86%{background-size:100% 2px}92%,100%{background-size:0 2px}}
+@keyframes fvr3{0%,38%{opacity:1;transform:none}44%,76%{opacity:.6;transform:none}82%{opacity:.6;transform:translateX(0)}90%,100%{opacity:1}}
+@keyframes fvc3{0%,38%{background:var(--pf)}44%,86%{background:transparent}92%,100%{background:var(--pf)}}
+@keyframes fvs3{0%,38%{background-size:0 2px}46%,86%{background-size:100% 2px}92%,100%{background-size:0 2px}}
+.fv-n{display:inline-block;animation-name:fvn}@keyframes fvn{0%,100%{transform:scale(1)}24%{transform:scale(1.35)}28%{transform:scale(1)}44%{transform:scale(1.35)}48%{transform:scale(1)}92%{transform:scale(1.2)}96%{transform:scale(1)}}
+.fv-chip{max-width:0;overflow:hidden;white-space:nowrap;opacity:0;padding:2px 0;border-radius:999px;background:color-mix(in srgb,var(--mb) 12%,transparent);color:var(--mb);font:600 12px var(--mono);animation-name:fvchip}
+@keyframes fvchip{0%,52%{max-width:0;opacity:0;padding:2px 0}58%,78%{max-width:11em;opacity:1;padding:2px 10px}84%,100%{max-width:0;opacity:0;padding:2px 0}}
+.fv-back{animation-name:fvback2!important}@keyframes fvback2{0%,70%{opacity:.7;transform:none}76%,82%{opacity:1;transform:scale(1.15)}90%,100%{opacity:.7;transform:none}}
+@media(prefers-reduced-motion:reduce){.fv-n,.fv-chip,.fv-rows li span,.holo-wrap canvas{animation:none!important}.fv-rows li span{background:none}}

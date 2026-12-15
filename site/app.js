@@ -32,13 +32,13 @@ const EN = {
   "c3.t": "Protected", "c3.d": "Steam and performance apps never show up.",
   "c4.t": "Dev projects", "c4.d": "Old <code>node_modules</code> and <code>target/</code>, with last-used date.",
   "c5.t": "History", "c5.d": "Every cleanup is logged.", "c6.t": "100% local", "c6.d": "No telemetry, no account.",
-  "rv.h": "Review first,", "rv.h2": "in plain text", "rv.p": "All commented out. Remove the # only on what you want to run.", "rv.so": "System", "rv.copiar": "Copy",
+  "rv.h": "Review first,", "rv.h2": "in plain text", "rv.so": "System", "rv.copiar": "Copy",
   "so.h": "One core,", "so.h2": "three systems", "dg.t": "Diagram: one Rust core for three systems", "dg.d": "The app and the CLI use the same airy-core, which talks to Windows, Linux and macOS through a common interface.", "dg.app": "App (Tauri)", "dg.cli": "CLI (report only)", "dg.core": "Rust · rules, risk, allowlist",
   "so.cap": "What changes per system", "so.c0": "Item", "so.r1": "Programs", "so.r2": "System", "so.r3": "Elevation", "so.r4": "Script",
   "so.w1": "Win32 and AppX", "so.l1": "System and Flatpak", "so.m1": ".app bundles",
   "so.w2": "Windows.old, WinSxS, VSS", "so.l2": "APT, DNF, Pacman, journal", "so.m2": "Homebrew, Xcode, iOS",
   "so.w3": "UAC per action", "so.l3": "Password per action", "so.m3": "Password per action",
-  "op.h": "Read the code", "op.h2": "that deletes files", "op.mit": "free license", "op.est": "stars on GitHub", "op.rust": "shared by the app and the CLI", "fv.l": "deleted without confirmation", "fv.b": "Recycle bin", "fv.r": "restore", "op.gh": "view the repository", "op.l1": "the only place that removes files", "op.l2": "what must never be touched",
+  "op.h": "Read the code", "op.h2": "that deletes files", "op.mit": "free license", "op.est": "stars on GitHub", "op.rust": "shared by the app and the CLI", "rv.p": "Optional: comes out any time, on the results screen, with the button", "rv.btn": "Export report and script", "rv.p2": "Everything comes commented out.", "op.d1": "No need to touch the code: in Settings, adjust", "op.d2": "Extra protected", "op.d3": "and", "op.d4": "Folders ignored by the scan", "fv.l": "deleted without confirmation", "fv.b": "Recycle bin", "fv.r": "restore", "op.gh": "view the repository", "op.l1": "the only place that removes files", "op.l2": "what must never be touched",
   "faq.h": "Questions", "faq.h2": "worth asking",
   q1: "Can it delete something important?", a1: "Only what you tick and confirm, and by default it goes to the Recycle bin.",
   q2: "Does it need administrator rights?", a2: "No. Only the action that requires it asks for a password or UAC.",
@@ -214,7 +214,7 @@ function poster() {
     P.forEach((p, i) => { const s = suj[i] && prog < 1; x.globalAlpha = s ? 0.5 * (1 - prog) + 0.15 : 0.85; x.fillStyle = s ? "#888" : i % 2 ? a : b; x.beginPath(); x.arc(p[0] + (s ? (i % 7 - 3) * 2 * (1 - prog) : 0), p[1] - (s ? prog * 60 : 0), s ? 2.2 : 1.7, 0, 7); x.fill(); });
   };
 }
-const desenha2d = poster(); desenha2d();
+const desenha2d = poster(); if (usaHolo) canvas.hidden = true; else desenha2d();
 raiz.addEventListener("tema", () => { desenha2d(); holo3d?.tema(); });
 if (usaHolo) {
   raiz.classList.add("holo-on");
@@ -228,7 +228,7 @@ if (usaHolo) {
     heroIn.inert = some > 0.6;
     mock.classList.toggle("vivo", abre > 0.6);
     prog = clamp(p / 0.45);
-    if (holo3d) holo3d.progresso(0.2 + 0.8 * prog); else desenha2d();
+    if (holo3d) holo3d.progresso(0.2 + 0.8 * prog); else if (!canvas.hidden) desenha2d();
   };
   addEventListener("scroll", aoRolar, { passive: true }); addEventListener("resize", aoRolar); aoRolar();
   const ioh = new IntersectionObserver(async (es) => {
@@ -237,12 +237,27 @@ if (usaHolo) {
     if (!vis) return;
     try {
       const { montar } = await import("./assets/holo3d.js");
-      holo3d = montar(wrap, false, () => { holo3d?.dispose(); holo3d = null; canvas.hidden = false; });
+      holo3d = montar(wrap, false, () => { holo3d?.dispose(); holo3d = null; canvas.hidden = false; desenha2d(); });
       canvas.hidden = true; aoRolar();
-    } catch { /* mantém o poster 2D */ }
+    } catch { canvas.hidden = false; desenha2d(); }
   });
   ioh.observe(stage);
 }
+
+/* FAQ: abre/fecha com altura animada (o vizinho da linha acompanha) */
+$$(".faq details").forEach((d) => {
+  const sm = $("summary", d), p = $("p", d); let busy = false;
+  sm.addEventListener("click", (e) => {
+    if (reduz) return;
+    e.preventDefault(); if (busy) return; busy = true;
+    const abre = !d.open, o = { duration: 300, easing: EASE.out };
+    if (abre) d.open = true;
+    const h = p.offsetHeight, pb = getComputedStyle(p).paddingBottom;
+    const k = [{ height: "0px", paddingBottom: "0px", opacity: 0 }, { height: h + "px", paddingBottom: pb, opacity: 1 }];
+    d.classList.toggle("aberto", abre);
+    p.animate(abre ? k : k.reverse(), o).finished.catch(() => {}).then(() => { if (!abre) d.open = false; busy = false; });
+  });
+});
 
 /* idioma inicial (depois de tudo declarado) */
 aplicaLang(localStorage.getItem("airy-lang") || (/^pt/i.test(navigator.language) ? "pt" : "en"));
