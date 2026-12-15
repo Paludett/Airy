@@ -18,6 +18,7 @@
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
+{{sprite}}
 <a class="pular" href="#conteudo" data-i18n="pular">Pular para o conteúdo</a>
 <header class="nav">
   <a class="brand" href="#"><img src="assets/marca.svg" alt="Airy" width="56" height="32"></a>
@@ -29,7 +30,7 @@
   <div class="nav-r">
     <button class="ghost" data-tema-toggle type="button" aria-label="Alternar tema" data-i18n-aria="tema">{{sun}}</button>
     <button class="ghost" data-lang type="button">{{languages}} <span data-lang-rotulo>EN</span></button>
-    <a class="btn" href="#download" data-cta="nav"><span data-cta-txt>Acompanhar no GitHub</span></a>
+    <a class="btn" href="https://github.com/Paludett/Airy/releases/latest" data-cta="primario" data-curto>{{download|16}} <span data-cta-txt>Baixar</span></a>
   </div>
 </header>
 
@@ -37,14 +38,13 @@
 <div class="hs">
 <section class="hero"><div class="hero-in">
   <h1><span data-i18n="h1a">Veja tudo o que vai sair.</span> <strong data-i18n="h1b">Depois decida.</strong></h1>
-  <p class="lede" data-i18n="lede">O Airy lista, mede e espera. Nada sai do disco sem você ler a lista.</p>
+  <p class="lede" data-i18n="lede">Lista, mede e espera. Nada sai sem a sua confirmação.</p>
   <div class="ctas" data-ctas>
-    <a class="btn big" href="https://github.com/Paludett/Airy" rel="noopener" data-cta="primario"><span data-cta-txt>Acompanhar no GitHub</span></a>
-    <a class="btn sec big" href="https://github.com/Paludett/Airy#desenvolvimento" rel="noopener" data-cta="secundario"><span data-cta-txt>Compilar do código</span></a>
+    <a class="btn big" href="https://github.com/Paludett/Airy/releases/latest" rel="noopener" data-cta="primario">{{download}} <span data-cta-txt>Baixar o Airy</span></a>
+    <a class="btn sec big" href="https://github.com/Paludett/Airy" rel="noopener" data-cta="secundario"><span data-cta-txt>Acompanhar no GitHub</span></a>
   </div>
   <p class="micro"><b data-i18n="micro.a">Grátis e código aberto.</b> <span data-i18n="micro.b">Nada sai do seu PC.</span></p>
-  <p class="micro disp" data-disp><span data-i18n="disp">Windows x64 · Linux x64 · macOS (Apple Silicon) · MIT</span> <span data-i18n="disp.sem" data-sem-release>· ainda sem instalador publicado</span></p>
-  <p class="micro" data-mais hidden></p>
+  <p class="micro mais" data-mais></p>
 </div></section>
 
 <section class="stage" id="como" aria-label="O app">
@@ -68,7 +68,7 @@
               <li class="agora">{{scan-search|16}} <span data-i18n="s.proj">Projetos (node_modules, target)</span><em data-num>1.9 GB</em></li>
               <li class="fila">{{history|16}} <span data-i18n="s.down">Downloads antigos</span><em>…</em></li>
             </ul>
-            <p class="nota" data-i18n="m.somente">Varrer só lê o disco. Nada é alterado.</p></div>
+            </div>
         </div>
         <div class="panel" role="tabpanel" id="p2" aria-labelledby="t2" hidden>
           <div class="filtros"><span class="campo">{{search|14}} <span data-i18n="m.buscar">Buscar por nome</span></span><span class="campo" data-i18n="m.riscos">Todos os riscos</span></div>
@@ -92,8 +92,8 @@
           <h3 class="grp" data-i18n="m.resumo">Resumo da limpeza</h3>
           <p class="big"><span data-i18n="m.nada">Nada foi apagado ainda.</span> <b data-i18n="m.total">Espaço total a liberar:</b> <b data-num>5.8 GB</b></p>
           <ul class="cont"><li>{{trash|16}} <span data-i18n="m.nlix">3 para a Lixeira</span></li><li>{{triangle-alert|16}} <span data-i18n="m.ndef">0 exclusão definitiva</span></li><li>{{lock|16}} <span data-i18n="m.nadm">0 como administrador</span></li></ul>
-          <div class="perigo"><b>{{triangle-alert|16}} <span data-i18n="m.pt">Exclusão definitiva só aparece com confirmação extra</span></b><p data-i18n="m.pd">Itens que não vão para a Lixeira ficam num bloco vermelho, com uma caixa que você precisa marcar. Sem marcar, eles vão para a Lixeira.</p></div>
-          <div class="rodape"><span class="nota" data-i18n="m.notalix">Na Lixeira o espaço só volta quando ela for esvaziada.</span><span class="bt" data-i18n="m.cta">Mover 3 para a Lixeira</span></div>
+          <div class="perigo"><b>{{triangle-alert|16}} <span data-i18n="m.pt">Exclusão definitiva: só com confirmação extra</span></b></div>
+          <div class="rodape"><span class="bt" data-i18n="m.cta">Mover 3 para a Lixeira</span></div>
         </div>
         <div class="panel" role="tabpanel" id="p4" aria-labelledby="t4" hidden>
           <h3 class="grp" data-i18n="m.hist">Histórico</h3>
@@ -102,7 +102,6 @@
             <tr><td data-i18n="h.d1">hoje, 14:02</td><td data-i18n="r2">Cache do npm</td><td><span class="dest">{{trash|14}} <span data-i18n="h.lix">Lixeira</span></span></td><td data-num>1.6 GB</td></tr>
             <tr><td data-i18n="h.d2">ontem, 19:40</td><td data-i18n="h.i3">Pasta build de projeto-teste</td><td><span class="dest">{{trash|14}} <span data-i18n="h.lix">Lixeira</span></span></td><td data-num>410 MB</td></tr>
           </tbody></table>
-          <p class="nota" data-i18n="m.restaure">Restaure da Lixeira do sistema enquanto não esvaziar. O histórico fica no seu PC.</p>
         </div>
       </div>
       <p class="micro ex" data-i18n="m.exemplo">Dados de exemplo.</p>
@@ -114,7 +113,7 @@
 <section class="faixa fato" id="seguranca">
   <div>
     <h2><span data-i18n="fato.a">Zero arquivos apagados</span> <em data-i18n="fato.b">sem você clicar.</em></h2>
-    <p class="lede" data-i18n="fato.p">Achou algo que não quer mexer? Desmarca. Mudou de ideia depois? Está na Lixeira.</p>
+    <p class="lede" data-i18n="fato.p">Desmarque o que quiser. Mudou de ideia? Está na Lixeira.</p>
   </div>
   <div class="ilu" data-ilu></div>
 </section>
@@ -125,11 +124,11 @@
     <caption class="sr" data-i18n="cmp.cap">Comparação entre o Airy e um cleaner comum</caption>
     <thead><tr><th scope="col" data-i18n="cmp.c0">Capacidade</th><th scope="col">Airy</th><th scope="col" data-i18n="cmp.c2">Cleaner comum</th></tr></thead>
     <tbody>
-      <tr><th scope="row" data-i18n="cmp.r1">Mostra o que vai sair antes</th><td data-label="Airy" data-i18n="cmp.a1">Sempre: lista com risco por item e dry-run.</td><td data-label="Cleaner comum" data-i18n="cmp.b1">Varia. Muitos limpam direto.</td></tr>
-      <tr><th scope="row" data-i18n="cmp.r2">Para onde vai o arquivo</th><td data-label="Airy" data-i18n="cmp.a2">Lixeira por padrão. Exclusão definitiva só para o que se regenera, com confirmação extra.</td><td data-label="Cleaner comum" data-i18n="cmp.b2">Em geral, exclusão direta.</td></tr>
-      <tr><th scope="row" data-i18n="cmp.r3">Seus dados</th><td data-label="Airy" data-i18n="cmp.a3">Ficam no PC. Sem telemetria, sem conta.</td><td data-label="Cleaner comum" data-i18n="cmp.b3">Depende do programa. Leia a política.</td></tr>
-      <tr><th scope="row" data-i18n="cmp.r4">Drivers e runtimes</th><td data-label="Airy" data-i18n="cmp.a4">Protegidos: nunca aparecem como sugestão.</td><td data-label="Cleaner comum" data-i18n="cmp.b4">Às vezes aparecem como "lixo".</td></tr>
-      <tr><th scope="row" data-i18n="cmp.r5">Script para revisar</th><td data-label="Airy" data-i18n="cmp.a5">Sim: .sh ou .ps1 com todos os comandos comentados.</td><td data-label="Cleaner comum" data-i18n="cmp.b5">Raro.</td></tr>
+      <tr><th scope="row" data-i18n="cmp.r1">Mostra antes de apagar</th><td data-label="Airy" data-i18n="cmp.a1">Sempre, com risco por item</td><td data-label="Cleaner comum" data-i18n="cmp.b1">Varia</td></tr>
+      <tr><th scope="row" data-i18n="cmp.r2">Destino do arquivo</th><td data-label="Airy" data-i18n="cmp.a2">Lixeira por padrão</td><td data-label="Cleaner comum" data-i18n="cmp.b2">Exclusão direta</td></tr>
+      <tr><th scope="row" data-i18n="cmp.r3">Seus dados</th><td data-label="Airy" data-i18n="cmp.a3">Ficam no PC</td><td data-label="Cleaner comum" data-i18n="cmp.b3">Depende</td></tr>
+      <tr><th scope="row" data-i18n="cmp.r4">Drivers e runtimes</th><td data-label="Airy" data-i18n="cmp.a4">Protegidos</td><td data-label="Cleaner comum" data-i18n="cmp.b4">Às vezes na lista</td></tr>
+      <tr><th scope="row" data-i18n="cmp.r5">Script para revisar</th><td data-label="Airy" data-i18n="cmp.a5">.sh / .ps1 comentado</td><td data-label="Cleaner comum" data-i18n="cmp.b5">Raro</td></tr>
     </tbody></table></div>
 </section>
 
@@ -138,7 +137,7 @@
   <div class="bento">
     <article class="card wide">
       <h3>{{shield-check|20}} <span data-i18n="c1.t">Risco por item</span></h3>
-      <p data-i18n="c1.d">Cada sugestão chega com um selo: seguro, atenção, cuidado ou info. O que é de driver, runtime ou Steam nunca entra na lista.</p>
+      <p data-i18n="c1.d">Seguro, atenção, cuidado ou info. Drivers e runtimes ficam de fora.</p>
       <ul class="mini" aria-label="Exemplo" data-i18n-aria="exemplo">
         <li><span class="badge ok" data-i18n="b.seguro">seguro</span> <span data-i18n="r1">Cache do navegador</span><span class="sz" data-num>2.3 GB</span></li>
         <li><span class="badge rv" data-i18n="b.atencao">atenção</span> <span data-i18n="r3">node_modules de site-antigo</span><span class="sz" data-num>1.9 GB</span></li>
@@ -148,7 +147,7 @@
     </article>
     <article class="card wide">
       <h3>{{trash|20}} <span data-i18n="c2.t">Lixeira primeiro</span></h3>
-      <p data-i18n="c2.d">O padrão é mandar para a Lixeira do sistema. No Modo seguro, o backend recusa limpar: só varredura e relatório.</p>
+      <p data-i18n="c2.d">Vai para a Lixeira. No Modo seguro, só varredura.</p>
       <div class="midia" data-midia="lixeira">
         <ul class="mini fallback" aria-label="Exemplo" data-i18n-aria="exemplo">
           <li><span data-i18n="r1">Cache do navegador</span><span class="seta">→</span><span class="dest">{{trash|14}} <span data-i18n="h.lix">Lixeira</span></span></li>
@@ -156,16 +155,16 @@
         </ul>
       </div>
     </article>
-    <article class="card"><h3>{{lock|18}} <span data-i18n="c3.t">Protegidos</span></h3><p data-i18n="c3.d">Drivers, runtimes, Steam e o app de desempenho ficam fora das sugestões.</p></article>
-    <article class="card"><h3>{{folder-git-2|18}} <span data-i18n="c4.t">Projetos de dev</span></h3><p data-i18n="c4.d"><code>node_modules</code>, <code>target/</code> e venvs antigos, com a data do último uso.</p></article>
-    <article class="card"><h3>{{history|18}} <span data-i18n="c5.t">Histórico</span></h3><p data-i18n="c5.d">Cada limpeza fica registrada, com filtro por data e por caminho.</p></article>
-    <article class="card"><h3>{{wifi-off|18}} <span data-i18n="c6.t">100% local</span></h3><p data-i18n="c6.d">Sem telemetria e sem conta. O app só consulta a última release ao abrir.</p></article>
+    <article class="card"><h3>{{lock|18}} <span data-i18n="c3.t">Protegidos</span></h3><p data-i18n="c3.d">Steam e apps de desempenho nunca entram.</p></article>
+    <article class="card"><h3>{{folder-git-2|18}} <span data-i18n="c4.t">Projetos de dev</span></h3><p data-i18n="c4.d"><code>node_modules</code> e <code>target/</code> antigos, com data de uso.</p></article>
+    <article class="card"><h3>{{history|18}} <span data-i18n="c5.t">Histórico</span></h3><p data-i18n="c5.d">Toda limpeza fica registrada.</p></article>
+    <article class="card"><h3>{{wifi-off|18}} <span data-i18n="c6.t">100% local</span></h3><p data-i18n="c6.d">Sem telemetria, sem conta.</p></article>
   </div>
 </section>
 
 <section id="revise">
   <h2><span data-i18n="rv.h">Revise antes,</span> <em data-i18n="rv.h2">em texto puro</em></h2>
-  <p class="lede" data-i18n="rv.p">O Airy exporta um script em que todos os comandos vêm comentados. Você tira o # só das linhas que quer rodar.</p>
+  <p class="lede" data-i18n="rv.p">Tudo comentado. Tire o # só do que quiser rodar.</p>
   <div class="code-w">
     <div class="code-bar">
       <div role="tablist" aria-label="Sistema" data-i18n-aria="rv.so" data-tabs="script">
@@ -236,7 +235,6 @@ echo 'Pronto.'</code></pre></div>
 
 echo 'Pronto.'</code></pre></div>
   </div>
-  <p class="nota" data-i18n="rv.nota">Exemplo com o formato real do script, caminhos genéricos.</p>
 </section>
 
 <section id="sistemas">
@@ -249,21 +247,21 @@ echo 'Pronto.'</code></pre></div>
       <g class="no"><rect x="150" y="26" width="180" height="36" rx="10"/><text x="240" y="49" text-anchor="middle" data-i18n="dg.app">App (Tauri)</text>
       <rect x="630" y="26" width="180" height="36" rx="10"/><text x="720" y="49" text-anchor="middle" data-i18n="dg.cli">CLI (só relatório)</text></g>
       <g class="no core"><rect x="360" y="138" width="240" height="54" rx="14"/><text x="480" y="162" text-anchor="middle">airy-core</text><text x="480" y="180" text-anchor="middle" class="sub" data-i18n="dg.core">Rust · regras, risco, allowlist</text></g>
-      <g class="no"><rect x="40" y="250" width="240" height="40" rx="10"/><text x="160" y="275" text-anchor="middle">Windows</text>
-      <rect x="360" y="250" width="240" height="40" rx="10"/><text x="480" y="275" text-anchor="middle">Linux</text>
-      <rect x="680" y="250" width="240" height="40" rx="10"/><text x="800" y="275" text-anchor="middle">macOS</text></g>
+      <g class="no"><rect x="40" y="250" width="240" height="40" rx="10"/><use href="#os-windows" x="92" y="259" width="22" height="22" class="ol"/><text x="170" y="275" text-anchor="middle">Windows</text>
+      <rect x="360" y="250" width="240" height="40" rx="10"/><use href="#os-linux" x="425" y="259" width="22" height="22" class="ol"/><text x="494" y="275" text-anchor="middle">Linux</text>
+      <rect x="680" y="250" width="240" height="40" rx="10"/><use href="#os-apple" x="745" y="259" width="22" height="22" class="ol"/><text x="816" y="275" text-anchor="middle">macOS</text></g>
     </svg>
   </figure>
-  <p class="lede" data-i18n="so.p">Código específico de sistema fica isolado numa camada própria. O que varia é onde cada sistema guarda lixo.</p>
   <div class="tabela-w"><table class="cmp so">
     <caption class="sr" data-i18n="so.cap">O que muda por sistema</caption>
-    <thead><tr><th scope="col" data-i18n="so.c0">Item</th><th scope="col">Windows</th><th scope="col">Linux</th><th scope="col">macOS</th></tr></thead>
+    <thead><tr><th scope="col"><span class="sr" data-i18n="so.c0">Item</span></th><th scope="col"><span class="os-h">{{os:windows|20}} Windows</span></th><th scope="col"><span class="os-h">{{os:linux|20}} Linux</span></th><th scope="col"><span class="os-h">{{os:apple|20}} macOS</span></th></tr></thead>
     <tbody>
-      <tr><th scope="row" data-i18n="so.r1">Programas</th><td data-label="Windows" data-i18n="so.w1">Win32 e apps da Store (AppX)</td><td data-label="Linux" data-i18n="so.l1">Programas do sistema e Flatpak</td><td data-label="macOS" data-i18n="so.m1">Apps .app instalados</td></tr>
-      <tr><th scope="row" data-i18n="so.r2">Limpezas do sistema</th><td data-label="Windows" data-i18n="so.w2">Windows.old, WinSxS (DISM), pontos de restauração, Windows Update</td><td data-label="Linux" data-i18n="so.l2">Caches de pacotes (APT, DNF, Pacman), kernels antigos, journal do systemd</td><td data-label="macOS" data-i18n="so.m2">Cache do Homebrew, Xcode (DerivedData, Archives), backups de iOS</td></tr>
-      <tr><th scope="row" data-i18n="so.r3">Elevação</th><td data-label="Windows" data-i18n="so.w3">UAC só na ação que precisa</td><td data-label="Linux" data-i18n="so.l3">Senha de administrador só na ação que precisa</td><td data-label="macOS" data-i18n="so.m3">Senha só na ação que precisa</td></tr>
+      <tr><th scope="row" data-i18n="so.r1">Programas</th><td data-label="Windows" data-i18n="so.w1">Win32 e AppX</td><td data-label="Linux" data-i18n="so.l1">Sistema e Flatpak</td><td data-label="macOS" data-i18n="so.m1">Apps .app</td></tr>
+      <tr><th scope="row" data-i18n="so.r2">Sistema</th><td data-label="Windows" data-i18n="so.w2">Windows.old, WinSxS, VSS</td><td data-label="Linux" data-i18n="so.l2">APT, DNF, Pacman, journal</td><td data-label="macOS" data-i18n="so.m2">Homebrew, Xcode, iOS</td></tr>
+      <tr><th scope="row" data-i18n="so.r3">Elevação</th><td data-label="Windows" data-i18n="so.w3">UAC por ação</td><td data-label="Linux" data-i18n="so.l3">Senha por ação</td><td data-label="macOS" data-i18n="so.m3">Senha por ação</td></tr>
       <tr><th scope="row" data-i18n="so.r4">Script</th><td data-label="Windows">.ps1</td><td data-label="Linux">.sh</td><td data-label="macOS">.sh</td></tr>
-    </tbody></table></div>
+    </tbody>
+  </table></div>
 </section>
 
 <section id="codigo" class="prova">
@@ -282,32 +280,28 @@ echo 'Pronto.'</code></pre></div>
 <section id="faq">
   <h2><span data-i18n="faq.h">Perguntas</span> <em data-i18n="faq.h2">que vale fazer</em></h2>
   <div class="faq">
-    <details><summary data-i18n="q1">Pode apagar algo importante?</summary><p data-i18n="a1">Só o que você marcar e confirmar. Cada item tem selo de risco, drivers e runtimes nem aparecem, e o padrão é a Lixeira. Exclusão definitiva só vale para itens regeneráveis, com uma confirmação extra.</p></details>
-    <details><summary data-i18n="q2">Precisa de administrador?</summary><p data-i18n="a2">O app roda sem administrador. Quando uma ação precisa, o sistema pede senha ou UAC só para ela, e se você recusar, só aquele item falha.</p></details>
-    <details><summary data-i18n="q3">É grátis mesmo?</summary><p data-i18n="a3">Sim. É código aberto sob licença MIT, sem conta e sem plano pago.</p></details>
-    <details><summary data-i18n="q4">Por que o Windows e o macOS avisam na primeira abertura?</summary><p data-i18n="a4">Os instaladores ainda não têm assinatura do sistema. No Windows, o SmartScreen mostra um aviso: Mais informações → Executar assim mesmo. No macOS, o Gatekeeper pede: botão direito no app → Abrir. O passo a passo está no README.</p></details>
-    <details><summary data-i18n="q5">O Airy manda algo para a internet?</summary><p data-i18n="a5">Não manda dados seus. A única consulta de rede do app é verificar a última release no GitHub ao abrir, para oferecer atualização.</p></details>
-    <details><summary data-i18n="q6">Dá para só ver, sem apagar?</summary><p data-i18n="a6">Dá. O Modo seguro só faz varredura e relatório, e a CLI nunca apaga nada: ela só gera relatório e script.</p></details>
+    <details><summary data-i18n="q1">Pode apagar algo importante?</summary><p data-i18n="a1">Só o que você marcar e confirmar, e por padrão vai para a Lixeira.</p></details>
+    <details><summary data-i18n="q2">Precisa de administrador?</summary><p data-i18n="a2">Não. Só a ação que exige pede senha ou UAC.</p></details>
+    <details><summary data-i18n="q3">Manda algo para a internet?</summary><p data-i18n="a3">Nada seu. Só consulta a última release no GitHub.</p></details>
+    <details><summary data-i18n="q4">Por que o sistema avisa na primeira abertura?</summary><p data-i18n="a4">O instalador ainda não é assinado. Windows: Mais informações → Executar assim mesmo. macOS: botão direito → Abrir.</p></details>
   </div>
 </section>
 
 <section id="download">
   <h2><span data-i18n="dl.h">Instale</span> <em data-i18n="dl.h2">no seu sistema</em></h2>
-  <p class="lede" data-dl-estado data-i18n="dl.sem">Ainda não há instalador publicado. Dá para acompanhar o projeto ou compilar do código.</p>
+  <p class="lede" data-dl-estado hidden></p>
   <div class="dl-g" data-dl>
-    <article class="dl" data-os="windows"><h3>Windows <small>x64</small></h3><p><span data-i18n="dl.fw">.exe ou .msi</span></p><p class="nota" data-i18n="dl.nw">O SmartScreen avisa na primeira abertura.</p><div class="dl-links" data-links></div></article>
-    <article class="dl" data-os="linux"><h3>Linux <small>x64</small></h3><p><span data-i18n="dl.fl">AppImage ou .deb</span></p><p class="nota" data-i18n="dl.nl">O AppImage é maior (~86 MB): já traz o WebKitGTK.</p><div class="dl-links" data-links></div></article>
-    <article class="dl" data-os="macos"><h3>macOS <small>Apple Silicon</small></h3><p><span data-i18n="dl.fm">.dmg</span></p><p class="nota" data-i18n="dl.nm">O Gatekeeper avisa na primeira abertura.</p><div class="dl-links" data-links></div></article>
+    <article class="dl" data-os="windows"><h3>{{os:windows|26}} Windows <small>x64</small></h3><p>.exe · .msi</p><div class="dl-links" data-links></div></article>
+    <article class="dl" data-os="linux"><h3>{{os:linux|26}} Linux <small>x64</small></h3><p>AppImage · .deb</p><div class="dl-links" data-links></div></article>
+    <article class="dl" data-os="macos"><h3>{{os:apple|26}} macOS <small>Apple Silicon</small></h3><p>.dmg</p><div class="dl-links" data-links></div></article>
   </div>
-  <div class="ctas"><a class="btn big" href="https://github.com/Paludett/Airy" rel="noopener" data-cta="primario"><span data-cta-txt>Acompanhar no GitHub</span></a><a class="btn sec big" href="https://github.com/Paludett/Airy#desenvolvimento" rel="noopener" data-cta="secundario"><span data-cta-txt>Compilar do código</span></a></div>
-  <p class="micro"><b data-i18n="micro.a">Grátis e código aberto.</b> <span data-i18n="micro.b">Nada sai do seu PC.</span></p>
+  <p class="nota"><a class="lnk" href="https://github.com/Paludett/Airy#desenvolvimento" rel="noopener"><span data-i18n="dl.src">Compilar do código</span> {{external-link|14}}</a></p>
 </section>
 
 <section class="fim">
   <img src="assets/marca.svg" alt="" width="240" height="137" aria-hidden="true">
   <h2><span data-i18n="fim.a">Rode uma varredura.</span> <em data-i18n="fim.b">Ela não apaga nada.</em></h2>
-  <a class="btn big" href="#download" data-cta="fim"><span data-cta-txt>Acompanhar no GitHub</span></a>
-  <p class="micro"><b data-i18n="micro.a">Grátis e código aberto.</b> <span data-i18n="micro.b">Nada sai do seu PC.</span></p>
+  <a class="btn big" href="https://github.com/Paludett/Airy/releases/latest" data-cta="primario">{{download}} <span data-cta-txt>Baixar o Airy</span></a>
 </section>
 </main>
 <footer class="ft">

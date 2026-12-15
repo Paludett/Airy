@@ -6,49 +6,45 @@ const t = (pt, en) => (lang === "en" ? en : pt);
 
 /* ---------- idioma ---------- */
 const EN = {
-  pular: "Skip to content", "nav.como": "How it works", "nav.so": "Systems", tema: "Toggle theme", idioma: "Language", holo: "Particle hologram of a computer",
-  h1a: "See everything that will go.", h1b: "Then decide.", lede: "Airy lists, measures and waits. Nothing leaves your disk until you've read the list.",
-  "micro.a": "Free and open source.", "micro.b": "Nothing leaves your PC.", disp: "Windows x64 · Linux x64 · macOS (Apple Silicon) · MIT", "disp.sem": "· no installer published yet",
+  pular: "Skip to content", "nav.como": "How it works", "nav.so": "Systems", tema: "Toggle theme", holo: "Particle hologram of a computer",
+  h1a: "See everything that will go.", h1b: "Then decide.", lede: "It lists, measures and waits. Nothing goes without your OK.",
+  "micro.a": "Free and open source.", "micro.b": "Nothing leaves your PC.",
   tabs: "The 4 steps", janela: "App window (sample data)", "t.1": "Scan", "t.2": "Review", "t.3": "Confirm", "t.4": "Recycle bin and history",
-  "m.modo": "Safe mode", "m.achados": "found so far", "m.prog": "Scan", "m.somente": "Scanning only reads the disk. Nothing is changed.",
+  "m.modo": "Safe mode", "m.achados": "found so far", "m.prog": "Scan",
   "s.caches": "Caches and temp files", "s.prog": "Large and unused programs", "s.proj": "Projects (node_modules, target)", "s.down": "Old downloads", "s.proj2": "Projects",
   "m.buscar": "Search by name", "m.riscos": "All risks", "b.seguro": "safe", "b.atencao": "review", "b.cuidado": "careful", "b.info": "info",
   r1: "Browser cache", r2: "npm cache", r3: "node_modules of old-site", r3d: "last used: 14 months ago", r4: "Optimization Assistant Pro", r4d: "pre-installed · unused for 9 months", r5: "Installer downloaded in 2022",
   "m.sel": "3 items selected", "m.exportar": "Export report and script", "m.revisar": "Review cleanup",
   "m.resumo": "Cleanup summary", "m.nada": "Nothing has been deleted yet.", "m.total": "Total space to free:", "m.nlix": "3 to the Recycle bin", "m.ndef": "0 permanent deletion", "m.nadm": "0 as administrator",
-  "m.pt": "Permanent deletion only shows up with an extra confirmation", "m.pd": "Items that skip the Recycle bin go in a red block with a checkbox you must tick. Unticked, they go to the Recycle bin.",
-  "m.notalix": "In the Recycle bin the space only comes back once it is emptied.", "m.cta": "Move 3 to the Recycle bin",
+  "m.pt": "Permanent deletion: only with an extra confirmation", "m.cta": "Move 3 to the Recycle bin",
   "m.hist": "History", "h.data": "Date", "h.item": "Item", "h.dest": "Destination", "h.rec": "Recovered", "h.d1": "today, 2:02 pm", "h.d2": "yesterday, 7:40 pm", "h.i3": "build folder of test-project", "h.lix": "Recycle bin",
-  "m.restaure": "Restore from the system Recycle bin until you empty it. History stays on your PC.", "m.exemplo": "Sample data.",
-  "fato.a": "Zero files deleted", "fato.b": "without you clicking.", "fato.p": "Found something you don't want to touch? Untick it. Changed your mind later? It's in the Recycle bin.",
+  "m.exemplo": "Sample data.",
+  "fato.a": "Zero files deleted", "fato.b": "without you clicking.", "fato.p": "Untick what you like. Changed your mind? It's in the Recycle bin.",
   "cmp.h": "Where Airy", "cmp.h2": "thinks differently", "cmp.cap": "Comparison between Airy and a typical cleaner", "cmp.c0": "Capability", "cmp.c2": "Typical cleaner",
-  "cmp.r1": "Shows what will go first", "cmp.a1": "Always: a list with risk per item, plus a dry run.", "cmp.b1": "Varies. Many clean right away.",
-  "cmp.r2": "Where the file goes", "cmp.a2": "Recycle bin by default. Permanent deletion only for what regenerates, with an extra confirmation.", "cmp.b2": "Usually direct deletion.",
-  "cmp.r3": "Your data", "cmp.a3": "Stays on your PC. No telemetry, no account.", "cmp.b3": "Depends on the program. Read the policy.",
-  "cmp.r4": "Drivers and runtimes", "cmp.a4": "Protected: they never show up as suggestions.", "cmp.b4": "Sometimes listed as \"junk\".",
-  "cmp.r5": "Script to review", "cmp.a5": "Yes: a .sh or .ps1 with every command commented out.", "cmp.b5": "Rare.",
+  "cmp.r1": "Shows before deleting", "cmp.a1": "Always, with risk per item", "cmp.b1": "Varies",
+  "cmp.r2": "Where the file goes", "cmp.a2": "Recycle bin by default", "cmp.b2": "Direct deletion",
+  "cmp.r3": "Your data", "cmp.a3": "Stay on your PC", "cmp.b3": "Depends",
+  "cmp.r4": "Drivers and runtimes", "cmp.a4": "Protected", "cmp.b4": "Sometimes listed",
+  "cmp.r5": "Script to review", "cmp.a5": ".sh / .ps1, commented out", "cmp.b5": "Rare",
   "rec.h": "What Airy finds", "rec.h2": "on a dev PC",
-  "c1.t": "Risk per item", "c1.d": "Every suggestion comes with a badge: safe, review, careful or info. Anything from drivers, runtimes or Steam never makes the list.", exemplo: "Example",
-  "c2.t": "Recycle bin first", "c2.d": "The default is the system Recycle bin. In Safe mode the backend refuses to clean: scan and report only.",
-  "c3.t": "Protected", "c3.d": "Drivers, runtimes, Steam and the performance app stay out of the suggestions.",
-  "c4.t": "Dev projects", "c4.d": "Old <code>node_modules</code>, <code>target/</code> and venvs, with the last-used date.",
-  "c5.t": "History", "c5.d": "Every cleanup is logged, with date and path filters.", "c6.t": "100% local", "c6.d": "No telemetry and no account. The app only checks the latest release when it opens.",
-  "rv.h": "Review first,", "rv.h2": "in plain text", "rv.p": "Airy exports a script where every command is commented out. You remove the # only from the lines you want to run.", "rv.so": "System", "rv.copiar": "Copy", "rv.nota": "Example in the real script format, generic paths.",
+  "c1.t": "Risk per item", "c1.d": "Safe, review, careful or info. Drivers and runtimes stay out.", exemplo: "Example",
+  "c2.t": "Recycle bin first", "c2.d": "Goes to the Recycle bin. In Safe mode, scan only.",
+  "c3.t": "Protected", "c3.d": "Steam and performance apps never show up.",
+  "c4.t": "Dev projects", "c4.d": "Old <code>node_modules</code> and <code>target/</code>, with last-used date.",
+  "c5.t": "History", "c5.d": "Every cleanup is logged.", "c6.t": "100% local", "c6.d": "No telemetry, no account.",
+  "rv.h": "Review first,", "rv.h2": "in plain text", "rv.p": "All commented out. Remove the # only on what you want to run.", "rv.so": "System", "rv.copiar": "Copy",
   "so.h": "One core,", "so.h2": "three systems", "dg.t": "Diagram: one Rust core for three systems", "dg.d": "The app and the CLI use the same airy-core, which talks to Windows, Linux and macOS through a common interface.", "dg.app": "App (Tauri)", "dg.cli": "CLI (report only)", "dg.core": "Rust · rules, risk, allowlist",
-  "so.p": "System-specific code lives in its own layer. What varies is where each system keeps its junk.", "so.cap": "What changes per system", "so.c0": "Item", "so.r1": "Programs", "so.r2": "System cleanups", "so.r3": "Elevation", "so.r4": "Script",
-  "so.w1": "Win32 and Store apps (AppX)", "so.l1": "System programs and Flatpak", "so.m1": "Installed .app bundles",
-  "so.w2": "Windows.old, WinSxS (DISM), restore points, Windows Update", "so.l2": "Package caches (APT, DNF, Pacman), old kernels, systemd journal", "so.m2": "Homebrew cache, Xcode (DerivedData, Archives), iOS backups",
-  "so.w3": "UAC only for the action that needs it", "so.l3": "Admin password only for the action that needs it", "so.m3": "Password only for the action that needs it",
-  "op.h": "Read the code", "op.h2": "that deletes files", "op.mit": "free license", "op.est": "stars on GitHub", "op.rust": "core shared by the app and the CLI", "op.l1": "the only place that removes files", "op.l2": "what must never be touched",
+  "so.cap": "What changes per system", "so.c0": "Item", "so.r1": "Programs", "so.r2": "System", "so.r3": "Elevation", "so.r4": "Script",
+  "so.w1": "Win32 and AppX", "so.l1": "System and Flatpak", "so.m1": ".app bundles",
+  "so.w2": "Windows.old, WinSxS, VSS", "so.l2": "APT, DNF, Pacman, journal", "so.m2": "Homebrew, Xcode, iOS",
+  "so.w3": "UAC per action", "so.l3": "Password per action", "so.m3": "Password per action",
+  "op.h": "Read the code", "op.h2": "that deletes files", "op.mit": "free license", "op.est": "stars on GitHub", "op.rust": "shared by the app and the CLI", "op.l1": "the only place that removes files", "op.l2": "what must never be touched",
   "faq.h": "Questions", "faq.h2": "worth asking",
-  q1: "Can it delete something important?", a1: "Only what you tick and confirm. Each item has a risk badge, drivers and runtimes don't even show up, and the default is the Recycle bin. Permanent deletion only applies to regenerable items, with an extra confirmation.",
-  q2: "Does it need administrator rights?", a2: "The app runs without them. When an action needs it, the system asks for a password or UAC just for that action, and if you refuse, only that item fails.",
-  q3: "Is it really free?", a3: "Yes. It is open source under the MIT license, with no account and no paid plan.",
-  q4: "Why do Windows and macOS warn on first launch?", a4: "The installers don't have a system signature yet. On Windows, SmartScreen shows a warning: More info → Run anyway. On macOS, Gatekeeper asks: right-click the app → Open. The README has the step by step.",
-  q5: "Does Airy send anything to the internet?", a5: "It sends none of your data. The app's only network request is checking the latest release on GitHub when it opens, to offer an update.",
-  q6: "Can I just look, without deleting?", a6: "Yes. Safe mode only scans and reports, and the CLI never deletes anything: it only generates a report and a script.",
-  "dl.h": "Install", "dl.h2": "on your system", "dl.sem": "There is no published installer yet. You can follow the project or build from source.",
-  "dl.fw": ".exe or .msi", "dl.nw": "SmartScreen warns on first launch.", "dl.fl": "AppImage or .deb", "dl.nl": "The AppImage is larger (~86 MB): it bundles WebKitGTK.", "dl.fm": ".dmg", "dl.nm": "Gatekeeper warns on first launch.",
+  q1: "Can it delete something important?", a1: "Only what you tick and confirm, and by default it goes to the Recycle bin.",
+  q2: "Does it need administrator rights?", a2: "No. Only the action that requires it asks for a password or UAC.",
+  q3: "Does it send anything to the internet?", a3: "Nothing of yours. It only checks the latest release on GitHub.",
+  q4: "Why does the system warn on first launch?", a4: "The installer isn't signed yet. Windows: More info → Run anyway. macOS: right-click → Open.",
+  "dl.h": "Install", "dl.h2": "on your system", "dl.src": "Build from source",
   "fim.a": "Run a scan.", "fim.b": "It deletes nothing.", "ft.d": "Open source (MIT), no telemetry.", "ft.proj": "Project", "ft.legal": "Legal", "ft.lic": "MIT license", "ft.ds": "Design system",
 };
 const PT_TITLE = "Airy · Veja tudo o que vai sair. Depois decida.", EN_TITLE = "Airy · See everything that will go. Then decide.";
@@ -76,35 +72,35 @@ const meuSO = /win/i.test(ua) ? "windows" : /mac|iphone|ipad/i.test(ua) ? "macos
 let release = null; // {tag, data, assets} ou null
 const fmtMB = (b) => (b / 1048576).toFixed(1).replace(lang === "en" ? "," : ".", lang === "en" ? "." : ",") + " MB";
 function ativoDoSO(os) { for (const [re] of EXT[os]) { const a = release?.assets.find((x) => re.test(x.name)); if (a) return a; } return null; }
+const osIcon = { windows: "windows", linux: "linux", macos: "apple" };
+const logo = (os, n = 16) => `<svg class="ic os" width="${n}" height="${n}" aria-hidden="true"><use href="#os-${osIcon[os]}"/></svg>`;
+const RELEASES = "https://github.com/Paludett/Airy/releases/latest";
 function pintaEstado() {
-  const tem = !!release && meuSO && ativoDoSO(meuSO);
+  const nome = meuSO ? OS_LABEL[meuSO] : null, ativo = release && meuSO ? ativoDoSO(meuSO) : null;
   $$("[data-cta]").forEach((el) => {
-    const tipo = el.dataset.cta, txt = $("[data-cta-txt]", el);
-    if (tem) {
-      const a = ativoDoSO(meuSO);
-      if (tipo === "secundario") { el.href = "https://github.com/Paludett/Airy/releases/latest"; txt.textContent = t("Ver no GitHub", "View on GitHub"); }
-      else { el.href = a.browser_download_url; txt.textContent = t(`Baixar para ${OS_LABEL[meuSO]}`, `Download for ${OS_LABEL[meuSO]}`); }
-    } else if (tipo === "secundario") { el.href = "https://github.com/Paludett/Airy#desenvolvimento"; txt.textContent = t("Compilar do código", "Build from source"); }
-    else { el.href = tipo === "primario" ? "https://github.com/Paludett/Airy" : "#download"; txt.textContent = t("Acompanhar no GitHub", "Follow on GitHub"); }
+    const txt = $("[data-cta-txt]", el);
+    if (el.dataset.cta === "secundario") { el.href = "https://github.com/Paludett/Airy"; txt.textContent = release ? t("Ver no GitHub", "View on GitHub") : t("Acompanhar no GitHub", "Follow on GitHub"); }
+    else {
+      el.href = ativo ? ativo.browser_download_url : RELEASES;
+      txt.textContent = nome && !el.hasAttribute("data-curto") ? t(`Baixar para ${nome}`, `Download for ${nome}`) : el.hasAttribute("data-curto") ? t("Baixar", "Download") : t("Baixar o Airy", "Download Airy");
+    }
   });
   const mais = $("[data-mais]");
-  if (mais) {
-    const outros = ["windows", "linux", "macos"].filter((o) => o !== meuSO && ativoDoSO(o)).map((o) => OS_LABEL[o]);
-    mais.hidden = !(tem && outros.length);
-    if (!mais.hidden) mais.innerHTML = `${t("Também para", "Also for")} <a href="#download">${outros.join(" · ")}</a>`;
+  if (mais && meuSO) {
+    const outros = ["windows", "linux", "macos"].filter((o) => o !== meuSO);
+    mais.innerHTML = `${t("Também para", "Also for")} ` + outros.map((o) => `<a href="#download">${logo(o, 14)} ${OS_LABEL[o]}</a>`).join(" ");
   }
-  $$("[data-sem-release]").forEach((e) => (e.hidden = !!release));
   const est = $("[data-dl-estado]");
-  if (release) est.textContent = t(`Versão ${release.tag}${release.data ? ", " + release.data : ""}.`, `Version ${release.tag}${release.data ? ", " + release.data : ""}.`);
-  else est.textContent = lang === "en" ? EN["dl.sem"] : $("[data-dl-estado]").dataset.pt;
+  est.hidden = !release;
+  if (release) est.textContent = t(`Versão ${release.tag}${release.data ? ", " + release.data : ""}`, `Version ${release.tag}${release.data ? ", " + release.data : ""}`);
   $$("[data-os]").forEach((c) => {
     c.classList.toggle("sugerido", c.dataset.os === meuSO);
     const box = $("[data-links]", c); box.replaceChildren();
-    if (!release) return;
-    for (const [re, rot] of EXT[c.dataset.os]) {
-      const a = release.assets.find((x) => re.test(x.name)); if (!a) continue;
+    const achados = release ? EXT[c.dataset.os].map(([re, rot]) => [release.assets.find((x) => re.test(x.name)), rot]).filter(([a]) => a) : [];
+    if (!achados.length) { const b = document.createElement("a"); b.className = "btn sec"; b.href = RELEASES; b.rel = "noopener"; b.textContent = t("Baixar", "Download"); box.append(b); return; }
+    for (const [a, rot] of achados) {
       const b = document.createElement("a"); b.className = "btn sec"; b.href = a.browser_download_url; b.rel = "noopener";
-      b.textContent = `${t("Baixar", "Download")} ${rot} · ${fmtMB(a.size)}`; box.append(b);
+      b.textContent = `${rot} · ${fmtMB(a.size)}`; box.append(b);
     }
   });
 }
@@ -112,7 +108,7 @@ const api = (p) => fetch("https://api.github.com/repos/Paludett/Airy" + p, { hea
 // /releases?per_page=5 devolve 200 com [] quando não há release (o /latest daria 404 no console)
 Promise.all([api(""), api("/releases?per_page=5")]).then(([repo, lista]) => {
   const rel = Array.isArray(lista) ? lista.find((r) => !r.draft && !r.prerelease) : null;
-  if (repo && Number.isFinite(repo.stargazers_count)) {
+  if (repo && repo.stargazers_count > 0) {
     const n = new Intl.NumberFormat(lang === "en" ? "en" : "pt-BR", { notation: "compact" }).format(repo.stargazers_count);
     $$("[data-stars-n],[data-stars-n2]").forEach((e) => (e.textContent = n));
     $("[data-stars]").hidden = false; $("[data-stars-card]").hidden = false;
@@ -123,11 +119,44 @@ Promise.all([api(""), api("/releases?per_page=5")]).then(([repo, lista]) => {
   pintaEstado();
 });
 
-/* ---------- abas acessíveis (setas, Home/End) ---------- */
+/* ---------- abas acessíveis (setas, Home/End); no mock, a troca dissolve em partículas ---------- */
+const janela = $(".janela.app");
+const cv = document.createElement("canvas"); cv.className = "burst"; cv.setAttribute("aria-hidden", "true"); janela.append(cv);
+let rafB = 0;
+function burst() {
+  if (reduz) return;
+  const r = janela.getBoundingClientRect(), dpr = Math.min(devicePixelRatio || 1, 2);
+  cv.width = r.width * dpr; cv.height = r.height * dpr;
+  const x = cv.getContext("2d"), cs = getComputedStyle(raiz);
+  const cA = cs.getPropertyValue("--holo-base").trim() || cs.getPropertyValue("--ma").trim(), cB = cs.getPropertyValue("--holo-acento").trim() || cs.getPropertyValue("--mb").trim();
+  const N = 380, P = Array.from({ length: N }, (_, i) => ({ x: Math.random() * r.width, y: 40 + Math.random() * (r.height - 60), a: Math.random() * 6.28, v: 20 + Math.random() * 60, c: i % 2 ? cA : cB }));
+  const T = 520, t0 = performance.now(); cancelAnimationFrame(rafB);
+  const quadro = (now) => {
+    const k = Math.min((now - t0) / T, 1), o = Math.sin(k * Math.PI); // sobe e some
+    x.clearRect(0, 0, cv.width, cv.height);
+    for (const p of P) {
+      const d = (k - 0.5) * p.v * 2; // espalha na 1ª metade, volta na 2ª
+      x.globalAlpha = Math.min(1, o * 1.1); x.fillStyle = p.c; x.beginPath();
+      x.arc((p.x + Math.cos(p.a) * d) * dpr, (p.y + Math.sin(p.a) * d) * dpr, 2.6 * dpr, 0, 7); x.fill();
+    }
+    if (k < 1) rafB = requestAnimationFrame(quadro); else x.clearRect(0, 0, cv.width, cv.height);
+  };
+  rafB = requestAnimationFrame(quadro);
+}
 $$("[role=tablist]").forEach((lista) => {
-  const abas = $$("[role=tab]", lista);
+  const abas = $$("[role=tab]", lista), mockTabs = lista.dataset.tabs === "mock";
   const sel = (a, foco) => {
-    abas.forEach((x) => { const on = x === a; x.setAttribute("aria-selected", on); x.tabIndex = on ? 0 : -1; $("#" + x.getAttribute("aria-controls")).hidden = !on; });
+    const antes = abas.find((x) => x.getAttribute("aria-selected") === "true");
+    if (antes === a) { if (foco) a.focus(); return; }
+    abas.forEach((x) => { const on = x === a; x.setAttribute("aria-selected", on); x.tabIndex = on ? 0 : -1; });
+    const velho = $("#" + antes.getAttribute("aria-controls")), novo = $("#" + a.getAttribute("aria-controls"));
+    if (mockTabs && !reduz) {
+      burst();
+      velho.animate([{ opacity: 1, filter: "blur(0)" }, { opacity: 0, filter: "blur(6px)" }], { duration: 160, easing: "ease-in" }).finished.then(() => {
+        velho.hidden = true; novo.hidden = false;
+        novo.animate([{ opacity: 0, filter: "blur(6px)", transform: "translateY(6px)" }, { opacity: 1, filter: "blur(0)", transform: "none" }], { duration: 320, easing: "ease-out" });
+      });
+    } else { velho.hidden = true; novo.hidden = false; }
     if (foco) a.focus();
   };
   abas.forEach((a, i) => {
@@ -181,7 +210,7 @@ function poster() {
   rect(120, 70, 520, 330, 320); rect(140, 90, 500, 310, 220); rect(290, 330, 350, 400, 40); rect(220, 400, 420, 415, 80);
   const suj = P.map((_, i) => ((i * 2654435761) >>> 0) % 100 < 45);
   return () => {
-    const cs = getComputedStyle(raiz), a = cs.getPropertyValue("--ma").trim(), b = cs.getPropertyValue("--mb").trim();
+    const cs = getComputedStyle(raiz), a = cs.getPropertyValue("--holo-base").trim() || cs.getPropertyValue("--ma").trim(), b = cs.getPropertyValue("--holo-acento").trim() || cs.getPropertyValue("--mb").trim();
     x.clearRect(0, 0, W, H);
     P.forEach((p, i) => { const s = suj[i] && prog < 1; x.globalAlpha = s ? 0.5 * (1 - prog) + 0.15 : 0.85; x.fillStyle = s ? "#888" : i % 2 ? a : b; x.beginPath(); x.arc(p[0] + (s ? (i % 7 - 3) * 2 * (1 - prog) : 0), p[1] - (s ? prog * 60 : 0), s ? 2.2 : 1.7, 0, 7); x.fill(); });
   };

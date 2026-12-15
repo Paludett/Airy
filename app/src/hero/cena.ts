@@ -122,11 +122,11 @@ export function criarCena(el: HTMLElement, onPerdeu: () => void, op: Opcoes): Ce
   let alfaBase = 1;
   function tema() {
     const css = getComputedStyle(document.documentElement);
-    const cor = (v: string) => new Color(css.getPropertyValue(v).trim() || "#888");
+    const cor = (v: string, alt?: string) => new Color(css.getPropertyValue(v).trim() || (alt && css.getPropertyValue(alt).trim()) || "#888");
     const fundo = cor("--fundo");
     const escuro = fundo.r * 0.3 + fundo.g * 0.59 + fundo.b * 0.11 < 0.5;
-    mat.uniforms.uBase.value.copy(cor("--texto"));
-    mat.uniforms.uAcento.value.copy(cor("--acento"));
+    mat.uniforms.uBase.value.copy(cor("--holo-base", "--texto")); // --holo-* só existem na landing
+    mat.uniforms.uAcento.value.copy(cor("--holo-acento", "--acento"));
     mat.blending = escuro ? AdditiveBlending : NormalBlending;
     alfaBase = escuro ? 0.9 : 1;
     mat.needsUpdate = true;

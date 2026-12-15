@@ -15,10 +15,14 @@ async function dados(n) {
 const svg = (node, s) => `<svg class="ic" width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${node.map(([t, a]) => `<${t} ${Object.entries(a).filter(([k]) => k !== "key").map(([k, v]) => `${k}="${v}"`).join(" ")}/>`).join("")}</svg>`;
 let html = fs.readFileSync(path.join(aqui, "index.tpl.html"), "utf8");
 const chips = [];
+const osd = (n) => fs.readFileSync(path.join(aqui, "icons", n + ".txt"), "utf8").trim();
+const sprite = `<svg class="sprite" aria-hidden="true" focusable="false">${["windows", "linux", "apple"].map((n) => `<symbol id="os-${n}" viewBox="0 0 24 24"><path fill="currentColor" d="${osd(n)}"/></symbol>`).join("")}</svg>`;
 const marcas = [...html.matchAll(/\{\{([^}]+)\}\}/g)].map((m) => m[1]);
 for (const raw of new Set(marcas)) {
   let out;
   if (raw === "chips") out = (await Promise.all(chips.map(async (c) => `<span class="chip">${svg(await dados(c), 16)}</span>`))).join("");
+  else if (raw === "sprite") out = sprite;
+  else if (raw.startsWith("os:")) { const [n, sz] = raw.slice(3).split("|"); out = `<svg class="ic os" width="${sz || 20}" height="${sz || 20}" aria-hidden="true"><use href="#os-${n}"/></svg>`; }
   else if (raw.startsWith("disc:")) out = `<span class="disc">${svg(await dados(raw.slice(5)), 20)}</span>`;
   else { const [n, s] = raw.split("|"); out = svg(await dados(n), Number(s || 20)); }
   html = html.split(`{{${raw}}}`).join(out);
