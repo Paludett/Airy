@@ -232,15 +232,18 @@ body{caret-color:transparent}
 }
 /* nuvem de partículas em CSS (equivalente leve do holo): sem JS, sem WebGL */
 @media(max-width:859px){
+ html,body{overflow-x:clip}
  .js:not(.holo-on) .holo-wrap{display:none}
- .hero,.stage,.fim{position:relative;isolation:isolate;overflow-x:clip}
- .hero::before,.stage::before,.fim::before{content:"";position:absolute;z-index:-1;border-radius:50%;pointer-events:none;opacity:.5;
+ .hero,.stage,.fim{position:relative;isolation:isolate}
+ .hero::before,.stage::before,.fim::before{content:"";position:absolute;z-index:-1;pointer-events:none;opacity:.5;
   background:radial-gradient(circle,var(--ma) 0 1px,transparent 1.5px) 0 0/8px 8px,radial-gradient(circle,var(--mb) 0 1px,transparent 1.5px) 4px 4px/8px 8px;
-  -webkit-mask:radial-gradient(circle,#000 25%,transparent 68%);mask:radial-gradient(circle,#000 25%,transparent 68%);animation:respira 6s ease-in-out infinite}
- .hero::after,.fim::after{content:"";position:absolute;z-index:-2;inset:-10% -30%;pointer-events:none;background:radial-gradient(50% 40% at 70% 30%,color-mix(in srgb,var(--ma) 16%,transparent),transparent 70%),radial-gradient(40% 35% at 20% 70%,color-mix(in srgb,var(--mb) 14%,transparent),transparent 70%)}
- .hero::before{width:280px;height:280px;right:-130px;top:-50px}
- .stage::before{width:420px;height:420px;left:-15px;top:-30px}
- .fim::before{width:300px;height:300px;right:-140px;top:-60px}
+  -webkit-mask:radial-gradient(closest-side,#000 20%,transparent 100%);mask:radial-gradient(closest-side,#000 20%,transparent 100%);animation:respira 6s ease-in-out infinite}
+ .hero::after,.fim::after{content:"";position:absolute;z-index:-2;left:calc(50% - 50vw);width:100vw;top:-15%;bottom:-15%;pointer-events:none;
+  background:radial-gradient(50% 40% at 70% 30%,color-mix(in srgb,var(--ma) 16%,transparent),transparent 70%),radial-gradient(40% 35% at 20% 70%,color-mix(in srgb,var(--mb) 14%,transparent),transparent 70%);
+  -webkit-mask:linear-gradient(transparent,#000 30%,#000 70%,transparent);mask:linear-gradient(transparent,#000 30%,#000 70%,transparent)}
+ .hero::before{width:300px;height:300px;right:-130px;top:-60px}
+ .stage::before{width:440px;height:440px;left:-30px;top:-40px}
+ .fim::before{width:320px;height:320px;right:-140px;top:-70px}
 }
 @keyframes respira{50%{transform:scale(1.06) rotate(4deg);opacity:.38}}
 @media(max-width:640px){
@@ -288,7 +291,10 @@ body{caret-color:transparent}
  .dg-core{border-color:var(--mb)!important;padding:10px 14px!important;border-radius:14px!important;flex-direction:column;gap:0!important;box-shadow:0 10px 30px -18px var(--mb)}
  .dg-core b{display:flex;gap:6px;align-items:center;font-size:15px}.dg-core small{font-weight:400;color:var(--texto-2);font-size:11px;color:var(--texto-2)}
  .dg-fio{width:1.5px;height:18px;background:linear-gradient(var(--ma),var(--mb));opacity:.6}
- .dg-fios3{width:72%;height:18px;border:1.5px solid color-mix(in srgb,var(--mb) 50%,transparent);border-bottom:0;border-radius:10px 10px 0 0}
+ .dg-os{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;width:100%;margin-top:18px;position:relative}
+ .dg-os .chip{justify-content:center;padding:6px 4px;position:relative}
+ .dg-os::before{content:"";position:absolute;top:-18px;left:16.67%;right:16.67%;height:1.5px;background:color-mix(in srgb,var(--mb) 60%,transparent)}
+ .dg-os .chip::before{content:"";position:absolute;left:50%;bottom:100%;width:1.5px;height:18px;background:color-mix(in srgb,var(--mb) 60%,transparent)}
  .so-m{display:block}
  .segm{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:4px;padding:4px;border:1px solid var(--linha);border-radius:999px;background:var(--painel);margin:0 0 14px}
  .segm button{border:0;background:none;border-radius:999px;min-height:44px;font:600 14px var(--fonte);color:var(--texto-2);cursor:pointer;display:inline-flex;gap:6px;align-items:center;justify-content:center;transition:background .25s,color .25s}
