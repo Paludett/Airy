@@ -117,52 +117,53 @@ Promise.all([api(""), api("/releases?per_page=5")]).then(([repo, lista]) => {
   pintaEstado();
 });
 
-/* ---------- abas acessíveis (setas, Home/End); no mock, a troca dissolve em partículas ---------- */
+/* ---------- abas acessíveis (setas, Home/End); no mock: cascata com altura fluida e pílula deslizante ---------- */
 const janela = $(".janela.app");
-const cv = document.createElement("canvas"); cv.className = "burst"; cv.setAttribute("aria-hidden", "true"); janela.append(cv);
-let rafB = 0;
-function burst() {
-  if (reduz) return;
-  const r = janela.getBoundingClientRect(), dpr = Math.min(devicePixelRatio || 1, 2);
-  cv.width = r.width * dpr; cv.height = r.height * dpr;
-  const x = cv.getContext("2d"), cs = getComputedStyle(raiz);
-  const cA = cs.getPropertyValue("--holo-base").trim() || cs.getPropertyValue("--ma").trim(), cB = cs.getPropertyValue("--holo-acento").trim() || cs.getPropertyValue("--mb").trim();
-  const N = 380, P = Array.from({ length: N }, (_, i) => ({ x: Math.random() * r.width, y: 40 + Math.random() * (r.height - 60), a: Math.random() * 6.28, v: 20 + Math.random() * 60, c: i % 2 ? cA : cB }));
-  const T = 520, t0 = performance.now(); cancelAnimationFrame(rafB);
-  const quadro = (now) => {
-    const k = Math.min((now - t0) / T, 1), o = Math.sin(k * Math.PI); // sobe e some
-    x.clearRect(0, 0, cv.width, cv.height);
-    for (const p of P) {
-      const d = (k - 0.5) * p.v * 2; // espalha na 1ª metade, volta na 2ª
-      x.globalAlpha = Math.min(1, o * 1.1); x.fillStyle = p.c; x.beginPath();
-      x.arc((p.x + Math.cos(p.a) * d) * dpr, (p.y + Math.sin(p.a) * d) * dpr, 2.6 * dpr, 0, 7); x.fill();
-    }
-    if (k < 1) rafB = requestAnimationFrame(quadro); else x.clearRect(0, 0, cv.width, cv.height);
-  };
-  rafB = requestAnimationFrame(quadro);
+const espera = (an) => an.finished.catch(() => {});
+const EASE = { out: "cubic-bezier(.2,.8,.2,1)", in: "cubic-bezier(.5,0,.75,0)" };
+const blocos = (p) => $$(".big,.bar,.filtros,.grp,li,tr,.perigo,.rodape", p);
+function alturaFluida(fn, dur) {
+  const h0 = janela.offsetHeight; fn(); const h1 = janela.offsetHeight;
+  if (h0 !== h1) janela.animate([{ height: h0 + "px" }, { height: h1 + "px" }], { duration: dur, easing: EASE.out });
 }
 $$("[role=tablist]").forEach((lista) => {
-  const abas = $$("[role=tab]", lista), mockTabs = lista.dataset.tabs === "mock";
-  const sel = (a, foco) => {
-    const antes = abas.find((x) => x.getAttribute("aria-selected") === "true");
-    if (antes === a) { if (foco) a.focus(); return; }
-    abas.forEach((x) => { const on = x === a; x.setAttribute("aria-selected", on); x.tabIndex = on ? 0 : -1; });
-    const velho = $("#" + antes.getAttribute("aria-controls")), novo = $("#" + a.getAttribute("aria-controls"));
-    if (mockTabs && !reduz) {
-      burst();
-      velho.animate([{ opacity: 1, filter: "blur(0)" }, { opacity: 0, filter: "blur(6px)" }], { duration: 160, easing: "ease-in" }).finished.then(() => {
-        velho.hidden = true; novo.hidden = false;
-        novo.animate([{ opacity: 0, filter: "blur(6px)", transform: "translateY(6px)" }, { opacity: 1, filter: "blur(0)", transform: "none" }], { duration: 320, easing: "ease-out" });
-      });
-    } else { velho.hidden = true; novo.hidden = false; }
-    if (foco) a.focus();
-  };
+  const abas = $$("[role=tab]", lista), mock = lista.dataset.tabs === "mock";
+  const painel = (a) => $("#" + a.getAttribute("aria-controls"));
+  let atual = abas.find((x) => x.getAttribute("aria-selected") === "true"), alvo = atual, ocupado = false, ind;
+  const marcar = (p) => abas.forEach((x) => { const on = x === p; x.setAttribute("aria-selected", on); x.tabIndex = on ? 0 : -1; });
+  const pos = (x) => ({ left: x.offsetLeft + "px", top: x.offsetTop + "px", width: x.offsetWidth + "px", height: x.offsetHeight + "px" });
+  if (mock) {
+    ind = document.createElement("span"); ind.className = "ind"; ind.setAttribute("aria-hidden", "true"); lista.prepend(ind);
+    const fixa = () => Object.assign(ind.style, pos(atual));
+    fixa(); addEventListener("resize", fixa); document.fonts?.ready.then(fixa);
+  }
+  async function trocar(de, para) {
+    const velho = painel(de), novo = painel(para);
+    ind.animate([pos(de), pos(para)], { duration: 420, easing: EASE.out }); Object.assign(ind.style, pos(para));
+    const sai = blocos(velho);
+    await Promise.all(sai.map((e, i) => espera(e.animate([{ opacity: 1, transform: "none" }, { opacity: 0, transform: "translateY(-6px)" }], { duration: 130, delay: Math.min(i, 6) * 10, easing: EASE.in, fill: "forwards" }))));
+    alturaFluida(() => { velho.hidden = true; novo.hidden = false; }, 420);
+    sai.forEach((e) => e.getAnimations().forEach((an) => an.cancel()));
+    await Promise.all(blocos(novo).map((e, i) => espera(e.animate([{ opacity: 0, transform: "translateY(12px)", filter: "blur(3px)" }, { opacity: 1, transform: "none", filter: "blur(0)" }], { duration: 420, delay: Math.min(i, 10) * 34, easing: EASE.out, fill: "backwards" }))));
+  }
+  async function ir(a, foco) {
+    alvo = a; if (foco) a.focus();
+    if (ocupado) return; // fila: segue para o último clique
+    ocupado = true;
+    while (alvo !== atual) {
+      const de = atual, para = alvo; atual = para; marcar(para);
+      if (mock && !reduz) { try { await trocar(de, para); } catch { /* cai no estado final abaixo */ } }
+      else if (mock) Object.assign(ind.style, pos(para));
+      abas.forEach((x) => { painel(x).hidden = x !== para; });
+    }
+    ocupado = false;
+  }
   abas.forEach((a, i) => {
-    a.addEventListener("click", () => sel(a));
+    a.addEventListener("click", () => ir(a));
     a.addEventListener("keydown", (e) => {
       const k = { ArrowRight: i + 1, ArrowLeft: i - 1, Home: 0, End: abas.length - 1 }[e.key];
       if (k === undefined) return;
-      e.preventDefault(); sel(abas[(k + abas.length) % abas.length], true);
+      e.preventDefault(); ir(abas[(k + abas.length) % abas.length], true);
     });
   });
 });
